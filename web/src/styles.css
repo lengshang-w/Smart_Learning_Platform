@@ -1,0 +1,110 @@
+:root {
+  --bg: #f4f6fb;
+  --card: #ffffff;
+  --ink: #1b2233;
+  --ink-2: #5b6478;
+  --ink-3: #8b93a7;
+  --line: #e8ecf5;
+  --brand: #4f46e5;
+  --brand-2: #14b8a6;
+  --warn: #f59e0b;
+  --danger: #ef4444;
+  --ok: #10b981;
+  --radius: 14px;
+  --shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 8px 24px rgba(16, 24, 40, 0.06);
+}
+
+* { box-sizing: border-box; }
+
+html, body, #app { height: 100%; margin: 0; }
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: "PingFang SC", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.page {
+  padding: 22px 26px 40px;
+  max-width: 1360px;
+}
+
+.page-title {
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: 0.2px;
+  margin: 0 0 4px;
+}
+
+.page-sub {
+  color: var(--ink-3);
+  font-size: 13px;
+  margin: 0 0 20px;
+}
+
+.grid { display: grid; gap: 16px; }
+.grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.grid-main { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); align-items: start; }
+@media (max-width: 1180px) {
+  .grid-3 { grid-template-columns: 1fr 1fr; }
+  .grid-main, .grid-2 { grid-template-columns: 1fr; }
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 18px;
+}
+
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.card-title {
+  font-size: 14px;
+  font-weight: 650;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.card-title::before {
+  content: "";
+  width: 3px;
+  height: 14px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, var(--brand), var(--brand-2));
+}
+
+.muted { color: var(--ink-3); font-size: 12px; }
+.mono { font-family: "JetBrains Mono", Consolas, monospace; }
+
+.tag-soft {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  background: #eef1fb;
+  color: #4b53c8;
+}
+
+.divider { height: 1px; background: var(--line); margin: 14px 0; }
+
+/* Element Plus 微调 */
+.el-button { border-radius: 10px; }
+.el-card { border-radius: var(--radius); }
+.el-tag { border-radius: 999px; }
+.el-progress-bar__outer { background: #eef1f8; }
+
+.el-drawer__header { margin-bottom: 8px; }
