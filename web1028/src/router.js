@@ -1,0 +1,26 @@
+import { createRouter, createWebHashHistory } from 'vue-router'
+import { pages } from './config/platform'
+import { studentViews } from './modules/student'
+import { teachingViews } from './modules/teaching'
+import { resourceViews } from './modules/resources'
+import { assistantViews } from './modules/assistant'
+import { refreshSession } from './auth/session'
+import { routeDecision } from './auth/policy'
+const moduleViews = { ...studentViews, ...teachingViews, ...resourceViews, ...assistantViews }
+const router = createRouter({
+  history: createWebHashHistory(),
+  scrollBehavior: () => ({ top: 0 }),
+  routes: [
+    { path: '/', redirect: '/login' },
+    { path: '/login', component: () => import('./views/framework/LoginView.vue'), meta: { title: '登录', public: true } },
+    ...pages.map(page => ({
+      path: page.path,
+      component: moduleViews[page.path] || (page.home ? () => import('./views/framework/WorkbenchView.vue') : () => import('./views/framework/ModuleView.vue')),
+      meta: { title: page.title, role: page.role },
+    })),
+    { path: '/student/quiz', redirect: '/student/course-content?tab=小节测验' },
+    { path: '/:pathMatch(.*)*', component: () => import('./views/framework/NotFoundView.vue'), meta: { title: '页面未找到' } },
+  ],
+})
+router.beforeEach(async to => routeDecision(to, await refreshSession()))
+export default router

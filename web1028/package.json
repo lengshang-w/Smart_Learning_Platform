@@ -1,0 +1,25 @@
+{
+  "name": "smart-learning-platform",
+  "private": true,
+  "version": "0.2.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 5188",
+    "build": "vite build",
+    "preview": "node server/index.mjs --static",
+    "start": "node server/index.mjs --static",
+    "test:auth": "node --test tests/auth.test.mjs"
+  },
+  "dependencies": {
+    "@element-plus/icons-vue": "^2.3.1",
+    "echarts": "^5.5.1",
+    "element-plus": "^2.8.8",
+    "vue": "^3.5.13",
+    "vue-router": "^4.4.5"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^5.2.1",
+    "esbuild": "^0.21.5",
+    "vite": "^5.4.11"
+  }
+}
