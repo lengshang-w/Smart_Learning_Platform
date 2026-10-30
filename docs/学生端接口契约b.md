@@ -1,18 +1,26 @@
-# 学生端接口契约（v0.1）
+# 学生端接口契约（v0.2，1030 修订）
 
-> 与《学生端需求文档》配套。前端目前全走 mock（`web/src/api/index.js` 里 `USE_MOCK = true`），字段与本文一致，接后端时只改这一层。
-> 统一约定：`Content-Type: application/json`；时间用 ISO 8601 或 `YYYY-MM-DD HH:mm`；分页用 `page/pageSize`；错误见 §6。
+> 与《学生端需求文档》和《第三周工作安排1030》配套。本契约是接入目标，不表示当前 mock 或框架已实现；旧 mock 字段需按本契约适配，不能仅切换开关完成接入。
+> 统一约定：`Content-Type: application/json`；日期时间使用带时区的 ISO 8601；时间位置与时长使用整数毫秒；分页使用 `page/pageSize`；错误见 §6。
+> 本周以视频闭环为主，测验契约保留供后续实现；预警、作业、干预、站内催办暂缓。原学生画像及课程画像指标保留，缺失输入按原需求返回缺失状态。
 
 ## 0. 字段命名
 
 | 前端 | 后端 | 说明 |
 |---|---|---|
 | `mastery` | 同 | 0–1 小数，展示时 ×100 |
-| `status` | 同 | `todo` / `learning` / `done` |
+| `status` | 同 | 学习状态使用 `todo` / `learning` / `done`；路径节点状态按 §3 单独管理，不与学习状态混用 |
 | `risk` | 同 | `high` / `medium` / `low` / `unknown` |
 | `source` | 同 | `code` / `rule` / `agent`，标明这条数据由谁产生 |
 
 `source` 不是装饰：演示和验收时要能一眼看出"这个结论是算出来的还是模型写的"。
+
+- 存储及内部接口统一使用整数毫秒字段：`start_ms`、`end_ms`、`duration_ms`、`position_ms`；浏览器 REST JSON 使用对应驼峰 `startMs`、`endMs`、`durationMs`、`positionMs`。耗时、预计时长等也须带单位，如 `elapsedMs`、`estimatedDurationMs`，不用裸写的 `duration`、`position` 表示时间数值。
+- 播放器边界统一转换：读取 `currentTime`、`duration` 等播放器秒值时转为整数毫秒；设置播放位置时将毫秒除以 1000 转为秒。转换只在播放器适配层执行。
+- 界面将毫秒格式化为 `03:06` 等分钟、秒文本；学习总时长可格式化为小时，接口不传这类展示文本替代机器数值。
+- 日期时间与视频时间位置区分：`occurredAt`、`updatedAt` 等为带时区 ISO 8601，不使用“昨天”“2 小时前”作为接口值。
+- 列表统一请求 `page`（从 1 开始）、`pageSize`，响应 `{ page, pageSize, total, items }`；不混用 `cursor/limit`。C 的增量同步游标是独立内部协议，不属于此处列表分页。
+- `segmentId` 全局唯一标识片段，`videoId` 全局唯一标识完整视频。C 的片段数据含 `videoId`；D 返回片段引用至少含 `segmentId`。资源的 `courseId` 可空且不表示绑定位置，课程—周—小节位置由 B 维护。
 
 ## 1. 今日学习
 
@@ -22,14 +30,15 @@ GET /api/student/home
 
 ```json
 {
-  "stats": { "completion": 0.62, "mastery": 0.71, "hours": 12.5, "deltaMastery": -0.02 },
-  "position": {
-    "chapter": "第 2 章", "section": "线性模型", "point": "梯度下降",
-    "pointId": "p2-3", "sec": 412, "at": "昨天 21:40"
+  "stats": { "completion": 0.62, "mastery": 0.71, "studyDurationMs": 45000000, "deltaMastery": -0.02 },
+  "learningPosition": {
+    "courseId": "cs-ml-01", "weekId": "week_02", "weekTitle": "第 2 周",
+    "sectionId": "section_023", "sectionTitle": "梯度下降", "videoId": "v-p2-3",
+    "pointId": "p2-3", "positionMs": 412000, "updatedAt": "2026-10-29T21:40:00+08:00"
   },
   "tasks": [
     { "id": "t1", "type": "path", "title": "继续学习：梯度下降 · 学习率的影响",
-      "meta": "个性化路径 · 第 1 个节点", "minutes": 22, "done": false }
+      "meta": "个性化路径 · 第 1 个节点", "estimatedDurationMs": 1320000, "done": false }
   ],
   "profileSummary": {
     "risk": "medium",
@@ -38,16 +47,13 @@ GET /api/student/home
     "strengths": [{ "name": "什么是机器学习", "mastery": 0.82 }],
     "weaknesses": [{ "name": "梯度下降", "mastery": 0.41 }],
     "trend": [0.58, 0.6, 0.59, 0.63]
-  },
-  "alerts": [
-    { "level": "medium", "rule": "mastery_below_class_avg", "text": "……",
-      "refs": [{ "label": "第 2 章小测（3/5）", "at": "10-24 20:12" }] }
-  ],
-  "notices": [{ "id": "n1", "title": "第 3 章课程视频已上传", "time": "2 小时前" }]
+  }
 }
 ```
 
-要点：`position` 无记录时返回 `null`；`trend` 是近 8 次快照（首页只画迷你线）；`alerts[].refs` 必须可点开定位，不允许空数组。
+要点：`learningPosition` 无记录时返回 `null`；`trend` 是近 8 次快照（首页只画迷你线）。`alerts`、作业 `homework`、干预 `intervention` 待办及站内催办暂缓，不作为当前首页必需字段或任务类型；当前待办类型仅 `path`、`quiz`，其中测验本周暂缓。风险等级仍可按原画像需求只读展示，不触发通知或任务。
+
+示例是字段形状，不是本周预置成绩；无测验等输入时，画像和掌握度按原需求返回缺失状态，不填示例数值。
 
 ## 2. 课程内容
 
@@ -58,54 +64,56 @@ GET /api/student/course-content?courseId=cs-ml-01
 ```json
 {
   "id": "cs-ml-01", "name": "机器学习基础", "teacher": "王老师",
-  "sections": [
-    { "id": "s2", "title": "第 2 章 · 线性模型",
-      "points": [
-        { "id": "p2-3", "title": "梯度下降", "status": "learning", "mastery": 0.41, "evidence": 3, "quiz": true }
-      ] }
+  "weeks": [
+    { "id": "week_02", "title": "第 2 周", "sections": [
+      { "id": "section_023", "title": "梯度下降", "videoIds": ["v-p2-3"], "quizId": null,
+        "points": [{ "id": "p2-3", "title": "梯度下降", "status": "learning", "mastery": null, "evidence": 0 }] }
+    ] }
   ],
   "videoTimeline": [
-    { "pointId": "p2-3", "title": "梯度下降的直觉", "startSec": 0, "endSec": 186 }
+    { "segmentId": "seg_001_004", "videoId": "v-p2-3", "pointId": "p2-3", "title": "梯度下降的直觉", "startMs": 0, "endMs": 186000, "durationMs": 186000 }
   ]
 }
 ```
 
-`videoTimeline` 来自成员 1 的视频理解结果，按知识点切分，单位秒，允许重叠（如复习片段），前端按 `startSec` 排序。
+课程—周—小节结构来自 B；`videoTimeline` 来自 C 的正式片段及可用知识点映射，知识点未知时 `pointId` 可空。时间为整数毫秒，按 `startMs` 排序，遵守 C 的正式分段校验规则，不由前端重新分段。
 
 ## 3. 个性化路径
 
 ```http
-GET  /api/learning-plan/current
-POST /api/learning-plan/generate   { "goal": "两周内补上梯度下降" }
+GET  /api/learning-plan/current?courseId=cs-ml-01
+POST /api/learning-plan/replan   { "courseId": "cs-ml-01" }
 ```
 
 ```json
 {
   "version": "v4",
-  "goal": "两周内补上梯度下降和反向传播，能自己推导一遍",
-  "createdAt": "2026-10-26 00:12",
-  "basis": "依据：第 2 章小测、作业 1 得分、画像薄弱点；2 个前置知识点未掌握",
-  "totalMinutes": 260,
+  "courseId": "cs-ml-01",
+  "createdAt": "2026-10-30T10:00:00+08:00",
+  "stale": false,
+  "basis": "依据教师设置的小节顺序、视频完成情况与最新一次已提交测验成绩",
   "nodes": [
-    { "id": "n1", "order": 1, "pointId": "p2-3", "title": "梯度下降",
-      "mastery": 0.41, "minutes": 45, "source": "agent",
-      "reason": "掌握度 0.41，是当前路径里最薄弱的一环，且是反向传播的前置。",
-      "resources": [
-        { "id": "r1", "title": "梯度下降直观理解", "type": "video",
-          "duration": "12:22", "score": 0.94, "reason": "与你薄弱的「学习率与收敛」直接对应。" }
-      ] }
+    { "id": "n1", "order": 1, "sectionId": "section_023", "title": "梯度下降",
+      "status": "待学习", "kind": "learn", "blockedReason": null,
+      "source": "rule", "reason": "尚未完成本小节视频学习",
+      "actions": [{ "type": "video", "label": "学习该节视频", "videoId": "v-p2-3" }] }
   ],
   "trace": [
-    { "key": "intent", "label": "解析学习目标", "source": "agent", "ms": 900, "detail": "……" }
+    { "key": "classify", "label": "判定小节状态", "source": "code", "elapsedMs": 20, "detail": "按课程顺序读取进度和最新成绩" },
+    { "key": "reason", "label": "生成节点理由", "source": "rule", "elapsedMs": 1, "detail": "使用规则模板" }
   ]
 }
 ```
 
 约定：
 
-- `trace` 必返回，前端用它演"协作过程"；`source` 只能是 `code` / `agent`。
-- `nodes` 允许含 `deferred: true`（超预算延后），前端置灰但仍显示，保持依赖完整。
-- 排序由后端算，`reason` 才允许来自模型；模型失败时 `source` 要变成 `rule`。
+- 按教师设置的周、小节顺序，结合视频完成情况、最新一次已提交测验得分率及动作可用性生成路径；本版不依赖学习目标解析、前置知识点 DAG 或预算裁剪。
+- 无测验记录不判薄弱：视频未完成为待学习，已完成为待评估；没有测验时不给作答按钮。达标阈值按原需求比较得分率，等于阈值即达标。
+- 每个节点给出可执行动作或明确 `blockedReason`；已达标节点允许动作为空，不视为资源缺失。补充资源不冒充课程绑定。
+- 新学情写入后标记 `stale: true`，学生主动点击重新规划才生成新版本，旧版本保留；重复点击不得生成重复版本。
+- `trace` 必返回并反映真实执行顺序，`trace[].source` 允许 `code / agent / rule`。
+- 节点 `source` 仅标记理由来源：模型生成用 `agent`，规则或模板兜底用 `rule`。
+- 路径排序、状态、成绩和其他数值由代码计算，不因理由来自模型而标成模型计算。
 
 ## 4. 学生画像
 
@@ -115,12 +123,12 @@ GET /api/student/student-twin
 
 ```json
 {
-  "updatedAt": "2026-10-26 00:10",
+  "updatedAt": "2026-10-26T00:10:00+08:00",
   "radar": [
     { "key": "knowledge", "label": "知识掌握", "value": 68, "evidence": "12 条测验证据", "ready": true },
-    { "key": "inquiry", "label": "探究深度", "value": 0, "evidence": "证据不足：仅 1 次主动提问", "ready": false }
+    { "key": "inquiry", "label": "探究深度", "value": null, "evidence": "证据不足", "reason": "缺少 5E 数据", "ready": false }
   ],
-  "trend": [{ "date": "10-26", "mastery": 0.61, "anomaly": true }],
+  "trend": [{ "date": "2026-10-26", "mastery": 0.61, "anomaly": true }],
   "strengths": [{ "point": "什么是机器学习", "mastery": 0.82, "evidence": 6 }],
   "weaknesses": [{ "point": "梯度下降", "mastery": 0.41, "evidence": 3 }],
   "risk": {
@@ -129,31 +137,33 @@ GET /api/student/student-twin
     "suggestion": "……"
   },
   "diagnosis": { "source": "agent", "text": "……", "keyPoints": ["梯度下降 0.41"], "fallbackText": "……" },
-  "evidences": [{ "id": "e1", "type": "quiz", "title": "第 2 章即时测验", "point": "梯度下降", "detail": "……", "at": "2026-10-24 20:12" }]
+  "evidences": [{ "id": "e1", "type": "quiz", "title": "小节测验", "point": "梯度下降", "detail": "……", "occurredAt": "2026-10-24T20:12:00+08:00" }]
 }
 ```
 
 `ready: false` 的维度必须返回，前端不画进雷达但要在列表里显示"证据不足"——不允许悄悄给 0 分。
 
+原五维定义和证据查看需求保留。本周测验等输入缺失时相应指标返回 `ready: false`、`value: null` 及原因。教师侧提供目标学生画像和证据查看入口，可复用学生端组件；课程、班级、目标学生的数据范围权限校验暂缓实现，统一登录与学生本人身份获取继续保留。教师侧具体接口路径待接入时确定，不将其写成已验收权限。
+
 ## 5. 助教与证据写入
 
 ```http
 POST /api/assistant/ask      { "question": "学习率怎么选", "pointId": "p2-3" }
-→ { "answer": "……", "citations": [{ "title": "梯度下降 · 学习率的影响", "atSec": 186, "videoId": "v-p2-3" }], "source": "agent" }
+→ { "answer": "……", "citations": [{ "segmentId": "seg_001_004", "title": "梯度下降 · 学习率的影响", "videoId": "v-p2-3", "startMs": 186000, "endMs": 372000, "durationMs": 186000 }], "source": "agent" }
 
 POST /api/evidence
 {
   "eventId": "uuid",          // 幂等键，重复提交只记一次
-  "type": "resource_event",   // resource_event | quiz_attempt | homework_submission | interaction_event
-  "studentId": "2023110234",
-  "pointId": "p2-3",
-  "payload": { "kind": "complete", "positionSec": 742 },
+  "type": "resource_event",   // resource_event | quiz_attempt | interaction_event；测验本周暂缓
+  "payload": { "kind": "heartbeat", "videoId": "v-p2-3", "sectionId": "section_023", "positionMs": 742000 },
   "occurredAt": "2026-10-26T00:20:00+08:00"
 }
 → 202 { "accepted": true, "duplicate": false }
 ```
 
-规则：所有证据只追加不修改；`eventId` 重复直接返回 `duplicate: true`；写入后 5 秒内需完成掌握度重算（异步可，前端轮询一次 `GET /api/student/student-twin` 即可看到变化）。
+规则：学生身份由服务端认证上下文取得，知识点由服务端资源映射确定，不信任前端指定学生或猜测知识点。所有证据只追加不修改；`eventId` 重复直接返回 `duplicate: true`；有效学习时长还需按原需求执行业务去重。写入后 5 秒内异步更新相关派生数据；没有可计算输入时仍返回缺失状态，不保证每次事件都改变掌握度。
+
+C 提供正式内容，D 负责检索与问答；助手推荐策略、排序和理由由 D 决定。D 返回的资源引用至少含 `segmentId`，其他片段展示字段可附带；课程、周、小节 ID 不强制提供，不要求章节路径，也不按章节路径过滤或展示推荐。助手入口的片段学习本周不计入课程完成情况及学生画像，独立留痕口径后续确定。
 
 ## 6. 错误
 
@@ -163,16 +173,18 @@ POST /api/evidence
 
 | code | 含义 | 前端行为 |
 |---|---|---|
-| `AGENT_TIMEOUT` | 模型 > 8s | 展示 fallback 结果 + 小字提示 |
+| `AGENT_TIMEOUT` | 超过配置的模型超时阈值（配置值使用整数毫秒） | 展示已有 fallback 结果 + 小字提示 |
 | `AGENT_SCHEMA_INVALID` | 输出不合 schema | 同上 |
 | `EVIDENCE_INSUFFICIENT` | 证据不足以下结论 | 显示"证据不足"，不显示 0 |
 | `RESOURCE_UNAVAILABLE` | 视频/文档 404 | 显示重试 |
 
-**HTTP 状态码不表达业务降级**：降级一律 200 + `fallback: true`，避免前端把"有结果但用了规则"当成错误。
+**已有可用规则结果的业务降级返回 200 + `fallback: true`**，避免前端把有结果的降级当成请求失败。无权限、请求无效或保存失败仍返回明确错误。D 的问答、推荐无命中及失败行为由 D 确定，不机械套用画像文案的规则兜底。
 
 ## 7. 小节测验内部调用契约
 
 > 修改者wzq,时间10/27 20:52
+
+> 本节保留后续测验实现约定，本周视频闭环不要求实现测验。
 
 A、B、C 共用后端时直接调用内部函数；以下函数不注册为学生可访问的 HTTP 接口。内部字段使用下划线命名，由 A 的接口层转换为前端字段。
 
@@ -245,24 +257,24 @@ get_questions_for_assessment(question_ids: list[str]) -> list[dict]
 
 ## 8. 资源中心与推荐（新增，2026-10-26）
 
-前端只连一个端口（`8000`）。若推荐服务独立部署（如 `8001`），由后端转发，前端不感知。
+前端通过统一后端入口调用资源接口。若 D 的检索推荐服务独立部署，由后端转发；实际端口由部署确定。
 
 ### 8.1 浏览与筛选
 
 ```http
-GET /api/resources?pointId=p2-3&type=video&cursor=&limit=20
+GET /api/resources?pointId=p2-3&type=video&page=1&pageSize=20
 ```
 
 ```json
 {
+  "page": 1,
+  "pageSize": 20,
   "total": 10,
   "items": [{
     "segmentId": "seg_001_004",
     "videoId": "v_p2_3",
-    "courseId": "cs-ml-01",
     "title": "学习率过大时损失为什么会震荡",
     "videoTitle": "2.3 梯度下降",
-    "chapterPath": ["第 2 章 线性模型", "2.3 梯度下降"],
     "type": "video",
     "startMs": 186000,
     "endMs": 372000,
@@ -276,50 +288,56 @@ GET /api/resources?pointId=p2-3&type=video&cursor=&limit=20
 }
 ```
 
-**只返回 `reviewStatus = published` 的片段**；`pending` 只有教师端可见。字段命名与成员 2《二.md》的资源库单元一致，仅把 `knowledge_points`（字符串）改为 `pointIds`（稳定 ID）并补 `pointNames` 供展示。
+**只返回 `reviewStatus = published` 的片段**；草稿供教师审核入口读取。C 提供 `segment_id`、`video_id`、视频名称、片段时间及内容标注，接口层转换为驼峰。`pointIds` 来自明确的课程知识点映射，不把 C 的知识点名称直接当成 ID；映射缺失时可返回空数组，并用 `pointNames` 展示已有名称。`courseId` 可省略或为空；不要求周、小节或章节路径。
 
 ### 8.2 推荐
 
 ```http
-POST /api/recommend  { "query": "梯度下降为什么发散", "pointIds": [], "limit": 6 }
+POST /api/recommend  { "query": "梯度下降为什么发散", "page": 1, "pageSize": 6 }
 ```
 
 ```json
 {
+  "page": 1,
+  "pageSize": 6,
+  "total": 1,
   "items": [{
     "segmentId": "seg_001_004",
-    "score": 0.91,
-    "breakdown": { "point": 1.0, "duration": 1.0, "role": 0.9, "quality": 0.95 },
     "reason": "与「梯度下降」直接相关，3 分钟，易错辨析。",
-    "source": "agent"
+    "source": "rule"
   }],
-  "trace": [{ "key": "parse", "label": "理解检索意图", "source": "agent", "ms": 620, "detail": "……" }],
+  "trace": [{ "key": "retrieve", "label": "检索相关片段", "source": "code", "elapsedMs": 620, "detail": "从正式片段索引召回" }],
   "fallback": false
 }
 ```
 
 规则：
 
-- **检索与排序由代码完成**，模型只写 `reason`；`score` 必须能由 `breakdown` 复算（`0.4×point + 0.25×duration + 0.2×role + 0.15×quality`）。
-- `reason` 中引用的 `segmentId` 必须在本次 `items` 内，否则丢弃该理由，前端只显示知识点标签。
-- 检索不到时 `fallback: true`，按学生薄弱点推荐，并在 `reason` 中说明。
-- `trace` 必返回，先 `agent` 后 `code` 的顺序要真实反映执行顺序。
+- C 负责正式内容及导出，D 负责检索、问答及助手推荐；推荐策略、排序、是否提供评分明细及无命中处理由 D 决定，本契约不预设固定加权公式或强制按学生薄弱点兜底。
+- 每个结果至少包含全局唯一的 `segmentId`，建议附有依据的 `reason`；示例中的理由、`source`、`trace`、`fallback` 为返回形状示意，D 在接入时确认支持字段及语义，不以示例认定已完成。
+- 推荐理由不得编造片段内容或课程归属；不要求返回课程、周、小节或章节路径，按这些位置过滤的能力暂缓。
+- 若提供 `trace`，必须反映真实执行顺序，`source` 使用 `code / agent / rule`，不强制先模型后代码。
+- 列表分页沿用 `page/pageSize`；`total` 表示本次查询可分页的推荐候选总数，不表示所有资源总量。
 
-### 8.3 资源点击（写证据）
+### 8.3 资源点击与助手学习留痕
 
 ```http
 POST /api/evidence
 { "eventId": "open_seg_001_004_1759...", "type": "resource_event",
-  "payload": { "segmentId": "seg_001_004", "kind": "open" } }
+  "payload": { "segmentId": "seg_001_004", "kind": "open", "entrySource": "resource_center" },
+  "occurredAt": "2026-10-30T10:00:00+08:00" }
 ```
+
+以上为资源中心点击记录示例。助手入口点击、播放及独立学习时长的记录字段和统计口径后续确定，不直接照此示例纳入画像或课程进度；本周不以助手跳转播放及留痕作为验收前提。
 
 ## 9. 与另外三人的对接点
 
 | 对接 | 提供方 | 需要的字段 |
 |---|---|---|
-| 视频知识点时间轴 | 成员 1 | `videoTimeline[{pointId, title, startMs, endMs}]` |
-| 资源入库结果 | 成员 1 | `segmentId, videoId, courseId, startMs, endMs, pointIds, teachingRoles, reviewStatus` |
-| 助教问答 | 成员 2 | `POST /api/assistant/ask`，带 `citations[{title, atMs, videoId}]` |
-| 资源检索与推荐打分 | 成员 2 | `POST /api/recommend`，`items[].score / breakdown / reason` |
-| 知识点表 / 章节树 | 成员 4（课程画像） | `Course/Section/Point` 唯一来源 |
-| 作业与任务包 | 成员 4 | 今日任务的 `homework` / `intervention` 两类待办 |
+| 正式视频、片段及播放定位 | C | `segmentId, videoId, videoTitle, startMs, endMs, durationMs` 及内容标注；课程背景可空 |
+| 助教问答 | D | `POST /api/assistant/ask`；资源引用至少含 `segmentId`，可附标题、视频和毫秒时间 |
+| 检索及助手推荐 | D | `POST /api/recommend`；策略由 D 决定，结果至少含 `segmentId`，建议附推荐理由 |
+| 知识点表 / 课程树 / 资源绑定 | B | `Course/Week/Section/Point`、名单、必学项及已发布视频引用；位置不写入 D 的必需字段 |
+| 学生画像及证据展示 | A 提供，B 教师侧读取 | 保留原画像与证据需求，教师侧复用展示组件；数据范围权限校验暂缓 |
+| 视频预览、题目预览、批量校验 | B/C | B 资源选择配套三项接口暂缓实现；C 审核原视频与片段功能仍需完成 |
+| 作业、预警、干预及站内催办 | A/B | 暂缓，不作为本周接口或首页待办要求 |
