@@ -16,7 +16,7 @@ const router = createRouter({
     ...pages.map(page => ({
       path: page.path,
       component: moduleViews[page.path] || (page.home ? () => import('./views/framework/WorkbenchView.vue') : () => import('./views/framework/ModuleView.vue')),
-      meta: { title: page.title, role: page.role },
+      meta: { title: page.title, role: page.role, pagePath: page.path },
     })),
     { path: '/student/quiz', redirect: '/student/course-content?tab=小节测验' },
     { path: '/:pathMatch(.*)*', component: () => import('./views/framework/NotFoundView.vue'), meta: { title: '页面未找到' } },
