@@ -15,6 +15,7 @@ from .modules.resources.uploads import UploadService, UploadError
 from .modules.resources.limits import UploadLimitMiddleware
 from .modules.resources.analysis import AnalysisService
 from .modules.resources.qwen import QwenClient
+from .modules.resources.publication import PublicationService
 
 
 def create_app(settings: Settings | None = None, resource_store=None, analysis_client=None, start_worker=True) -> FastAPI:
@@ -26,6 +27,7 @@ def create_app(settings: Settings | None = None, resource_store=None, analysis_c
         app.state.database = database
         app.state.upload_service = UploadService(database, resource_store or OssStore())
         app.state.analysis_service = AnalysisService(database, app.state.upload_service.store, analysis_client or QwenClient())
+        app.state.publication_service = PublicationService(database)
         if start_worker:
             app.state.analysis_service.start()
         try:

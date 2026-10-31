@@ -126,11 +126,13 @@ class AnalysisService:
 
     def result(self, result_id):
         with self.db.connection() as connection:
-            row = connection.execute('SELECT * FROM video_results WHERE result_id=?', (result_id,)).fetchone()
+            row = connection.execute('SELECT r.*,v.title FROM video_results r JOIN videos v USING(video_id) WHERE result_id=?', (result_id,)).fetchone()
         if not row:
             raise UploadError('RESULT_NOT_FOUND', '分析结果不存在', 404)
         return {'resultId': result_id, 'videoId': row['video_id'], 'taskId': row['task_id'],
-                'reviewStatus': row['review_status'], 'revision': row['revision'], 'content': json.loads(row['content_json'])}
+                'reviewStatus': row['review_status'], 'revision': row['revision'], 'title': row['title'],
+                'publishError': row['publish_error'], 'publishedAt': row['published_at'],
+                'publishedBy': row['published_by'], 'content': json.loads(row['content_json'])}
 
     def recover_interrupted(self):
         with self.db.transaction() as connection:

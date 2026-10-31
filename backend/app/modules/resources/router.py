@@ -1,4 +1,5 @@
 import os
+import json
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -159,3 +160,38 @@ def analysis_result(result_id: str, request: Request, user=Depends(teacher_user)
                          'modelStatus': content['model_status'], 'warnings': content['warnings'],
                          'segments': [{rename.get(key, key): value for key, value in item.items()} for item in content['segments']]}
     return result
+
+
+class PublishRequest(BaseModel):
+    revision: int = Field(ge=1, strict=True)
+    confirmed: bool = Field(default=False, strict=True)
+
+
+@router.post('/analysis-results/{result_id}/publish')
+def publish_result(result_id: str, data: PublishRequest, request: Request, user=Depends(teacher_user)):
+    if data.confirmed is not True:
+        raise UploadError('REVIEW_CONFIRM_REQUIRED', '请先核对视频和标注，并明确确认审核通过', 409)
+    return request.app.state.publication_service.publish(result_id, user['id'], data.revision)
+
+
+@router.get('/published-videos')
+def published_videos(request: Request, user=Depends(teacher_user), page: int = 1, pageSize: int = 20, keyword: str = ''):
+    if page < 1 or not 1 <= pageSize <= 100 or len(keyword) > 200:
+        raise UploadError('INVALID_QUERY', '分页或检索参数不合法')
+    with request.app.state.database.connection() as connection:
+        query = "FROM videos v JOIN video_results r USING(video_id) WHERE r.review_status='published' AND v.title LIKE ?"
+        params = ('%' + keyword.strip() + '%',)
+        total = connection.execute('SELECT count(*) ' + query, params).fetchone()[0]
+        rows = connection.execute('SELECT v.video_id,v.title,v.duration_ms,v.course_id,r.result_id,r.published_at,r.review_status,r.content_json ' + query +
+                                  ' ORDER BY r.published_at DESC,r.result_id LIMIT ? OFFSET ?', (*params, pageSize, (page - 1) * pageSize)).fetchall()
+    return {'page': page, 'pageSize': pageSize, 'total': total, 'items': [
+        {'videoId': row['video_id'], 'title': row['title'], 'courseId': row['course_id'], 'durationMs': row['duration_ms'],
+         'resultId': row['result_id'], 'publishedAt': row['published_at'], 'reviewStatus': row['review_status'],
+         'knowledgePoints': list(dict.fromkeys(point for segment in json.loads(row['content_json'])['segments']
+                                             for point in segment['knowledge_points']))} for row in rows]}
+
+
+@router.get('/publications/{result_id}')
+def publication_content(result_id: str, request: Request, user=Depends(teacher_user)):
+    # Formal export preserves snake_case and integer milliseconds for D.
+    return request.app.state.publication_service.read_published(result_id)
