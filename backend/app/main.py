@@ -2,20 +2,48 @@ from contextlib import asynccontextmanager
 import sqlite3
 
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
+from dotenv import load_dotenv
+from filelock import Timeout
 
 from .core.config import Settings
 from .core.database import Database
+from .core.config import REPOSITORY_ROOT
+from .modules.resources.router import router as resource_router
+from .modules.resources.oss import OssStore
+from .modules.resources.uploads import UploadService, UploadError
+from .modules.resources.limits import UploadLimitMiddleware
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None, resource_store=None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
+        load_dotenv(REPOSITORY_ROOT / 'backend' / '.env', override=False)
         database = Database(settings or Settings.from_environment())
         database.initialize()
         app.state.database = database
+        app.state.upload_service = UploadService(database, resource_store or OssStore())
         yield
 
     app = FastAPI(title="Smart Learning Platform", lifespan=lifespan)
+    app.add_middleware(UploadLimitMiddleware)
+    app.include_router(resource_router)
+
+    @app.exception_handler(UploadError)
+    async def upload_error(request, error):
+        return JSONResponse(status_code=error.status, content={
+            'code': error.code, 'message': error.message, **error.extra,
+        })
+
+    @app.exception_handler(sqlite3.Error)
+    async def database_error(request, error):
+        return JSONResponse(status_code=503, content={
+            'code': 'DATABASE_UNAVAILABLE', 'message': '数据库暂不可用，请稍后重试；已存在的待登记记录可恢复。',
+        })
+
+    @app.exception_handler(Timeout)
+    async def lock_error(request, error):
+        return JSONResponse(status_code=409, content={'code': 'UPLOAD_BUSY', 'message': '相同文件正在处理，请稍后重试'})
 
     @app.get("/api/health", tags=["platform"])
     def health(request: Request):

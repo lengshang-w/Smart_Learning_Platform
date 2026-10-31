@@ -1,6 +1,6 @@
 # 平台业务后端：数据库基础
 
-Python 3.10+、FastAPI、SQLite 3.37+（需要 STRICT 表及 JSON 函数）。业务后端位于 `backend/`，统一入口为 `backend.app.main:app`。本次实现数据库基础，不执行 OSS 上传、模型调用、任务调度、启动时中断恢复或正式 JSON 发布。
+Python 3.10+、FastAPI、SQLite 3.37+（需要 STRICT 表及 JSON 函数）。业务后端位于 `backend/`，统一入口为 `backend.app.main:app`。已实现数据库基础及教师视频上传、OSS 保存、签名 URL、待登记恢复。模型调用、任务调度、启动时任务中断恢复及正式 JSON 发布尚未实现。
 
 ## 首次安装与启动
 
@@ -17,7 +17,7 @@ backend/.venv/Scripts/python.exe -m uvicorn backend.app.main:app --host 127.0.0.
 
 随后在 `web1028/` 按原方式运行 `npm.cmd run dev`。访问 `http://127.0.0.1:5188/api/health` 会转发到 Python；Python 直连健康检查为 `http://127.0.0.1:8000/api/health`，接口文档位于 `/docs`。现有生产页面服务 `npm.cmd start` 也支持相同健康检查转发。
 
-当前只接入公开的健康检查，返回数据库连通状态及迁移版本，不返回本地路径、记录或密钥。已有 Node 登录暂时保留，未在此步骤迁移为 Python；业务模块的用户身份接入仍待实现，不得认为未来所有 `/api/*` 已自动转发或完成认证。页面服务和业务服务均默认只绑定本机。
+公开健康检查只返回数据库连通状态及迁移版本，不返回本地路径、记录或密钥。页面服务还将 `/api/resources/*` 流式转发到 Python，Python 携带会话 Cookie 查询现有 Node 登录服务，取得真实教师身份。已有 Node 登录尚未迁移为 Python；其他业务 API 不会自动转发。页面服务和业务服务均默认只绑定本机。
 
 ## 路径配置
 
@@ -27,7 +27,13 @@ $env:DATABASE_PATH = '.runtime/platform.sqlite3'
 
 相对路径始终相对仓库根目录，绝对路径直接使用。未配置使用上述默认值。`.runtime/resources/raw/`、`published/`、`logs/` 始终相对仓库根目录，不跟随数据库覆盖位置移动。
 
-`backend/.env.example` 仅为配置示例，应用不自动读取 `.env`；通过启动环境传入配置。页面服务可使用 `BACKEND_URL` 覆盖转发地址，默认 `http://127.0.0.1:8000`。
+FastAPI 启动时读取 `backend/.env`，不覆盖已经设置的进程环境变量。先复制 `backend/.env.example` 为 `backend/.env`，手动填写 OSS 密钥。CLI 数据库命令仍只读取启动环境，不自动加载 `.env`；覆盖 CLI 数据库位置时请设置 `DATABASE_PATH`。页面服务可使用 `BACKEND_URL` 覆盖转发地址，默认 `http://127.0.0.1:8000`。
+
+## 教师视频上传
+
+配置、页面操作和恢复规则见 [平台视频上传与 OSS 接入说明](../docs/wzq/平台视频上传与OSS接入说明1031.md)。正常启动两个服务后，在 `http://127.0.0.1:5188/` 使用教师账号登录，进入“视频理解”。选文件并上传不会调用模型。
+
+原始媒体使用 PyAV 读取容器、时长、音轨及首个可解码音视频帧，不依赖单独安装 ffprobe，不做转码，也不声称完成全片内容质量校验。上传默认上限 100 MiB、60 分钟。重复文件按 SHA-256 提示并停止，不覆盖旧记录。OSS 成功后登记有限重试，失败在 `pending/` 保留独立恢复信息，恢复不重复 PUT；用户明确放弃且数据库确认未登记后才核对对象归属并尝试删除。
 
 ## 初始化、迁移与演示数据
 
