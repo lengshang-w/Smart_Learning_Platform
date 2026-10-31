@@ -1,6 +1,6 @@
 # 平台业务后端：数据库基础
 
-Python 3.10+、FastAPI、SQLite 3.37+（需要 STRICT 表及 JSON 函数）。业务后端位于 `backend/`，统一入口为 `backend.app.main:app`。已实现数据库基础及教师视频上传、OSS 保存、签名 URL、待登记恢复。模型调用、任务调度、启动时任务中断恢复及正式 JSON 发布尚未实现。
+Python 3.10+、FastAPI、SQLite 3.37+（需要 STRICT 表及 JSON 函数）。业务后端位于 `backend/`，统一入口为 `backend.app.main:app`。已实现数据库基础、教师视频上传及后台分析任务、结果校验与草稿保存。真实模型响应已通过兼容时间解析恢复为 5 段待审核草稿；教师审核编辑、正式 JSON 发布尚未实现，内容质量仍需人工核对。
 
 ## 首次安装与启动
 
@@ -13,7 +13,7 @@ backend/.venv/Scripts/python.exe -m backend.app.db init
 backend/.venv/Scripts/python.exe -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
 ```
 
-应用启动通过 FastAPI lifespan 自动创建目录、检查并执行迁移；显式 `init` 可提前完成同样操作。单独启动业务后端不要求启动 Vue 页面。启动不会自动插入演示数据，不自动修改运行中任务状态，不调用付费服务。
+应用启动通过 FastAPI lifespan 自动创建目录、检查并执行迁移；显式 `init` 可提前完成同样操作。启动不会自动插入演示数据。后台分析执行器取得单实例锁后识别上次中断的运行记录；已明确创建并留在 queued 的任务会继续执行，失败或 interrupted 任务不自动重发。没有队列任务时，单纯启动不调用模型。
 
 随后在 `web1028/` 按原方式运行 `npm.cmd run dev`。访问 `http://127.0.0.1:5188/api/health` 会转发到 Python；Python 直连健康检查为 `http://127.0.0.1:8000/api/health`，接口文档位于 `/docs`。现有生产页面服务 `npm.cmd start` 也支持相同健康检查转发。
 
@@ -41,10 +41,13 @@ FastAPI 启动时读取 `backend/.env`，不覆盖已经设置的进程环境变
 backend/.venv/Scripts/python.exe -m backend.app.db init
 backend/.venv/Scripts/python.exe -m backend.app.db check
 backend/.venv/Scripts/python.exe -m backend.app.db seed-demo
+backend/.venv/Scripts/python.exe -m backend.app.db seed-candidates
 backend/.venv/Scripts/python.exe -m unittest discover -s backend/tests -v
 ```
 
 四张业务表为 `videos`、`analysis_tasks`、`model_calls`、`video_results`；另有内部迁移登记表 `schema_migrations`。`migrations/0001_resources.sql` 定义字段、外键、状态、条件唯一索引及正式资源冻结约束。
+
+第四步增加 `0002_test_knowledge_candidates.sql` 和辅助表 `resource_knowledge_candidates`。`seed-candidates` 幂等导入 18 个逆矩阵测试候选，来源为 `test_fixture`，不会创建正式课程知识点或视频。页面需显式选择该池；默认无知识点候选。固定标签存 JSON、提示词单独保存；每个任务冻结完整候选、提示词与参数快照。详情见 [后台分析接入说明](../docs/wzq/后台分析任务与结果校验接入说明1031.md)。
 
 迁移在短事务内串行执行，重复启动不清空数据；已执行迁移的内容有哈希检查。后续修改新增编号 SQL，不能修改已经应用到数据库的旧迁移。迁移文件只能包含 DDL/DML，不嵌套 BEGIN/COMMIT 或执行非事务 PRAGMA。失败整体回滚，不能留下“建了一半却未登记”的结构。
 
@@ -69,6 +72,6 @@ with database.transaction() as connection:
 
 复合外键保证结果关联到同一视频、任务及来源调用。触发器防止跳过 publishing、覆盖冻结内容、无结果却标分析成功、在发布中或发布后重开分析任务。草稿 `revision` 只作当前修订计数，不实现历史版本；`previous_task_id` 默认 NULL，`published_revision` 发布完成时必须等于 `revision`。
 
-后续服务仍需负责：任务状态转换、调用序号事务分配、JSON 业务校验、片段 ID 全局生成、文件写入与恢复、当前用户和权限，以及 SQL 未覆盖的不可变规则。不要把数据库约束测试视为视频流程已实现。
+第四步已接入任务状态转换、调用序号事务分配、模型流式调用、JSON 校验、原始响应保存、草稿落库和重新解析。后续仍需教师审核、正式片段 ID 生成、发布文件与恢复、课程数据权限等。不要把分析草稿当成正式发布结果。
 
-本阶段先使用单个 Uvicorn worker。开发热重载和服务多实例启动不能当成任务执行器；任务恢复将在调度模块中设计。
+使用单个 Uvicorn worker。执行器以进程锁串行处理任务，额外进程不重复领取；开发热重载会中断请求，测试长任务时不要启用 reload。任务数据和调用记录持久化；超时或断流可能已经计费，需要人工检查后决定重试。

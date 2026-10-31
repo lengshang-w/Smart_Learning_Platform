@@ -13,9 +13,11 @@ from .modules.resources.router import router as resource_router
 from .modules.resources.oss import OssStore
 from .modules.resources.uploads import UploadService, UploadError
 from .modules.resources.limits import UploadLimitMiddleware
+from .modules.resources.analysis import AnalysisService
+from .modules.resources.qwen import QwenClient
 
 
-def create_app(settings: Settings | None = None, resource_store=None) -> FastAPI:
+def create_app(settings: Settings | None = None, resource_store=None, analysis_client=None, start_worker=True) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         load_dotenv(REPOSITORY_ROOT / 'backend' / '.env', override=False)
@@ -23,7 +25,13 @@ def create_app(settings: Settings | None = None, resource_store=None) -> FastAPI
         database.initialize()
         app.state.database = database
         app.state.upload_service = UploadService(database, resource_store or OssStore())
-        yield
+        app.state.analysis_service = AnalysisService(database, app.state.upload_service.store, analysis_client or QwenClient())
+        if start_worker:
+            app.state.analysis_service.start()
+        try:
+            yield
+        finally:
+            app.state.analysis_service.stop()
 
     app = FastAPI(title="Smart Learning Platform", lifespan=lifespan)
     app.add_middleware(UploadLimitMiddleware)

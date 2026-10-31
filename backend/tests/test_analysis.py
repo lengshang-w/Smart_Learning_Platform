@@ -1,0 +1,255 @@
+import copy
+import json
+from pathlib import Path
+import tempfile
+import time
+import unittest
+from unittest.mock import patch
+
+from fastapi.testclient import TestClient
+
+from backend.app.core.config import Settings
+from backend.app.core.database import Database
+from backend.app.db import seed_demo
+from backend.app.main import create_app
+from backend.app.modules.resources.analysis import AnalysisService, seed_test_candidates
+from backend.app.modules.resources.analysis_schema import AnalysisFailure, load_labels, time_ms, validate_answer
+from backend.app.modules.resources.router import teacher_user
+from backend.app.modules.resources.uploads import UploadError
+from test_uploads import FakeStore
+
+
+def reply(status='ok'):
+    return {'answer_text': json.dumps({'status': status, 'warnings': [], 'segments': [{
+        'start_time': '00:00:00', 'end_time': '00:01:00', 'title': '逆矩阵定义',
+        'summary': '解释逆矩阵的定义与条件。', 'knowledge_points': ['逆矩阵的定义'],
+        'teaching_roles': ['概念解释'], 'presentation_modes': ['公式与符号演算'],
+    }]}, ensure_ascii=False), 'complete': True, 'finish_reason': 'stop', 'chunks': [],
+        'usage': {'total_tokens': 100}, 'provider_request_id': 'test-request'}
+
+
+class FakeModel:
+    def __init__(self, replies=None):
+        self.replies, self.calls = list(replies or [reply()]), 0
+
+    def configured(self):
+        return True
+
+    def analyze(self, url, prompt, snapshot):
+        self.calls += 1
+        result = self.replies.pop(0)
+        if isinstance(result, Exception):
+            raise result
+        return result
+
+
+class AnalysisTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        root = Path(self.temp.name)
+        self.db = Database(Settings(root, root / 'db.sqlite3'))
+        self.db.initialize(); seed_demo(self.db); seed_test_candidates(self.db)
+        self.client = FakeModel()
+        self.service = AnalysisService(self.db, FakeStore(), self.client)
+
+    def create(self, key='request-1', pool='inverse-matrix-test-v1', **extra):
+        return self.service.create('demo-video-001', 'teacher-id', key, pool, **extra)['taskId']
+
+    def test_candidate_seed_is_idempotent_and_snapshot_does_not_follow_edits(self):
+        seed_test_candidates(self.db)
+        self.assertEqual(self.service.pools()[0]['total'], 18)
+        task_id = self.create()
+        with self.db.transaction() as c:
+            c.execute("UPDATE resource_knowledge_candidates SET name='变更后的候选' WHERE sort_order=1")
+            snap = json.loads(c.execute('SELECT input_snapshot_json FROM analysis_tasks WHERE task_id=?', (task_id,)).fetchone()[0])
+            self.assertIn('逆矩阵的定义', snap['knowledge_points'])
+            self.assertIn('逆矩阵的定义', snap['prompt'])
+
+    def test_success_persists_call_raw_and_draft_but_never_publishes(self):
+        task_id = self.create()
+        self.assertTrue(self.service.process_one())
+        task = self.service.task(task_id)
+        self.assertEqual(task['status'], 'succeeded')
+        draft = self.service.result(task['resultId'])
+        self.assertEqual(draft['reviewStatus'], 'draft')
+        segment = draft['content']['segments'][0]
+        self.assertEqual(segment['end_ms'], 60000)
+        self.assertNotIn('segment_id', segment)
+        self.assertTrue(self.service.raw_path(task['calls'][0]['callId']).exists())
+        self.assertEqual(list((self.db.settings.resources_path / 'published').glob('*.json')), [])
+        with self.db.connection() as c:
+            request = c.execute('SELECT request_snapshot_json FROM model_calls').fetchone()[0]
+            self.assertNotIn('https://', request.split('prompt')[0])
+            self.assertEqual(c.execute('SELECT previous_task_id FROM analysis_tasks').fetchone()[0], None)
+
+    def test_idempotency_active_task_and_reanalysis_confirmation(self):
+        task_id = self.create()
+        self.assertEqual(self.create(), task_id)
+        with self.assertRaises(UploadError): self.create('different')
+        self.service.process_one()
+        with self.assertRaises(UploadError): self.create('new')
+        second = self.create('new-confirmed', confirm_reanalysis=True)
+        self.assertNotEqual(second, task_id)
+        with self.db.connection() as c:
+            self.assertEqual(c.execute('SELECT count(*) FROM video_results').fetchone()[0], 1)
+
+    def test_no_pool_means_empty_candidates(self):
+        self.create(pool=None)
+        with self.db.connection() as c:
+            snap = json.loads(c.execute('SELECT input_snapshot_json FROM analysis_tasks').fetchone()[0])
+            self.assertEqual(snap['knowledge_points'], [])
+
+    def test_invalid_output_and_partial_are_not_successful_drafts(self):
+        for body in ('not json', reply('partial')['answer_text']):
+            with self.subTest(body=body):
+                raw = reply(); raw['answer_text'] = body
+                self.client.replies = [raw]
+                task_id = self.create(str(time.monotonic()))
+                self.service.process_one()
+                task = self.service.task(task_id)
+                self.assertEqual(task['status'], 'failed')
+                self.assertIsNone(task['resultId'])
+                self.assertEqual(task['calls'][0]['status'], 'succeeded')
+
+    def test_temporary_service_error_has_limited_calls_same_task(self):
+        self.client.replies = [AnalysisFailure('MODEL_HTTP_429', '限流', retryable=True, raw={'chunks': []}), reply()]
+        task_id = self.create()
+        self.service.process_one()
+        self.assertEqual(self.service.task(task_id)['status'], 'queued')
+        self.service.process_one()
+        self.assertEqual(self.service.task(task_id)['status'], 'succeeded')
+        self.assertEqual(len(self.service.task(task_id)['calls']), 2)
+
+    def test_timeout_does_not_automatically_retry(self):
+        self.client.replies = [AnalysisFailure('MODEL_TIMEOUT', '超时', interrupted=True, raw={'chunks': []})]
+        task_id = self.create()
+        self.service.process_one()
+        self.assertEqual(self.service.task(task_id)['status'], 'interrupted')
+        self.assertFalse(self.service.process_one())
+        self.assertEqual(self.client.calls, 1)
+
+    def test_restart_marks_running_interrupted_without_reissuing(self):
+        task_id = self.create()
+        with self.db.transaction() as c:
+            c.execute("UPDATE analysis_tasks SET status='running' WHERE task_id=?", (task_id,))
+        self.service.recover_interrupted()
+        self.assertEqual(self.service.task(task_id)['status'], 'interrupted')
+        self.assertEqual(self.client.calls, 0)
+
+    def test_reparse_recovers_saved_response_without_model_request(self):
+        task_id = self.create()
+        original = self.service.persist_reply
+        with patch.object(self.service, 'persist_reply', side_effect=RuntimeError('simulate persistence failure')):
+            self.service.process_one()
+        self.assertEqual(self.service.task(task_id)['status'], 'failed')
+        self.service.reparse(task_id)
+        self.assertEqual(self.service.task(task_id)['status'], 'succeeded')
+        self.assertEqual(self.client.calls, 1)
+
+    def test_real_mixed_timestamp_response_recovers_without_new_model_request(self):
+        body = (Path(__file__).parent / 'fixtures' / 'mixed_video_timestamps.json').read_text(encoding='utf-8')
+        raw = reply(); raw['answer_text'] = body
+        self.client.replies = [raw]
+        with self.db.transaction() as c:
+            c.execute('UPDATE videos SET duration_ms=310010 WHERE video_id=?', ('demo-video-001',))
+        task_id = self.create(pool=None)
+        # Reproduce the previous validator's rejection, then use the new parser.
+        with patch('backend.app.modules.resources.analysis_schema.time_ms', side_effect=ValueError('old format restriction')):
+            self.service.process_one()
+        self.assertEqual(self.service.task(task_id)['status'], 'failed')
+        task = self.service.reparse(task_id)
+        self.assertEqual(task['status'], 'succeeded')
+        content = self.service.result(task['resultId'])['content']
+        self.assertEqual(len(content['segments']), 5)
+        self.assertEqual(content['segments'][0]['start_ms'], 6480)
+        self.assertEqual(content['segments'][0]['end_ms'], 155920)
+        self.assertEqual(content['segments'][-1]['end_ms'], 310010)
+        self.assertEqual(self.client.calls, 1)
+        self.assertEqual(len(task['calls']), 1)
+        with self.assertRaises(UploadError): self.service.reparse(task_id)
+        with self.db.connection() as c:
+            self.assertEqual(c.execute('SELECT count(*) FROM video_results').fetchone()[0], 1)
+
+    def test_reparse_incomplete_response_does_not_mark_call_successful(self):
+        self.client.replies = [AnalysisFailure('MODEL_HTTP_401', '鉴权失败', raw={
+            'answer_text': '', 'complete': False, 'finish_reason': None, 'chunks': []})]
+        task_id = self.create()
+        self.service.process_one()
+        task = self.service.reparse(task_id)
+        self.assertEqual(task['status'], 'failed')
+        self.assertEqual(task['calls'][0]['status'], 'failed')
+        self.assertEqual(task['calls'][0]['errorCode'], 'MODEL_HTTP_401')
+        self.assertIsNone(task['resultId'])
+        self.assertEqual(self.client.calls, 1)
+
+    def test_restart_old_task_while_new_task_active_returns_conflict(self):
+        self.client.replies = [AnalysisFailure('MODEL_TIMEOUT', '超时', raw={'chunks': []}, interrupted=True)]
+        old = self.create()
+        self.service.process_one()
+        new = self.create('second-task')
+        for action in (self.service.retry, self.service.reparse):
+            with self.subTest(action=action.__name__), self.assertRaises(UploadError) as error:
+                action(old)
+            self.assertEqual(error.exception.code, 'TASK_ACTIVE')
+            self.assertEqual(error.exception.status, 409)
+        self.assertEqual(self.service.task(old)['status'], 'interrupted')
+        self.assertEqual(self.service.task(new)['status'], 'queued')
+        self.assertEqual(self.client.calls, 1)
+
+    def test_clock_formats_normalize_exactly_and_reject_ambiguous_values(self):
+        for value, expected in [('00:02:35.920', 155920), ('02:35.920', 155920),
+                                ('05:10.01', 310010), ('00:00.1', 100),
+                                (' 00:05:10.010 ', 310010), ('61:00', 3660000)]:
+            with self.subTest(value=value): self.assertEqual(time_ms(value), expected)
+        for value in (155.92, 155920, True, None, '02:60', '00:60:00', '-02:35',
+                      '02:35.1234', '155920', '02:35秒', '2:35'):
+            with self.subTest(value=value), self.assertRaises(ValueError): time_ms(value)
+        snapshot = {**load_labels(), 'knowledge_points': ['逆矩阵的定义']}
+        for end in ('01:01', '00:00'):
+            answer = json.loads(reply()['answer_text']); answer['segments'][0]['end_time'] = end
+            with self.subTest(end=end), self.assertRaises(AnalysisFailure):
+                validate_answer(json.dumps(answer), 'v1', 60000, snapshot)
+
+    def test_worker_lease_prevents_double_execution(self):
+        task_id = self.create()
+        other = AnalysisService(self.db, FakeStore(), FakeModel())
+        self.assertTrue(self.service.start())
+        try:
+            self.assertFalse(other.start())
+            for _ in range(50):
+                if self.service.task(task_id)['status'] == 'succeeded': break
+                time.sleep(.02)
+            self.assertEqual(self.service.task(task_id)['status'], 'succeeded')
+        finally:
+            self.service.stop()
+
+    def test_time_and_labels_are_strictly_validated(self):
+        self.assertEqual(time_ms('00:05:10.010'), 310010)
+        with self.assertRaises(ValueError): time_ms('00:99:00')
+        snapshot = {**load_labels(), 'knowledge_points': ['逆矩阵的定义']}
+        for modify in ('overlap', 'outside', 'label', 'duplicate', 'extra'):
+            answer = json.loads(reply()['answer_text'])
+            if modify == 'overlap': answer['segments'].append(copy.deepcopy(answer['segments'][0]))
+            if modify == 'outside': answer['segments'][0]['end_time'] = '00:02:00'
+            if modify == 'label': answer['segments'][0]['teaching_roles'] = ['未知标签']
+            if modify == 'duplicate': answer['segments'][0]['knowledge_points'] *= 2
+            if modify == 'extra': answer['segments'][0]['segment_id'] = 'forbidden'
+            with self.subTest(modify=modify), self.assertRaises(AnalysisFailure):
+                validate_answer(json.dumps(answer), 'v1', 60000, snapshot)
+
+    def test_api_creation_and_draft_time_fields(self):
+        app = create_app(self.db.settings, resource_store=FakeStore(), analysis_client=self.client, start_worker=False)
+        with TestClient(app) as client:
+            app.dependency_overrides[teacher_user] = lambda: {'id': 'teacher-id', 'role': 'teacher'}
+            response = client.post('/api/resources/videos/demo-video-001/analysis-tasks', json={'requestKey': 'api', 'poolId': 'inverse-matrix-test-v1'})
+            self.assertEqual(response.status_code, 202, response.text)
+            app.state.analysis_service.process_one()
+            task = client.get('/api/resources/analysis-tasks').json()['items'][0]
+            self.assertEqual(task['status'], 'succeeded')
+            result = client.get('/api/resources/analysis-results/' + task['resultId']).json()
+            self.assertEqual(result['content']['segments'][0]['endMs'], 60000)
+            self.assertNotIn('end_ms', result['content']['segments'][0])
+
+
+if __name__ == '__main__': unittest.main()

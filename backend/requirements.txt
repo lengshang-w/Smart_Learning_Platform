@@ -6,3 +6,4 @@ av>=14,<20
 python-multipart>=0.0.18,<1
 python-dotenv>=1,<2
 filelock>=3.16,<4
+openai>=2,<4

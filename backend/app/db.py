@@ -1,4 +1,4 @@
-"""Run from repository root: python -m backend.app.db init|seed-demo|check."""
+"""Run from repository root: python -m backend.app.db init|seed-demo|seed-candidates|check."""
 import argparse
 import json
 
@@ -23,12 +23,15 @@ def seed_demo(database: Database):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("init", "seed-demo", "check"))
+    parser.add_argument("command", choices=("init", "seed-demo", "seed-candidates", "check"))
     args = parser.parse_args()
     database = Database(Settings.from_environment())
     database.initialize()
     if args.command == "seed-demo":
         seed_demo(database)
+    if args.command == "seed-candidates":
+        from .modules.resources.analysis import seed_test_candidates
+        seed_test_candidates(database)
     print(json.dumps(database.health(), ensure_ascii=False))
 
 

@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 import httpx
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import UploadFile
+from pydantic import BaseModel, Field
 
 from .uploads import UploadError
 
@@ -97,3 +98,64 @@ def playback(video_id: str, request: Request, user=Depends(teacher_user)):
     except Exception:
         raise UploadError('URL_UNAVAILABLE', '暂时无法获取签名地址，请检查 OSS 配置后重试', 503)
     return {'videoId': video_id, 'durationMs': row['duration_ms'], **signed}
+
+
+class AnalysisRequest(BaseModel):
+    request_key: str = Field(alias='requestKey', min_length=1, max_length=128)
+    pool_id: str | None = Field(default=None, alias='poolId')
+    confirm_reanalysis: bool = Field(default=False, alias='confirmReanalysis')
+
+
+@router.get('/analysis-config')
+def analysis_config(request: Request, user=Depends(teacher_user)):
+    service = request.app.state.analysis_service
+    return {'configured': service.client.configured(), 'pools': [
+                {'poolId': row['pool_id'], 'source': row['source'], 'total': row['total']} for row in service.pools()],
+            'model': os.getenv('QWEN_MODEL', 'qwen3.8-omni-flash'),
+            'maxTokens': int(os.getenv('MODEL_MAX_TOKENS', '8192')),
+            'timeoutMs': int(os.getenv('MODEL_TIMEOUT_SECONDS', '600')) * 1000}
+
+
+@router.post('/videos/{video_id}/analysis-tasks', status_code=202)
+def create_analysis(video_id: str, data: AnalysisRequest, request: Request, user=Depends(teacher_user)):
+    return request.app.state.analysis_service.create(video_id, user['id'], data.request_key, data.pool_id, data.confirm_reanalysis)
+
+
+@router.get('/analysis-tasks')
+def analysis_tasks(request: Request, user=Depends(teacher_user), page: int = 1, pageSize: int = 10):
+    if page < 1 or not 1 <= pageSize <= 100:
+        raise UploadError('INVALID_PAGE', '分页参数不合法')
+    with request.app.state.database.connection() as connection:
+        total = connection.execute('SELECT count(*) FROM analysis_tasks').fetchone()[0]
+        rows = connection.execute('''SELECT t.task_id,v.title FROM analysis_tasks t JOIN videos v USING(video_id)
+            ORDER BY t.created_at DESC,t.task_id LIMIT ? OFFSET ?''', (pageSize, (page - 1) * pageSize)).fetchall()
+    return {'page': page, 'pageSize': pageSize, 'total': total,
+            'items': [{**request.app.state.analysis_service.task(row['task_id']), 'title': row['title']} for row in rows]}
+
+
+@router.get('/analysis-tasks/{task_id}')
+def analysis_task(task_id: str, request: Request, user=Depends(teacher_user)):
+    return request.app.state.analysis_service.task(task_id)
+
+
+@router.post('/analysis-tasks/{task_id}/retry')
+def retry_analysis(task_id: str, request: Request, user=Depends(teacher_user)):
+    return request.app.state.analysis_service.retry(task_id)
+
+
+@router.post('/analysis-tasks/{task_id}/reparse')
+def reparse_analysis(task_id: str, request: Request, user=Depends(teacher_user)):
+    return request.app.state.analysis_service.reparse(task_id)
+
+
+@router.get('/analysis-results/{result_id}')
+def analysis_result(result_id: str, request: Request, user=Depends(teacher_user)):
+    result = request.app.state.analysis_service.result(result_id)
+    content = result['content']
+    rename = {'video_id': 'videoId', 'draft_segment_id': 'draftSegmentId', 'start_ms': 'startMs', 'end_ms': 'endMs',
+              'duration_ms': 'durationMs', 'knowledge_points': 'knowledgePoints', 'teaching_roles': 'teachingRoles',
+              'presentation_modes': 'presentationModes'}
+    result['content'] = {'schemaVersion': content['schema_version'], 'videoId': content['video_id'],
+                         'modelStatus': content['model_status'], 'warnings': content['warnings'],
+                         'segments': [{rename.get(key, key): value for key, value in item.items()} for item in content['segments']]}
+    return result
