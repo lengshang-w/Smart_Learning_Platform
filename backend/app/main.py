@@ -9,13 +9,14 @@ from filelock import Timeout
 from .core.config import Settings
 from .core.database import Database
 from .core.config import REPOSITORY_ROOT
-from .modules.resources.router import router as resource_router
+from .modules.resources.router import router as resource_router, playback_router
 from .modules.resources.oss import OssStore
 from .modules.resources.uploads import UploadService, UploadError
 from .modules.resources.limits import UploadLimitMiddleware
 from .modules.resources.analysis import AnalysisService
 from .modules.resources.qwen import QwenClient
 from .modules.resources.publication import PublicationService
+from .modules.resources.playback import PlaybackService
 
 
 def create_app(settings: Settings | None = None, resource_store=None, analysis_client=None, start_worker=True) -> FastAPI:
@@ -28,6 +29,7 @@ def create_app(settings: Settings | None = None, resource_store=None, analysis_c
         app.state.upload_service = UploadService(database, resource_store or OssStore())
         app.state.analysis_service = AnalysisService(database, app.state.upload_service.store, analysis_client or QwenClient())
         app.state.publication_service = PublicationService(database)
+        app.state.playback_service = PlaybackService(database, app.state.publication_service, app.state.upload_service.store)
         if start_worker:
             app.state.analysis_service.start()
         try:
@@ -38,6 +40,7 @@ def create_app(settings: Settings | None = None, resource_store=None, analysis_c
     app = FastAPI(title="Smart Learning Platform", lifespan=lifespan)
     app.add_middleware(UploadLimitMiddleware)
     app.include_router(resource_router)
+    app.include_router(playback_router)
 
     @app.exception_handler(UploadError)
     async def upload_error(request, error):

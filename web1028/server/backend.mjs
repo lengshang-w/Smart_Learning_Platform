@@ -5,7 +5,8 @@ import https from 'node:https'
 // existing auth/session endpoint; arbitrary user headers never establish identity.
 export async function handleBackendResources(req, res) {
   const url = new URL(req.url, 'http://localhost')
-  if (!url.pathname.startsWith('/api/resources/')) return false
+  const isPlayback = req.method === 'GET' && /^\/api\/(videos|segments)\/[^/]+\/playback$/.test(url.pathname)
+  if (!url.pathname.startsWith('/api/resources/') && !isPlayback) return false
   const origin = req.headers.origin
   let invalidOrigin = false
   try { invalidOrigin = Boolean(origin && new URL(origin).host !== req.headers.host) } catch { invalidOrigin = true }

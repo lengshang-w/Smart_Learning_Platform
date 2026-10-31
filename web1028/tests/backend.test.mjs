@@ -63,6 +63,14 @@ test('Resource proxy streams request body and forwards session cookie; rejects f
   })
   assert.equal(response.status, 201)
   assert.deepEqual(await response.json(), { body: 'streamed video test', cookie: 'zhixue_session=test', path: '/api/resources/uploads' })
+  for (const path of ['/api/videos/video-1/playback', '/api/segments/segment-1/playback']) {
+    const playback = await fetch(base + path, { headers: { Cookie: 'zhixue_session=student-session' } })
+    assert.equal(playback.status, 201)
+    assert.equal(playback.headers.get('cache-control'), 'no-store')
+    assert.deepEqual(await playback.json(), { body: '', cookie: 'zhixue_session=student-session', path })
+  }
+  assert.equal((await fetch(base + '/api/videos/private-management')).status, 404)
+  assert.equal((await fetch(base + '/api/videos/video-1/playback', { method: 'POST' })).status, 404)
   assert.equal((await fetch(base + '/api/resources/uploads', { method: 'POST', headers: { Origin: 'https://other.invalid' } })).status, 403)
   assert.equal((await fetch(base + '/api/resources/uploads', { method: 'POST', headers: { Origin: 'not-a-url' } })).status, 403)
 })
