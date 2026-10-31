@@ -2,6 +2,7 @@ import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { fileURLToPath } from 'node:url'
 import { createAuth } from './server/auth.mjs'
+import { handleBackendHealth } from './server/backend.mjs'
 
 export default defineConfig({
   plugins: [vue(), {
@@ -10,7 +11,11 @@ export default defineConfig({
     async configureServer(server) {
       const auth = await createAuth({ file: fileURLToPath(new URL('./.runtime/auth/users.json', import.meta.url)) })
       server.middlewares.use((req, res, next) => {
-        auth.handle(req, res).then(handled => { if (!handled) next() }).catch(next)
+        ;(async () => {
+          if (await auth.handle(req, res)) return
+          if (await handleBackendHealth(req, res)) return
+          next()
+        })().catch(next)
       })
     },
   }],

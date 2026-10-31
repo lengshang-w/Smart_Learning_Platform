@@ -76,6 +76,14 @@ export const teachingViews = {
 
 详见 [统一登录与角色访问说明](docs/统一登录与角色访问说明_20261028.md)。演示账号仅用于本地联调，尚无注册、改密或账号管理功能。
 
+## Python 业务后端数据库接入
+
+根目录新增 `backend/`，以 Python + FastAPI 提供共用数据库基础，启动和模块调用方式见 [后端说明](../backend/README.md)。默认数据库为仓库根目录 `.runtime/platform.sqlite3`，不使用当前目录或本前端目录解析路径。
+
+启动 Python 后端（默认 8000）后，开发页面服务与 `npm.cmd start` 均将 `/api/health` 转发到 Python，可检查 SQLite 初始化及迁移状态。未启动 Python 时此接口返回 503，现有登录和页面导航仍可使用。
+
+此次只接入数据库与健康检查，其他业务接口、页面数据、OSS、模型调用及现有 Node 登录的 Python 迁移尚未接入。不要仅关闭旧 mock 开关就认定已具备业务服务。
+
 ## 备份
 
 `_backup/20261028_框架调整前/原学生端源码.zip` 包含改动前的 src、public、入口文件、package.json、Vite 配置和 README。旧 quiz-selftest.html 已移入同目录，不在当前公开静态资源中。
