@@ -3,7 +3,7 @@ import { readFile, stat } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { extname, resolve, sep } from 'node:path'
 import { createAuth } from './auth.mjs'
-import { handleBackendHealth } from './backend.mjs'
+import { handleBackendHealth, handleBackendResources } from './backend.mjs'
 
 const projectRoot = fileURLToPath(new URL('../', import.meta.url))
 const dist = resolve(projectRoot, 'dist')
@@ -14,6 +14,7 @@ const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 const server = createServer(async (req, res) => {
   if (await auth.handle(req, res)) return
   if (await handleBackendHealth(req, res)) return
+  if (await handleBackendResources(req, res)) return
   if (req.url.startsWith('/api/')) { res.writeHead(404); res.end('API not found'); return }
   if (!staticMode || !['GET', 'HEAD'].includes(req.method)) { res.writeHead(404); res.end('Not found'); return }
   try {

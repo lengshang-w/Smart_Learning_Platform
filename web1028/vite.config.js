@@ -2,7 +2,7 @@ import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { fileURLToPath } from 'node:url'
 import { createAuth } from './server/auth.mjs'
-import { handleBackendHealth } from './server/backend.mjs'
+import { handleBackendHealth, handleBackendResources } from './server/backend.mjs'
 
 export default defineConfig({
   plugins: [vue(), {
@@ -14,6 +14,7 @@ export default defineConfig({
         ;(async () => {
           if (await auth.handle(req, res)) return
           if (await handleBackendHealth(req, res)) return
+          if (await handleBackendResources(req, res)) return
           next()
         })().catch(next)
       })
