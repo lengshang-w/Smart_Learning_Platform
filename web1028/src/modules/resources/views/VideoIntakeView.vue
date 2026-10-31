@@ -1,8 +1,14 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onBeforeUnmount, ref } from 'vue'
 const file = ref(null), title = ref(''), busy = ref(false), progress = ref(0)
 const message = ref(''), result = ref(null), pending = ref([]), videos = ref([]), config = ref(null)
 const page = ref(1), total = ref(0)
+const analysisConfig = ref(null), selectedPool = ref(''), tasks = ref([]), taskPage = ref(1), taskTotal = ref(0)
+const analysisBusy = ref(false), draft = ref(null)
+const requestKeys = new Map()
+let taskTimer
+const taskLabel = status => ({ queued: '等待分析', running: '分析中', succeeded: '草稿已生成', failed: '分析失败', interrupted: '执行中断' }[status] || status)
+const callLabel = status => ({ running: '请求中', succeeded: '响应已完整接收', failed: '请求失败', interrupted: '请求中断' }[status] || status)
 const phase = computed(() => busy.value ? (progress.value < 100 ? `传送到后端 ${progress.value}%` : '后端校验、保存 OSS 与登记中，请等待…') : '')
 const formatDuration = ms => `${String(Math.floor(ms / 60000)).padStart(2, '0')}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`
 const pendingLabel = state => ({ uploading: '上传结果待确认', pending_registration: '已保存，待恢复登记' }[state] || '待处理')
@@ -16,6 +22,8 @@ async function refresh() {
   try {
     const [settings, jobs, list] = await Promise.all([request('/upload-config'), request('/uploads/pending'), request(`/videos?page=${page.value}&pageSize=10`)])
     config.value = settings; pending.value = jobs.items; videos.value = list.items; total.value = list.total
+    analysisConfig.value = await request('/analysis-config')
+    await refreshTasks()
   } catch (error) { message.value = error.message }
 }
 function choose(event) {
@@ -42,7 +50,7 @@ async function upload() {
       xhr.onerror = xhr.ontimeout = () => reject(new Error('连接中断或等待超时，请先刷新待登记记录，不要立即重复上传。'))
       xhr.send(form)
     })
-    message.value = result.value.urlError || '视频已保存并登记。模型分析与审核将在后续步骤接入。'
+    message.value = result.value.urlError || '视频已保存并登记，可在下方列表中开始分析。'
   } catch (error) { message.value = error.message }
   finally { busy.value = false; await refresh() }
 }
@@ -64,12 +72,50 @@ async function playback(video) {
   catch (error) { message.value = error.message }
 }
 async function movePage(offset) { page.value += offset; await refresh() }
-onMounted(refresh)
+async function refreshTasks() {
+  const list = await request(`/analysis-tasks?page=${taskPage.value}&pageSize=10`)
+  tasks.value = list.items; taskTotal.value = list.total
+}
+async function analyze(video) {
+  if (!window.confirm('分析会调用模型，可能产生费用；当前未配置费用估算，实际以服务商账单为准。已有草稿将保留，新结果不自动发布。继续？')) return
+  analysisBusy.value = true
+  if (!requestKeys.has(video.videoId)) requestKeys.set(video.videoId, crypto.randomUUID())
+  try {
+    await request(`/videos/${video.videoId}/analysis-tasks`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ requestKey: requestKeys.get(video.videoId), poolId: selectedPool.value || null, confirmReanalysis: true }) })
+    requestKeys.delete(video.videoId); taskPage.value = 1
+    message.value = '分析任务已创建，关闭页面不影响后台执行。'; await refreshTasks()
+  } catch (error) { message.value = error.message }
+  finally { analysisBusy.value = false }
+}
+async function taskAction(task, action) {
+  if (action === 'retry' && !window.confirm('重新请求模型可能再次计费。请先考虑“重新解析已有响应”，确认仍需重新请求？')) return
+  analysisBusy.value = true
+  try {
+    const updated = await request(`/analysis-tasks/${task.taskId}/${action}`, { method: 'POST' })
+    await refreshTasks()
+    message.value = action === 'retry' ? '已加入重试队列，使用原任务输入快照。'
+      : updated.status === 'succeeded' ? '已有响应已解析为草稿，未调用模型。'
+      : `重新解析未通过：${updated.errorMessage || '请检查原始响应'}。未调用模型。`
+  }
+  catch (error) { message.value = error.message }
+  finally { analysisBusy.value = false }
+}
+async function showDraft(task) {
+  try { draft.value = await request(`/analysis-results/${task.resultId}`) }
+  catch (error) { message.value = error.message }
+}
+async function taskMove(offset) { taskPage.value += offset; await refreshTasks() }
+onMounted(async () => {
+  await refresh()
+  taskTimer = setInterval(() => refreshTasks().catch(() => {}), 3000)
+})
+onBeforeUnmount(() => clearInterval(taskTimer))
 </script>
 
 <template>
   <div class="page-container upload-page">
-    <header><h1>视频理解</h1><p>上传 MP4 视频并保存到视频库。分析任务与草稿审核将在后续步骤接入。</p></header>
+    <header><h1>视频理解</h1><p>上传视频，创建后台分析任务并查看结构化草稿。草稿不会自动审核或正式发布。</p></header>
     <p v-if="message" class="notice" role="status">{{ message }}</p>
     <section class="panel upload-panel">
       <h2>视频上传</h2>
@@ -96,13 +142,31 @@ onMounted(refresh)
     </section>
     <section class="panel upload-panel">
       <h2>已保存视频（含尚未审核的视频）</h2><p>这里只确认上传和登记成功，不代表已经正式审核发布。</p>
+      <label>本次分析的知识点候选<select v-model="selectedPool" :disabled="analysisBusy"><option value="">不使用知识点候选（知识点返回空数组）</option><option v-for="pool in analysisConfig?.pools || []" :key="pool.poolId" :value="pool.poolId">逆矩阵测试候选池 · {{ pool.total }} 项（仅供本次测试）</option></select></label>
+      <p v-if="analysisConfig && !analysisConfig.configured" class="notice">模型配置尚未填写，请配置后重启 Python 后端。</p>
       <p v-if="!videos.length">暂无已保存视频</p>
-      <div v-for="video in videos" :key="video.videoId" class="record"><div><strong>{{ video.title }}</strong><p>{{ formatDuration(video.durationMs) }} · {{ (video.sizeBytes / 1024 / 1024).toFixed(1) }} MiB</p></div><button :disabled="busy" @click="playback(video)">获取播放地址</button></div>
+      <div v-for="video in videos" :key="video.videoId" class="record"><div><strong>{{ video.title }}</strong><p>{{ formatDuration(video.durationMs) }} · {{ (video.sizeBytes / 1024 / 1024).toFixed(1) }} MiB</p></div><div><button :disabled="busy" @click="playback(video)">获取播放地址</button><button :disabled="busy || analysisBusy || !analysisConfig?.configured" @click="analyze(video)">开始分析</button></div></div>
       <div class="pagination"><button :disabled="busy || page <= 1" @click="movePage(-1)">上一页</button><span>第 {{ page }} 页 · 共 {{ total }} 条</span><button :disabled="busy || page * 10 >= total" @click="movePage(1)">下一页</button></div>
+    </section>
+    <section class="panel upload-panel">
+      <div class="section-title"><h2>分析任务</h2><button class="secondary-button" @click="refreshTasks().catch(error => message = error.message)">刷新</button></div>
+      <p>任务串行执行，每 3 秒更新状态。仅对限流或服务暂不可用有限重试；超时、断流和截断不自动重试。</p>
+      <p v-if="!tasks.length">暂无分析任务</p>
+      <div v-for="task in tasks" :key="task.taskId" class="record"><div><strong>{{ task.title }} · {{ taskLabel(task.status) }}</strong><p>{{ task.calls.length }} 次模型请求<span v-if="task.errorMessage"> · {{ task.errorMessage }}</span></p><p v-for="call in task.calls" :key="call.callId">第 {{ call.callNo }} 次 · {{ callLabel(call.status) }}<span v-if="call.elapsedMs != null"> · {{ (call.elapsedMs / 1000).toFixed(1) }} 秒</span><span v-if="call.usage?.total_tokens != null"> · {{ call.usage.total_tokens }} tokens</span></p></div><div><button v-if="task.resultId" @click="showDraft(task)">查看草稿</button><template v-if="['failed', 'interrupted'].includes(task.status)"><button :disabled="analysisBusy" @click="taskAction(task, 'reparse')">重新解析已有响应</button><button :disabled="analysisBusy" @click="taskAction(task, 'retry')">重新请求模型</button></template></div></div>
+      <div class="pagination"><button :disabled="taskPage <= 1" @click="taskMove(-1)">上一页</button><span>第 {{ taskPage }} 页 · 共 {{ taskTotal }} 条</span><button :disabled="taskPage * 10 >= taskTotal" @click="taskMove(1)">下一页</button></div>
+    </section>
+    <section v-if="draft" class="panel upload-panel">
+      <h2>分析草稿 · {{ draft.content.segments.length }} 个片段</h2><p>以下是通过程序结构校验的模型结果，仍需教师核对。尚未生成正式片段 ID，未发布到资源库。</p>
+      <p v-for="warning in draft.content.warnings" :key="warning" class="notice">{{ warning }}</p>
+      <article v-for="(segment, index) in draft.content.segments" :key="segment.draftSegmentId" class="draft-segment"><h3>{{ index + 1 }}. {{ segment.title }} · {{ formatDuration(segment.startMs) }}—{{ formatDuration(segment.endMs) }}</h3><p>{{ segment.summary }}</p><p>知识点：{{ segment.knowledgePoints.join('、') || '未匹配' }}</p><p>教学作用：{{ segment.teachingRoles.join('、') || '无' }} · 呈现方式：{{ segment.presentationModes.join('、') || '无' }}</p></article>
     </section>
   </div>
 </template>
 
 <style scoped>
 .upload-page header p,.upload-panel p{color:var(--muted);font-size:13px;line-height:1.8;margin:8px 0}.upload-panel{padding:24px;margin-top:20px}.upload-panel h2{font-size:17px}.upload-panel form{display:grid;gap:16px;margin:20px 0}.upload-panel label{display:grid;gap:8px;font-size:13px}.upload-panel input{max-width:100%;border:1px solid var(--line);border-radius:8px;padding:10px;background:white}.upload-panel form button{justify-self:start}.upload-panel video{width:100%;max-height:440px;background:#111;border-radius:8px;margin-top:12px}.notice{padding:12px;background:#fff7e7;border-radius:8px;line-height:1.8;margin-top:16px}.record{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:16px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.record button,.pagination button{padding:8px 12px;background:white;border:1px solid var(--line);border-radius:6px;margin-left:6px}.section-title,.pagination{display:flex;justify-content:space-between;gap:12px;align-items:center}.pagination{margin-top:20px;font-size:12px}progress{width:100%}@media(max-width:600px){.record{align-items:flex-start;flex-direction:column}.upload-panel{padding:16px}}
+</style>
+
+<style scoped>
+select{padding:10px;border:1px solid var(--line);border-radius:8px;background:white;max-width:100%}.draft-segment{padding:16px 0;border-bottom:1px solid var(--line)}.draft-segment h3{font-size:15px}
 </style>
