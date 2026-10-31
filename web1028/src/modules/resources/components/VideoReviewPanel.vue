@@ -1,0 +1,94 @@
+<script setup>
+import { onMounted, ref } from 'vue'
+const props = defineProps({ resultId: { type: String, required: true } })
+const emit = defineEmits(['changed'])
+const detail = ref(null), player = ref(null), playback = ref(null), notice = ref('')
+const loadingUrl = ref(false), publishing = ref(false), confirmed = ref(false), selected = ref(null)
+const pendingSeekMs = ref(null), formal = ref(null)
+const formatTime = ms => `${String(Math.floor(ms / 60000)).padStart(2, '0')}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`
+const formatWarning = text => text.replace(/(\d+)—(\d+) ms/g, (_, start, end) => `${formatTime(Number(start))}—${formatTime(Number(end))}`)
+async function request(path, options = {}) {
+  const response = await fetch(`/api/resources${path}`, { credentials: 'same-origin', ...options })
+  const data = await response.json().catch(() => ({}))
+  if (!response.ok) throw new Error(data.message || data.detail || '请求失败，请稍后重试')
+  return data
+}
+async function loadDetail() {
+  detail.value = await request(`/analysis-results/${props.resultId}`)
+  if (detail.value.reviewStatus === 'published') formal.value = await request(`/publications/${props.resultId}`)
+}
+async function refreshPlayback() {
+  if (!detail.value || loadingUrl.value) return
+  loadingUrl.value = true
+  // Player seconds only cross the application boundary as integer milliseconds.
+  if (pendingSeekMs.value === null && player.value?.readyState >= 1) pendingSeekMs.value = Math.round(player.value.currentTime * 1000)
+  try { playback.value = await request(`/videos/${detail.value.videoId}/playback`) }
+  catch (error) { notice.value = error.message }
+  finally { loadingUrl.value = false }
+}
+function seekWhenReady() {
+  if (pendingSeekMs.value === null || !player.value || player.value.readyState < 1) return
+  try { player.value.currentTime = pendingSeekMs.value / 1000; pendingSeekMs.value = null }
+  catch { notice.value = '视频暂时无法定位，请等待加载完成或刷新播放地址。' }
+}
+function selectSegment(segment, index) {
+  selected.value = index; pendingSeekMs.value = segment.startMs
+  seekWhenReady()
+  if (!playback.value && !loadingUrl.value) refreshPlayback()
+}
+async function publish() {
+  if (!confirmed.value || publishing.value) return
+  if (!window.confirm('确认已核对原视频、片段时间与标注？发布后内容冻结，成为正式资源。')) return
+  publishing.value = true; notice.value = ''
+  try {
+    await request(`/analysis-results/${props.resultId}/publish`, { method: 'POST',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ revision: detail.value.revision, confirmed: true }) })
+    notice.value = '审核通过，已正式入库。'
+  } catch (error) { notice.value = error.message }
+  finally {
+    try { await loadDetail(); emit('changed') } catch (error) { notice.value = error.message }
+    publishing.value = false
+  }
+}
+onMounted(async () => {
+  try { await loadDetail(); await refreshPlayback() }
+  catch (error) { notice.value = error.message }
+})
+</script>
+
+<template>
+  <section class="panel review-panel" aria-label="教师视频审核">
+    <h2>教师播放核对与审核<span v-if="detail"> · {{ detail.title }}</span></h2>
+    <p v-if="notice" class="notice" role="status">{{ notice }}</p>
+    <template v-if="detail">
+      <p>状态：{{ { draft: '待审核草稿', publishing: '发布未完成，可恢复', published: '已正式入库' }[detail.reviewStatus] }} · {{ detail.content.segments.length }} 个片段</p>
+      <p v-if="detail.reviewStatus === 'draft'">请核对原视频、片段起止时间及五个标注字段。不合格可保留草稿；本阶段暂不支持编辑。</p>
+      <p v-if="detail.reviewStatus === 'published'">发布内容已冻结 · {{ new Date(detail.publishedAt).toLocaleString() }}</p>
+      <p v-if="detail.publishError" class="notice">{{ detail.publishError }}</p>
+      <div class="review-player">
+        <video v-if="playback?.playUrl" ref="player" :key="playback.playUrl" :src="playback.playUrl" controls preload="metadata"
+          @loadedmetadata="seekWhenReady" @error="notice = '视频加载失败或地址已过期，请刷新播放地址后重试。'"></video>
+        <button :disabled="loadingUrl" @click="refreshPlayback">{{ loadingUrl ? '正在获取…' : '刷新播放地址' }}</button>
+        <p v-if="playback?.expiresAt">地址有效期至 {{ new Date(playback.expiresAt).toLocaleString() }}；点击片段复用当前地址。</p>
+      </div>
+      <p v-for="(warning, index) in detail.content.warnings" :key="index" class="notice">{{ formatWarning(warning) }}</p>
+      <article v-for="(segment, index) in detail.content.segments" :key="segment.draftSegmentId" class="review-segment" :class="{ selected: selected === index }">
+        <h3><button :aria-pressed="selected === index" @click="selectSegment(segment, index)">{{ index + 1 }}. {{ segment.title }} · {{ formatTime(segment.startMs) }}—{{ formatTime(segment.endMs) }}</button></h3>
+        <p>概括：{{ segment.summary }}</p>
+        <p>知识点：{{ segment.knowledgePoints.join('、') || '未匹配' }}</p>
+        <p>教学作用：{{ segment.teachingRoles.join('、') || '无' }}</p>
+        <p>呈现方式：{{ segment.presentationModes.join('、') || '无' }}</p>
+        <p v-if="formal?.segments[index]">正式片段 ID：{{ formal.segments[index].segment_id }}</p>
+      </article>
+      <div v-if="detail.reviewStatus !== 'published'" class="review-actions">
+        <label><input v-model="confirmed" type="checkbox" :disabled="publishing" />我已核对视频、片段时间和标注，确认审核通过</label>
+        <button class="primary-button" :disabled="!confirmed || publishing" @click="publish">{{ publishing ? '正在发布…' : detail.reviewStatus === 'publishing' ? '恢复发布' : '审核通过并正式入库' }}</button>
+        <button v-if="detail.reviewStatus === 'draft'" :disabled="publishing" @click="confirmed = false; notice = '已保留未发布草稿，可稍后继续核对。'">暂不通过，保留草稿</button>
+      </div>
+    </template>
+  </section>
+</template>
+
+<style scoped>
+.review-panel{padding:24px;margin-top:20px}.review-panel h2{font-size:18px}.review-panel p{font-size:13px;line-height:1.8;margin:8px 0;color:var(--muted)}.review-player video{display:block;width:100%;max-height:460px;background:#111;margin:16px 0;border-radius:8px}.review-panel button{padding:9px 12px;border:1px solid var(--line);border-radius:6px;cursor:pointer}.review-segment{padding:16px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.review-segment.selected{background:#eef6ff}.review-segment h3{font-size:15px}.review-segment h3 button{text-align:left;background:transparent;color:inherit}.review-actions{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-top:20px}.review-actions label{width:100%;font-size:13px}.notice{padding:12px;background:#fff7e7;border-radius:8px}.review-panel button:disabled{cursor:default;opacity:.55}
+</style>

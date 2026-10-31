@@ -1,10 +1,12 @@
 <script setup>
 import { computed, onMounted, onBeforeUnmount, ref } from 'vue'
+import VideoReviewPanel from '../components/VideoReviewPanel.vue'
 const file = ref(null), title = ref(''), busy = ref(false), progress = ref(0)
 const message = ref(''), result = ref(null), pending = ref([]), videos = ref([]), config = ref(null)
 const page = ref(1), total = ref(0)
-const analysisConfig = ref(null), selectedPool = ref(''), tasks = ref([]), taskPage = ref(1), taskTotal = ref(0)
+const analysisConfig = ref(null), selectedPool = ref('inverse-matrix-test-v1'), tasks = ref([]), taskPage = ref(1), taskTotal = ref(0)
 const analysisBusy = ref(false), draft = ref(null)
+const published = ref([]), publishedKeyword = ref(''), publishedPage = ref(1), publishedTotal = ref(0)
 const requestKeys = new Map()
 let taskTimer
 const taskLabel = status => ({ queued: '等待分析', running: '分析中', succeeded: '草稿已生成', failed: '分析失败', interrupted: '执行中断' }[status] || status)
@@ -24,6 +26,7 @@ async function refresh() {
     config.value = settings; pending.value = jobs.items; videos.value = list.items; total.value = list.total
     analysisConfig.value = await request('/analysis-config')
     await refreshTasks()
+    await refreshPublished()
   } catch (error) { message.value = error.message }
 }
 function choose(event) {
@@ -106,6 +109,13 @@ async function showDraft(task) {
   catch (error) { message.value = error.message }
 }
 async function taskMove(offset) { taskPage.value += offset; await refreshTasks() }
+async function refreshPublished() {
+  const list = await request(`/published-videos?page=${publishedPage.value}&pageSize=10&keyword=${encodeURIComponent(publishedKeyword.value)}`)
+  published.value = list.items; publishedTotal.value = list.total
+}
+async function searchPublished() { publishedPage.value = 1; await refreshPublished().catch(error => message.value = error.message) }
+async function movePublished(offset) { publishedPage.value += offset; await refreshPublished().catch(error => message.value = error.message) }
+async function reviewChanged() { await Promise.all([refreshTasks(), refreshPublished()]).catch(error => message.value = error.message) }
 onMounted(async () => {
   await refresh()
   taskTimer = setInterval(() => refreshTasks().catch(() => {}), 3000)
@@ -152,13 +162,16 @@ onBeforeUnmount(() => clearInterval(taskTimer))
       <div class="section-title"><h2>分析任务</h2><button class="secondary-button" @click="refreshTasks().catch(error => message = error.message)">刷新</button></div>
       <p>任务串行执行，每 3 秒更新状态。仅对限流或服务暂不可用有限重试；超时、断流和截断不自动重试。</p>
       <p v-if="!tasks.length">暂无分析任务</p>
-      <div v-for="task in tasks" :key="task.taskId" class="record"><div><strong>{{ task.title }} · {{ taskLabel(task.status) }}</strong><p>{{ task.calls.length }} 次模型请求<span v-if="task.errorMessage"> · {{ task.errorMessage }}</span></p><p v-for="call in task.calls" :key="call.callId">第 {{ call.callNo }} 次 · {{ callLabel(call.status) }}<span v-if="call.elapsedMs != null"> · {{ (call.elapsedMs / 1000).toFixed(1) }} 秒</span><span v-if="call.usage?.total_tokens != null"> · {{ call.usage.total_tokens }} tokens</span></p></div><div><button v-if="task.resultId" @click="showDraft(task)">查看草稿</button><template v-if="['failed', 'interrupted'].includes(task.status)"><button :disabled="analysisBusy" @click="taskAction(task, 'reparse')">重新解析已有响应</button><button :disabled="analysisBusy" @click="taskAction(task, 'retry')">重新请求模型</button></template></div></div>
+      <div v-for="task in tasks" :key="task.taskId" class="record"><div><strong>{{ task.title }} · {{ taskLabel(task.status) }}</strong><p>{{ task.calls.length }} 次模型请求<span v-if="task.errorMessage"> · {{ task.errorMessage }}</span></p><p v-for="call in task.calls" :key="call.callId">第 {{ call.callNo }} 次 · {{ callLabel(call.status) }}<span v-if="call.elapsedMs != null"> · {{ (call.elapsedMs / 1000).toFixed(1) }} 秒</span><span v-if="call.usage?.total_tokens != null"> · {{ call.usage.total_tokens }} tokens</span></p></div><div><button v-if="task.resultId" @click="showDraft(task)">播放核对与审核</button><template v-if="['failed', 'interrupted'].includes(task.status)"><button :disabled="analysisBusy" @click="taskAction(task, 'reparse')">重新解析已有响应</button><button :disabled="analysisBusy" @click="taskAction(task, 'retry')">重新请求模型</button></template></div></div>
       <div class="pagination"><button :disabled="taskPage <= 1" @click="taskMove(-1)">上一页</button><span>第 {{ taskPage }} 页 · 共 {{ taskTotal }} 条</span><button :disabled="taskPage * 10 >= taskTotal" @click="taskMove(1)">下一页</button></div>
     </section>
-    <section v-if="draft" class="panel upload-panel">
-      <h2>分析草稿 · {{ draft.content.segments.length }} 个片段</h2><p>以下是通过程序结构校验的模型结果，仍需教师核对。尚未生成正式片段 ID，未发布到资源库。</p>
-      <p v-for="warning in draft.content.warnings" :key="warning" class="notice">{{ warning }}</p>
-      <article v-for="(segment, index) in draft.content.segments" :key="segment.draftSegmentId" class="draft-segment"><h3>{{ index + 1 }}. {{ segment.title }} · {{ formatDuration(segment.startMs) }}—{{ formatDuration(segment.endMs) }}</h3><p>{{ segment.summary }}</p><p>知识点：{{ segment.knowledgePoints.join('、') || '未匹配' }}</p><p>教学作用：{{ segment.teachingRoles.join('、') || '无' }} · 呈现方式：{{ segment.presentationModes.join('、') || '无' }}</p></article>
+    <VideoReviewPanel v-if="draft" :key="draft.resultId" :result-id="draft.resultId" @changed="reviewChanged" />
+    <section class="panel upload-panel">
+      <h2>正式视频库</h2><p>只显示已审核发布的视频；未完成发布的文件不会进入此列表。</p>
+      <form @submit.prevent="searchPublished"><label>视频名称<input v-model="publishedKeyword" maxlength="200" placeholder="输入名称检索" /></label><button type="submit">检索</button></form>
+      <p v-if="!published.length">暂无匹配的正式视频</p>
+      <div v-for="video in published" :key="video.videoId" class="record"><div><strong>{{ video.title }}</strong><p>{{ formatDuration(video.durationMs) }} · {{ new Date(video.publishedAt).toLocaleString() }}</p></div><button @click="showDraft(video)">查看正式内容</button></div>
+      <div class="pagination"><button :disabled="publishedPage <= 1" @click="movePublished(-1)">上一页</button><span>第 {{ publishedPage }} 页 · 共 {{ publishedTotal }} 条</span><button :disabled="publishedPage * 10 >= publishedTotal" @click="movePublished(1)">下一页</button></div>
     </section>
   </div>
 </template>
