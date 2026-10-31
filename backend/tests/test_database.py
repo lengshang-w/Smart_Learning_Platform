@@ -80,7 +80,7 @@ class DatabaseTests(unittest.TestCase):
             self.assertEqual(connection.execute("SELECT count(*) FROM videos").fetchone()[0], 1)
             self.assertEqual(connection.execute("SELECT title FROM videos").fetchone()[0], "user edit")
             self.assertEqual(connection.execute("SELECT course_id FROM videos").fetchone()[0], None)
-            self.assertEqual(connection.execute("SELECT count(*) FROM schema_migrations").fetchone()[0], 1)
+            self.assertEqual(connection.execute("SELECT count(*) FROM schema_migrations").fetchone()[0], 2)
         for directory in ("raw", "published", "logs"):
             self.assertTrue((self.settings.resources_path / directory).is_dir())
 
@@ -103,14 +103,15 @@ class DatabaseTests(unittest.TestCase):
         # Include existing applied migration, then a failing new one.
         from backend.app.core.database import MIGRATIONS_PATH
         first = MIGRATIONS_PATH / "0001_resources.sql"
-        (migrations / first.name).write_text(first.read_text(encoding="utf-8"), encoding="utf-8")
-        new = migrations / "0002_bad.sql"
+        for source in MIGRATIONS_PATH.glob('*.sql'):
+            (migrations / source.name).write_text(source.read_text(encoding='utf-8'), encoding='utf-8')
+        new = migrations / "0003_bad.sql"
         new.write_text("CREATE TABLE should_rollback (id INTEGER);\nBAD SQL;\n", encoding="utf-8")
         with self.assertRaises(sqlite3.Error):
             self.db.initialize(migrations)
         with self.db.connection() as connection:
             self.assertIsNone(connection.execute("SELECT name FROM sqlite_master WHERE name='should_rollback'").fetchone())
-            self.assertEqual(connection.execute("SELECT count(*) FROM schema_migrations").fetchone()[0], 1)
+            self.assertEqual(connection.execute("SELECT count(*) FROM schema_migrations").fetchone()[0], 2)
         new.unlink()
         (migrations / first.name).write_text(first.read_text(encoding="utf-8") + "\n-- changed\n", encoding="utf-8")
         with self.assertRaisesRegex(RuntimeError, "Applied migration changed"):

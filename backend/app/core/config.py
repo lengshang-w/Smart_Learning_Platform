@@ -29,7 +29,7 @@ class Settings:
 
     def prepare_directories(self):
         self.database_path.parent.mkdir(parents=True, exist_ok=True)
-        for name in ("raw", "published", "logs"):
+        for name in ("raw", "published", "logs", "pending"):
             (self.resources_path / name).mkdir(parents=True, exist_ok=True)
 
     def relative_resource_path(self, path: Path) -> str:

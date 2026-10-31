@@ -1,0 +1,100 @@
+import json
+from pathlib import Path
+import re
+from uuid import uuid4
+
+DATA = Path(__file__).with_name('data')
+PROMPT_VERSION = 'video-segmentation-v2'
+
+
+class AnalysisFailure(Exception):
+    def __init__(self, code, message, *, retryable=False, raw=None, interrupted=False):
+        self.code, self.message, self.retryable = code, message, retryable
+        self.raw, self.interrupted = raw or {}, interrupted
+        super().__init__(message)
+
+
+def load_labels():
+    return json.loads((DATA / 'labels.json').read_text(encoding='utf-8'))
+
+
+def build_prompt(snapshot):
+    candidates = {name: snapshot[name] for name in ('knowledge_points', 'teaching_roles', 'presentation_modes')}
+    return ('程序验证的视频总时长为 ' + str(snapshot.get('duration_ms', '未知')) + ' ms。\n' +
+            (DATA / 'analysis_prompt.txt').read_text(encoding='utf-8').replace(
+                '{{CANDIDATES}}', json.dumps(candidates, ensure_ascii=False)))
+
+
+def time_ms(value):
+    # Models sometimes omit the hour component, even within the same answer.
+    # Only accept explicit clock strings; numeric values have ambiguous units.
+    if not isinstance(value, str):
+        raise ValueError('时间必须是 HH:MM:SS[.mmm] 或 MM:SS[.mmm] 字符串')
+    value = value.strip()
+    if re.fullmatch(r'\d{2,}:[0-5]\d:[0-5]\d(?:\.\d{1,3})?', value):
+        hours, minutes, seconds = value.split(':')
+    elif re.fullmatch(r'\d{2,}:[0-5]\d(?:\.\d{1,3})?', value):
+        hours, (minutes, seconds) = '0', value.split(':')
+    else:
+        raise ValueError('时间必须是 HH:MM:SS[.mmm] 或 MM:SS[.mmm] 字符串')
+    whole, _, fraction = seconds.partition('.')
+    return (int(hours) * 3600 + int(minutes) * 60 + int(whole)) * 1000 + int(fraction.ljust(3, '0') or 0)
+
+
+def validate_answer(text, video_id, duration_ms, snapshot):
+    def unique_keys(pairs):
+        value = {}
+        for key, item in pairs:
+            if key in value:
+                raise ValueError('JSON 包含重复字段')
+            value[key] = item
+        return value
+
+    try:
+        answer = json.loads(text, object_pairs_hook=unique_keys,
+                            parse_constant=lambda value: (_ for _ in ()).throw(ValueError('非法 JSON 数值')))
+        if not isinstance(answer, dict) or set(answer) != {'status', 'warnings', 'segments'}:
+            raise ValueError('顶层字段应为 status、warnings、segments')
+        if answer['status'] not in ('ok', 'partial', 'failed'):
+            raise ValueError('模型 status 不合法')
+        if not isinstance(answer['warnings'], list) or any(not isinstance(x, str) for x in answer['warnings']):
+            raise ValueError('warnings 必须是字符串数组')
+        if answer['status'] != 'ok':
+            raise AnalysisFailure('MODEL_INCOMPLETE', '模型报告未完成全片分析，保留原始结果供核查')
+        segments = answer['segments']
+        if not isinstance(segments, list) or not 1 <= len(segments) <= 1000:
+            raise ValueError('ok 结果须包含非空且合理数量的片段')
+        normalized, warnings, previous_end = [], list(answer['warnings']), 0
+        required = {'start_time', 'end_time', 'title', 'summary', 'knowledge_points', 'teaching_roles', 'presentation_modes'}
+        for index, segment in enumerate(segments):
+            if not isinstance(segment, dict) or set(segment) != required:
+                raise ValueError(f'片段 {index + 1} 字段不完整或含额外字段')
+            try:
+                start, end = time_ms(segment['start_time']), time_ms(segment['end_time'])
+            except ValueError as error:
+                raise ValueError(f'片段 {index + 1} 起止时间格式错误：{error}') from error
+            if not 0 <= start < end <= duration_ms or start < previous_end:
+                raise ValueError(f'片段 {index + 1} 时间越界、逆序或重叠')
+            for name in ('title', 'summary'):
+                if not isinstance(segment[name], str) or not segment[name].strip():
+                    raise ValueError(f'片段 {index + 1} 的 {name} 不能为空')
+            for name in ('knowledge_points', 'teaching_roles', 'presentation_modes'):
+                values = segment[name]
+                if not isinstance(values, list) or any(not isinstance(x, str) for x in values):
+                    raise ValueError(f'片段 {index + 1} 的 {name} 应为字符串数组')
+                if len(values) != len(set(values)) or any(x not in snapshot[name] for x in values):
+                    raise ValueError(f'片段 {index + 1} 的 {name} 有重复或候选池外标签')
+            if start > previous_end:
+                warnings.append(f'时间留白 {previous_end}—{start} ms，需人工核对是否为非教学内容')
+            normalized.append({**{k: segment[k] for k in required - {'start_time', 'end_time'}},
+                               'draft_segment_id': str(uuid4()), 'video_id': video_id,
+                               'start_ms': start, 'end_ms': end, 'duration_ms': end - start})
+            previous_end = end
+        if previous_end < duration_ms:
+            warnings.append(f'末尾留白 {previous_end}—{duration_ms} ms，需人工核对')
+        return {'schema_version': 1, 'video_id': video_id, 'model_status': 'ok',
+                'warnings': warnings, 'segments': normalized}
+    except AnalysisFailure:
+        raise
+    except (ValueError, TypeError, KeyError) as error:
+        raise AnalysisFailure('INVALID_MODEL_OUTPUT', f'结果结构校验失败：{error}') from error
