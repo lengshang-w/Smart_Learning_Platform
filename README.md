@@ -1,47 +1,59 @@
-# 智学 · 多智能体学习平台（学生端）
+# 智学 · 智能学习平台
 
-软件工程实践课小组项目。本目录是**学生端**（分工第 3 项）的工作区：需求文档 + 可运行的前端骨架。
+全组共用框架：**Vue 3 + Vite 前端、Python + FastAPI 后端、SQLite 数据库**。
 
-## 目录
+当前交接入口：[工作交接文档（2026-11-01）](docs/工作交接文档_20261101.md) · [更新说明（2026-11-01）](docs/更新说明_20261101.md)。包含启动方式、已验证范围和下一步任务；当前 Git 状态以实际仓库为准。
+2026-11-01 已将原 Node 登录、会话及生产页面服务迁移到 Python。Node 仅用于 Vue 开发、构建和前端测试；构建后只运行 Python 即可提供整个站点。
 
-```
-docs/
-  学生端需求文档1026.md  ← 本周主交付，体例对齐组内《视频理解需求文档1025》
-  学生端需求分析.md      ← 为什么这么定：参考站拆解、代码/规则/模型的划分、被否掉的方案
-  学生端接口契约.md      ← 7 个接口 + 事件格式 + 与另外 3 人的对接点
-  preview/              ← 四个页面的截图
-web/                    ← Vue 3 + Vite + Element Plus，4 个核心页面，全 mock 数据
-```
+## 当前目录与范围
 
-## 已完成的 5 个页面
+| 目录 | 用途 |
+|---|---|
+| `web1028/` | 当前三端 Vue 框架及 C 视频资源界面 |
+| `backend/` | 唯一业务服务：登录、角色鉴权、数据库、视频上传/分析/审核/播放、静态页面 |
+| `docs/` | 全组需求、第三周分工、接口与迁移说明 |
+| `web/` | 早期学生端 mock 原型，保留参考，不是当前运行入口 |
 
-| 路由 | 页面 | 演示重点 |
-|---|---|---|
-| `/student/home` | 今日学习 | 三指标、学习定位（精确到视频秒数）、画像摘要带依据、风险预警条 |
-| `/student/learning` | 个性化学习路径 | 自然语言目标 → 路径；右侧「智能体协作过程」逐步展示 Code / Agent 分工；每节点留 2 条资源 + 跳资源中心 |
-| `/student/course-content` | 课程内容 | 视频知识点打点与跳转、笔记、即时测验、助教引用出处 |
-| `/student/resources` | 资源中心 | 检索式推荐：向量检索 → 规则打分 → 模型写理由；「打分明细」可展开四项权重；右侧抽屉演协作过程 |
-| `/student/student-twin` | 学生画像 | 能力雷达（只画证据充足的维）、趋势与异常点、优势/薄弱、证据链抽屉、AI/规则一键切换 |
+C 的视频接口已在仓库实现；实际 OSS 和模型调用依赖本机配置。A 已接入视频留痕、续播、首页、画像和教师学情读取；B 课程组织、正式绑定与知识点映射、D 助手/RAG 仍待对接。
 
-其余 5 个入口（测验、作业、互动、任务包、设置）有导航和占位页，接口在契约里预留。
+后续增量（2026-11-01）：A 的正式播放器已接入 SQLite 学习证据、历史位置恢复、主动完成、学生画像与证据详情。教师入口复用同一画像；未接入的数据按缺失状态展示。最新接口、B 适配点及验证边界见 [A 学习留痕与画像交接](docs/A学习留痕与画像交接_20261101.md)；原播放器基础见 [学生播放接入说明](docs/A学生正式视频播放接入_20261101.md)。
 
-## 跑起来
+## 开发运行（Windows PowerShell，仓库根目录）
 
-```bash
-cd web
-pnpm install      # 首次
-pnpm dev          # http://127.0.0.1:5188
+```powershell
+python -m venv backend/.venv
+backend/.venv/Scripts/python.exe -m pip install -r backend/requirements-dev.txt
+backend/.venv/Scripts/python.exe -m backend
 ```
 
-`web/pnpm-workspace.yaml` 里固定了 `nodeLinker: hoisted`（Windows 下避免软链解析问题）和 `allowBuilds: esbuild`。若安装时提示 `ERR_PNPM_IGNORED_BUILDS`，用 `pnpm install --ignore-scripts` 即可——esbuild 的二进制由 `@esbuild/win32-x64` 提供，不依赖 postinstall。
+另一个终端：
 
-## 设计上的两个取舍
+```powershell
+cd web1028
+pnpm install --frozen-lockfile
+pnpm dev
+```
 
-1. **确定性优先**：掌握度、排序、推荐分、风险等级、雷达数值全部由代码算，模型只负责"解析目标 / 写理由 / 写一句诊断"。所以每个数字都能重算、能对账。
-2. **AI 可拔插**：`web/src/api/index.js` 里一个 `USE_MOCK` 开关；四个 AI 能力都有规则降级，演示时断网也不崩，页面上还会标出这次是 `agent` 还是 `rule`。
+访问 `http://127.0.0.1:5188/`；Vite 将 `/api/*` 转发到 Python 的 8000 端口。后端不启动时登录不可用。后端文档：`http://127.0.0.1:8000/docs`。
 
-## 待定
+## 构建后仅用 Python 运行
 
-- 后端框架（建议 FastAPI，接成员 1/2 的模型最顺）
-- 视频素材：等成员 1 的入库结果，目前是占位播放器 + 打点
-- 知识点表唯一来源：需组内确认由谁维护（课程画像侧 or 视频切分侧）
+```powershell
+# 仓库根目录，首次先安装 web1028 的依赖
+pnpm --dir web1028 build
+backend/.venv/Scripts/python.exe -m backend --port 8000
+```
+
+访问 `http://127.0.0.1:8000/`。可用 `--port 5188` 保持旧访问地址，但需先停止占用该端口的旧服务/Vite。构建产物须在 Python 启动前生成。`npm start` / `pnpm preview` 的旧 Node 启动方式已删除。
+
+演示账号：学生 `student / Student123!`、教师 `teacher / Teacher123!`、管理员 `admin / Admin123!`。角色必须与账号匹配。账号哈希存入 `.runtime/platform.sqlite3`；会话有效期 8 小时，重启后重新登录。仅供本地演示。
+
+## 验证
+
+```powershell
+backend/.venv/Scripts/python.exe -m unittest discover -s backend/tests -v
+pnpm --dir web1028 test
+pnpm --dir web1028 build
+```
+
+启动、旧账号迁移、三端接口约定、AI 能力边界与验证记录见 [FastAPI 框架迁移说明](docs/FastAPI框架迁移说明_20261101.md)。[后端说明](backend/README.md)包含 OSS、模型与数据库配置。

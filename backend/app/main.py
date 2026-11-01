@@ -1,14 +1,19 @@
 from contextlib import asynccontextmanager
 import sqlite3
+import os
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from dotenv import load_dotenv
 from filelock import Timeout
 
 from .core.config import Settings
 from .core.database import Database
 from .core.config import REPOSITORY_ROOT
+from .core.auth import AuthService
+from .auth_routes import router as auth_router
 from .modules.resources.router import router as resource_router, playback_router
 from .modules.resources.oss import OssStore
 from .modules.resources.uploads import UploadService, UploadError
@@ -17,19 +22,28 @@ from .modules.resources.analysis import AnalysisService
 from .modules.resources.qwen import QwenClient
 from .modules.resources.publication import PublicationService
 from .modules.resources.playback import PlaybackService
+from .modules.student.router import router as student_router
+from .modules.student.service import LearningService
 
 
-def create_app(settings: Settings | None = None, resource_store=None, analysis_client=None, start_worker=True) -> FastAPI:
+def create_app(settings: Settings | None = None, resource_store=None, analysis_client=None, start_worker=True, teaching_gateway=None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         load_dotenv(REPOSITORY_ROOT / 'backend' / '.env', override=False)
         database = Database(settings or Settings.from_environment())
         database.initialize()
         app.state.database = database
+        app.state.auth_service = AuthService(database, secure=os.getenv('AUTH_SECURE_COOKIE', 'false').lower() == 'true')
+        app.state.auth_service.initialize()
         app.state.upload_service = UploadService(database, resource_store or OssStore())
         app.state.analysis_service = AnalysisService(database, app.state.upload_service.store, analysis_client or QwenClient())
         app.state.publication_service = PublicationService(database)
         app.state.playback_service = PlaybackService(database, app.state.publication_service, app.state.upload_service.store)
+        target = os.getenv('STUDY_TARGET_MINUTES', '30').strip()
+        target_minutes = float(target) if target else None
+        if target_minutes is not None and not 0 < target_minutes <= 1440:
+            raise ValueError('STUDY_TARGET_MINUTES must be positive and at most 1440, or blank')
+        app.state.learning_service = LearningService(database, app.state.publication_service, teaching_gateway, target_minutes=target_minutes)
         if start_worker:
             app.state.analysis_service.start()
         try:
@@ -39,8 +53,33 @@ def create_app(settings: Settings | None = None, resource_store=None, analysis_c
 
     app = FastAPI(title="Smart Learning Platform", lifespan=lifespan)
     app.add_middleware(UploadLimitMiddleware)
+    app.include_router(auth_router)
     app.include_router(resource_router)
     app.include_router(playback_router)
+    app.include_router(student_router)
+
+    @app.middleware('http')
+    async def api_policy(request: Request, call_next):
+        if request.url.path.startswith('/api/'):
+            if request.method not in ('GET', 'HEAD', 'OPTIONS'):
+                allowed = {str(request.base_url).rstrip('/')}
+                allowed.update(origin.strip().rstrip('/') for origin in os.getenv(
+                    'FRONTEND_ORIGIN', 'http://127.0.0.1:5188,http://localhost:5188').split(',') if origin.strip())
+                origin = request.headers.get('origin')
+                if (origin is not None and origin not in allowed) or request.headers.get('sec-fetch-site') == 'cross-site':
+                    return JSONResponse(status_code=403, content={'message': '请求来源无效'}, headers={'Cache-Control': 'no-store'})
+            response = await call_next(request)
+            response.headers['Cache-Control'] = 'no-store'
+            return response
+        response = await call_next(request)
+        response.headers['X-Content-Type-Options'] = 'nosniff'
+        return response
+
+    @app.exception_handler(StarletteHTTPException)
+    async def http_error(request, error):
+        # Keep the former login API's message contract, and FastAPI detail for business routes.
+        key = 'message' if request.url.path.startswith('/api/auth/') else 'detail'
+        return JSONResponse(status_code=error.status_code, content={key: error.detail}, headers=error.headers)
 
     @app.exception_handler(UploadError)
     async def upload_error(request, error):
@@ -64,6 +103,18 @@ def create_app(settings: Settings | None = None, resource_store=None, analysis_c
             return request.app.state.database.health()
         except sqlite3.Error as error:
             raise HTTPException(503, "Database unavailable") from error
+
+    @app.api_route('/api/{path:path}', methods=['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'], include_in_schema=False)
+    def unknown_api(path: str):
+        raise HTTPException(404, '接口不存在')
+
+    frontend = (settings.repository_root if settings else REPOSITORY_ROOT) / 'web1028' / 'dist'
+    if (frontend / 'index.html').is_file():
+        app.mount('/', StaticFiles(directory=frontend, html=True), name='frontend')
+    else:
+        @app.get('/', include_in_schema=False)
+        def missing_frontend():
+            return JSONResponse(status_code=503, content={'message': '前端尚未构建：请在 web1028 执行 pnpm build，然后重启 Python 服务；开发时使用 5188 端口。'})
 
     return app
 

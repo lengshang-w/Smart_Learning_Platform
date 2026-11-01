@@ -1,19 +1,23 @@
 # 智学平台前端框架
 
+2026-11-01 业务增量：学生首页、正式播放器、学生画像与证据已使用真实 FastAPI 学情接口；教师学生列表及画像复用同一份数据。课程组织、资源中心和个性化路径仍待接入。接口与验证见 [A 学习留痕与画像交接](../docs/A学习留痕与画像交接_20261101.md)。
+
 2026-10-28：在原有 Vue 3 + Vite 学生端项目上搭建全组共用框架，并增加可运行的本地统一登录。教学业务模块保持占位；身份在登录页选择并由服务端校验，工作区内不可直接切换。
 
-## 启动与构建
+## 启动与构建（2026-11-01 更新）
 
-```bash
-pnpm install   # 首次安装；已有 node_modules 时可跳过
-pnpm dev      # http://127.0.0.1:5188/
-pnpm build    # 输出到 dist/
-pnpm test:auth # 登录与角色访问自动检查
-pnpm start    # http://127.0.0.1:5188/，先 build 并停止 dev
-pnpm preview  # 与 start 等效，同时提供静态页面与登录接口
+后端统一为 Python + FastAPI。在仓库根目录执行 `backend/.venv/Scripts/python.exe -m backend`；首次安装见 [根目录说明](../README.md)。然后在本目录执行：
+
+```powershell
+pnpm install --frozen-lockfile
+pnpm dev    # 5188，/api 全部代理到 FastAPI 8000
+pnpm test   # 仅前端路由、播放器及资源选择逻辑
+pnpm build  # 输出 dist，供 Python 托管
 ```
 
-这是 Vite 项目，请通过 HTTP 访问，不要直接双击 index.html。现有依赖继续保留；Element Plus 与 ECharts 暂不在空框架全局加载，实际模块接入时按需使用。
+生产预览只需在根目录运行 `backend/.venv/Scripts/python.exe -m backend`，访问 8000；构建必须先于服务启动。原 `pnpm start/preview` 和 `server/` Node 服务已移除。Vue 开发、构建仍使用 Node 工具链。
+
+这是 HTTP 项目，请勿双击 index.html。Python 不启动时登录和业务 API 均不可用。
 
 ## 当前内容
 
@@ -72,17 +76,17 @@ export const teachingViews = {
 
 登录页可展开“本地演示账号”。学生：`student / Student123!`；教师：`teacher / Teacher123!`；管理员：`admin / Admin123!`。选择身份并不能给账号增加权限，账号密码和身份必须同时匹配。
 
-开发模式 `pnpm dev` 同时启动页面和登录接口，无需额外后端命令。服务端代码在 `server/`，账号哈希保存在本仓库根目录 `.runtime/auth/users.json`，会话使用 HttpOnly Cookie，有效期 8 小时；服务重启需重新登录。后续业务 API 还需接入服务端权限检查。
+账号、会话、限流和身份检查统一位于 `backend/app/core/auth.py`，接口位于 `backend/app/auth_routes.py`；Vue 的 `src/auth/` 接口路径不变。账号哈希存 SQLite `auth_users`，会话在 Python 内存中保留 8 小时，重启后失效。
 
-详见 [统一登录与角色访问说明](docs/统一登录与角色访问说明_20261028.md)。演示账号仅用于本地联调，尚无注册、改密或账号管理功能。
+首次启动空账号表时优先导入本仓库 `web1028/.runtime/auth/users.json` 或 `.runtime/auth/users.json` 的旧哈希；没有旧文件时创建原三类演示账号。不会自动读取旧仓库或兄弟文件夹，详见 [迁移说明](../docs/FastAPI框架迁移说明_20261101.md)。
 
-## Python 业务后端数据库接入
+## Python 业务后端与 AI 接入
 
-根目录新增 `backend/`，以 Python + FastAPI 提供共用数据库基础，启动和模块调用方式见 [后端说明](../backend/README.md)。默认数据库为仓库根目录 `.runtime/platform.sqlite3`，不使用当前目录或本前端目录解析路径。
+2026-11-01：A 已注册 `/student/player`，支持按正式视频或全局片段 ID 播放、片段定位、刷新地址保留位置及错误重试。实际组件在 `src/modules/student/`，绕过旧 mock。学习留痕、课程树与历史进度仍预留，详见 [学生正式视频播放接入](../docs/A学生正式视频播放接入_20261101.md)。
 
-启动 Python 后端（默认 8000）后，开发页面服务与 `npm.cmd start` 均将 `/api/health` 转发到 Python，可检查 SQLite 初始化及迁移状态。未启动 Python 时此接口返回 503，现有登录和页面导航仍可使用。
+所有 `/api/*` 由 FastAPI 注册和鉴权，Vite 只提供开发转发。构建后由 Python 直接托管 `dist/` 和 API，不需要 Node 服务，也不再反向请求 Node 会话接口。
 
-数据库基础之后，C 已接入“视频理解”的单文件上传、OSS 保存、数据库登记、签名 URL、待登记恢复、后台模型分析和草稿查看，页面服务转发 `/api/resources/*`。填写本机 `backend/.env` 的密钥并重启 Python 后端后，可在教师端操作。步骤和验收边界见 [上传说明](../docs/wzq/平台视频上传与OSS接入说明1031.md)及[分析说明](../docs/wzq/后台分析任务与结果校验接入说明1031.md)。已有模型原始响应可重新解析，不增加模型调用；真实样本已恢复为 5 段待审核草稿。教师播放核对、审核确认、发布恢复及正式视频检索已接入，详见[审核发布说明](../docs/wzq/教师视频核对与审核发布接入说明1031.md)。草稿编辑及其他模块业务仍待接入；现有 Node 登录通过会话查询供 Python 核验教师身份，尚未迁移。
+C 的上传、OSS、模型分析、审核发布与正式播放接口保留；见 [后端说明](../backend/README.md)。业务资源与模型配置仍在 `backend/.env`，登录和空框架启动不需要模型密钥。A/B/D 未接入的功能继续显示占位，旧 `src/api` 的 mock 不是统一框架的真实接口。
 
 ## 备份
 
@@ -90,18 +94,6 @@ export const teachingViews = {
 
 ## 验证与限制
 
-1030 入口调整验证：22 条页面配置、动态学生 ID 路由解析、教师访问与跨角色拦截、详情侧栏隐藏及暂缓标签检查通过；14 个 Vue 文件编译检查通过，现有 8 项登录测试通过。本次复用相邻 `web/node_modules` 执行编译检查，未重新执行生产构建或浏览器实点；下列构建及 HTTP 记录为此前验证。
+本次验证记录统一见 [框架迁移说明](../docs/FastAPI框架迁移说明_20261101.md)。后端测试覆盖登录、会话与真实角色限制；前端测试覆盖路由策略和已有视频组件逻辑。业务模型和 OSS 测试使用替身，不能当作真实外部调用成功的证据。
 
-- Vite 生产构建成功；依赖未新增。
-- 本机 HTTP 返回 200，且读取到了本次新增的 platform.js。
-- 登录与角色策略自动检查 8 项通过；实际 5188 登录返回 200、会话角色正确、退出后会话返回 401。
-- 登录实点、导航、标签页及响应式布局尚未完成浏览器验证；HTTP 检查不等于浏览器验证。
-- 已有本地账号校验与会话，但无教学业务接口、业务数据库、模型调用或真实教学闭环。不要作为第三周全部要求已经达成的证据。
-
-详细分工、来源与第三周待办见 `docs/第3周框架与接入说明_20261028.md`。
-
-## 独立仓库运行说明
-
-本仓库根目录即原 web1028 的源码目录，克隆后直接在根目录执行上述 pnpm 命令。建议使用 Node.js 20 或更新版本。
-
-node_modules、dist、本地账号数据、环境变量和旧备份不上传；首次安装依赖和启动后会自动生成所需文件。文档中的原 web/ 路径在本仓库对应根目录；业务模块仍为占位。GitHub 仅托管源码，完整登录需要 Node 服务，不能直接通过 GitHub Pages 运行。
+克隆的是全组仓库，Vue 命令须在 `web1028/` 执行；根目录不是前端目录。GitHub Pages 不能提供 Python 登录与业务服务。

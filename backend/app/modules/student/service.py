@@ -1,0 +1,299 @@
+import hashlib
+import json
+import time
+import uuid
+from datetime import datetime, timedelta, timezone
+
+from fastapi import HTTPException
+
+from .contracts import TeachingGateway
+
+DAY_MS = 86400000
+LOCAL_TZ = timezone(timedelta(hours=8))
+RULE_VERSION = 'video-evidence-v1.1'
+
+
+def encode(value):
+    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(',', ':'))
+
+
+def digest(value):
+    return hashlib.sha256(encode(value).encode()).hexdigest()
+
+
+def iso(milliseconds):
+    return datetime.fromtimestamp(milliseconds / 1000, timezone.utc).isoformat(timespec='milliseconds')
+
+
+def metric(value=None, reason='', **extra):
+    return {'ready': value is not None, 'value': value, 'reason': reason, **extra}
+
+
+def union_duration(ranges, start=None, end=None):
+    intervals = sorted((max(a, start) if start is not None else a, min(b, end) if end is not None else b) for a, b in ranges)
+    total, right = 0, None
+    for a, b in intervals:
+        if b <= a:
+            continue
+        total += max(0, b - max(a, right if right is not None else a))
+        right = max(right if right is not None else b, b)
+    return total
+
+
+class LearningService:
+    def __init__(self, database, publication, teaching=None, now=None, target_minutes=30):
+        self.db, self.publication = database, publication
+        self.teaching = teaching or TeachingGateway()
+        self.now = now or (lambda: int(time.time() * 1000))
+        self.target_minutes = target_minutes
+
+    def formal_video(self, video_id, segment_id=None):
+        with self.db.connection() as c:
+            row = c.execute("SELECT result_id FROM video_results WHERE video_id=? AND review_status='published'", (video_id,)).fetchone()
+        if not row:
+            raise HTTPException(404, '正式视频不存在或尚未发布')
+        payload = self.publication.read_published(row['result_id'])
+        if segment_id and not any(s['segment_id'] == segment_id for s in payload['segments']):
+            raise HTTPException(404, '片段不属于此正式视频')
+        return payload
+
+    def start(self, student_id, data):
+        if data.source == 'assistant':
+            return {'tracking': False, 'reason': '助手学习本周不计入课程统计和学生画像', 'progress': None}
+        raw = data.model_dump(by_alias=True)
+        key = digest(raw)
+        with self.db.connection() as c:
+            old = c.execute('SELECT * FROM learning_sessions WHERE student_id=? AND request_key=?', (student_id, data.request_key)).fetchone()
+        if old:
+            if old['request_hash'] != key:
+                raise HTTPException(409, '学习会话请求编号已用于另一资源')
+            return self.session_result(old)
+        formal = self.formal_video(data.video_id, data.segment_id)
+        source, context = 'direct', {}
+        if data.source == 'course':
+            if self.teaching.enabled:
+                context = self.teaching.get_binding(data.course_id, data.week_id, data.section_id, data.video_id)
+                if not context:
+                    raise HTTPException(409, '该视频未绑定到指定的已发布课程小节')
+                source = 'course'
+            else:
+                context = {'reason': '课程绑定尚未接入，本次按独立视频学习记录，不计入课程完成率'}
+        points = self.teaching.get_points(data.video_id)
+        if not isinstance(points, list) or any(not isinstance(p, dict) or not p.get('id') or not p.get('name') for p in points):
+            raise HTTPException(503, '知识点映射不可用')
+        with self.db.transaction() as c:
+            c.execute('''INSERT OR IGNORE INTO learning_sessions
+                (session_id,student_id,request_key,request_hash,video_id,segment_id,source,course_id,week_id,section_id,
+                 context_json,points_json,title,duration_ms,opened_ms) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
+                (str(uuid.uuid4()), student_id, data.request_key, key, data.video_id, data.segment_id, source,
+                 context.get('course_id'), context.get('week_id'), context.get('section_id'), encode(context), encode(points),
+                 formal['video_title'], formal['duration_ms'], self.now()))
+            row = c.execute('SELECT * FROM learning_sessions WHERE student_id=? AND request_key=?', (student_id, data.request_key)).fetchone()
+            if row['request_hash'] != key:
+                raise HTTPException(409, '学习会话请求编号冲突')
+        return self.session_result(row)
+
+    def session_result(self, row):
+        with self.db.connection() as c:
+            completed = c.execute('SELECT 1 FROM learning_completions WHERE student_id=? AND video_id=? AND scope_key=?',
+                (row['student_id'], row['video_id'], encode([row['course_id'], row['section_id']]))).fetchone()
+        return {'tracking': True, 'sessionId': row['session_id'], 'openedAt': iso(row['opened_ms']),
+                'completed': bool(completed),
+                'source': row['source'], 'context': json.loads(row['context_json']),
+                'progress': self.progress(row['student_id'], row['video_id']), 'heartbeatMs': 15000,
+                'lastSequence': row['last_sequence'], 'lastOffsetMs': row['last_offset_ms']}
+
+    def record(self, student_id, data):
+        raw, now = data.model_dump(by_alias=True), self.now()
+        key = digest(raw)
+        with self.db.transaction() as c:
+            old = c.execute('SELECT * FROM learning_evidence WHERE event_id=?', (data.event_id,)).fetchone()
+            if old:
+                if old['student_id'] != student_id or old['request_hash'] != key:
+                    raise HTTPException(409, '事件编号冲突，未覆盖原记录')
+                return {'accepted': True, 'duplicate': True, 'eventId': data.event_id}
+            session = c.execute('SELECT * FROM learning_sessions WHERE session_id=? AND student_id=?', (data.session_id, student_id)).fetchone()
+            if not session:
+                raise HTTPException(404, '学习会话不存在')
+            observed = session['opened_ms'] + data.offset_ms
+            if observed > now + 2000:
+                raise HTTPException(409, '学习记录时间异常，请检查会话并重新打开视频')
+            if data.sequence != session['last_sequence'] + 1 or data.offset_ms < session['last_offset_ms']:
+                raise HTTPException(409, '记录顺序异常，请先重试尚未保存的事件')
+            if data.position_ms > session['duration_ms']:
+                raise HTTPException(422, '播放位置超出视频范围')
+            previous_end = session['last_offset_ms']
+            for item in data.active_ranges:
+                elapsed = item.end_offset_ms - item.start_offset_ms
+                moved = item.to_position_ms - item.from_position_ms
+                if (item.start_offset_ms < previous_end or item.end_offset_ms > data.offset_ms or not 0 < elapsed <= 2500 or
+                    not 0 < moved <= elapsed * 4 + 350 or item.to_position_ms > session['duration_ms']):
+                    raise HTTPException(422, '有效观看区间不合法，拖动或后台时间不能计入')
+                previous_end = item.end_offset_ms
+            if data.kind == 'complete' and data.active_ranges:
+                raise HTTPException(422, '完成标记不能携带观看时长')
+            c.execute('INSERT INTO learning_evidence VALUES (?,?,?,?,?,?,?,?,?,?)',
+                      (data.event_id, student_id, data.session_id, data.sequence, key, data.kind, data.position_ms, observed, now, encode(raw)))
+            for ordinal, item in enumerate(data.active_ranges):
+                c.execute('INSERT INTO learning_intervals VALUES (?,?,?,?,?,?)', (data.event_id, ordinal,
+                          session['opened_ms'] + item.start_offset_ms, session['opened_ms'] + item.end_offset_ms,
+                          item.from_position_ms, item.to_position_ms))
+            c.execute('UPDATE learning_sessions SET last_sequence=?,last_offset_ms=? WHERE session_id=?',
+                      (data.sequence, data.offset_ms, data.session_id))
+            c.execute('''INSERT INTO learning_progress VALUES (?,?,?,?,?) ON CONFLICT(student_id,video_id) DO UPDATE SET
+                position_ms=excluded.position_ms,observed_ms=excluded.observed_ms,event_id=excluded.event_id
+                WHERE excluded.observed_ms > learning_progress.observed_ms''',
+                      (student_id, session['video_id'], data.position_ms, observed, data.event_id))
+            if data.kind == 'complete':
+                scope = encode([session['course_id'], session['section_id']])
+                c.execute('INSERT OR IGNORE INTO learning_completions VALUES (?,?,?,?)',
+                          (student_id, session['video_id'], scope, data.event_id))
+        return {'accepted': True, 'duplicate': False, 'eventId': data.event_id}
+
+    def rows(self, student_id):
+        with self.db.connection() as c:
+            events = [dict(row) for row in c.execute('''SELECT e.*,s.video_id,s.segment_id,s.source,s.course_id,s.week_id,s.section_id,
+                s.context_json,s.points_json,s.title,s.duration_ms FROM learning_evidence e JOIN learning_sessions s USING(session_id)
+                WHERE e.student_id=? ORDER BY e.observed_ms,e.event_id''', (student_id,))]
+            intervals = [dict(row) for row in c.execute('''SELECT i.*,s.course_id,s.section_id,s.video_id FROM learning_intervals i
+                JOIN learning_evidence e USING(event_id) JOIN learning_sessions s USING(session_id) WHERE e.student_id=?''', (student_id,))]
+            completed = {r[0] for r in c.execute('SELECT event_id FROM learning_completions WHERE student_id=?', (student_id,))}
+        return events, intervals, completed
+
+    def progress(self, student_id, video_id):
+        with self.db.connection() as c:
+            row = c.execute('''SELECT p.*,s.source,s.course_id,s.week_id,s.section_id,s.title,s.duration_ms FROM learning_progress p
+                JOIN learning_evidence e ON e.event_id=p.event_id JOIN learning_sessions s USING(session_id)
+                WHERE p.student_id=? AND p.video_id=?''', (student_id, video_id)).fetchone()
+            done = c.execute('SELECT 1 FROM learning_completions WHERE student_id=? AND video_id=? LIMIT 1', (student_id, video_id)).fetchone()
+        if not row:
+            return None
+        return {'videoId': video_id, 'positionMs': row['position_ms'], 'updatedAt': iso(row['observed_ms']),
+                'title': row['title'], 'videoDurationMs': row['duration_ms'], 'source': row['source'],
+                'courseId': row['course_id'], 'weekId': row['week_id'], 'sectionId': row['section_id'],
+                'completed': bool(done), 'evidenceRef': row['event_id']}
+
+    def evidence(self, student_id, page=1, page_size=20, event_id=None):
+        events, intervals, completed = self.rows(student_id)
+        if event_id:
+            events = [e for e in events if e['event_id'] == event_id]
+            if not events:
+                raise HTTPException(404, '证据不存在')
+        events.reverse()
+        items = []
+        for event in events[(page - 1) * page_size:page * page_size]:
+            own = [(i['start_ms'], i['end_ms']) for i in intervals if i['event_id'] == event['event_id']]
+            items.append({'eventId': event['event_id'], 'kind': event['kind'], 'videoId': event['video_id'], 'title': event['title'],
+                'positionMs': event['position_ms'], 'occurredAt': iso(event['observed_ms']), 'receivedAt': iso(event['received_ms']),
+                'source': event['source'], 'courseId': event['course_id'], 'sectionId': event['section_id'],
+                'observedDurationMs': union_duration(own), 'completionFact': event['event_id'] in completed,
+                'points': json.loads(event['points_json']), 'activeRanges': [{'startAt': iso(a), 'endAt': iso(b)} for a, b in own],
+                'note': '此条区间时长；总体时长按所有重叠区间去重，不能将各条直接相加'})
+        return {'page': page, 'pageSize': page_size, 'total': len(events), 'items': items}
+
+    def mastery_at(self, events, completed, cutoff):
+        latest = {}
+        for event in events:
+            if event['event_id'] not in completed or not cutoff - 90 * DAY_MS < event['observed_ms'] <= cutoff:
+                continue
+            for point in json.loads(event['points_json']):
+                latest[point['id']] = (point, event)
+        return [{'pointId': p['id'], 'name': p['name'], 'mastery': 1.0, 'evidenceCount': 1,
+                 'evidenceWeight': round(0.4 * 0.5 ** ((cutoff - e['observed_ms']) / DAY_MS / 30), 6),
+                 'evidenceRefs': [e['event_id']], 'reason': '当前仅有学生主动完成证据，未经过测验验证'} for p, e in latest.values()]
+
+    def portrait(self, student_id):
+        events, intervals, completed = self.rows(student_id)
+        now = self.now()
+        today = datetime.fromtimestamp(now / 1000, LOCAL_TZ).replace(hour=0, minute=0, second=0, microsecond=0)
+        start = int((today - timedelta(days=29)).timestamp() * 1000)
+        ranges = [(i['start_ms'], i['end_ms']) for i in intervals]
+        duration = union_duration(ranges, start, now)
+        refs = [e['event_id'] for e in events if e['observed_ms'] >= start]
+        points = self.mastery_at(events, completed, now)
+        knowledge = sum(p['mastery'] for p in points) / len(points) if points else None
+        trend = []
+        for offset in range(30):
+            day = today - timedelta(days=29 - offset)
+            a = int(day.timestamp() * 1000); b = min(a + DAY_MS - 1, now)
+            daily = self.mastery_at(events, completed, b)
+            trend.append({'date': day.date().isoformat(), 'mastery': sum(p['mastery'] for p in daily) / len(daily) if daily else None,
+                          'evidenceRefs': list(dict.fromkeys(ref for p in daily for ref in p['evidenceRefs'])),
+                          'studyDurationMs': union_duration(ranges, a, min(a + DAY_MS, now)), 'anomaly': False})
+        valid = [d['mastery'] for d in trend[-7:] if d['mastery'] is not None]
+        stability = max(0, min(1, 1 - sum(abs(b - a) for a, b in zip(valid, valid[1:])) / (len(valid) - 1) / 0.2)) * 100 if len(valid) >= 3 else None
+        engagement = round(min(duration / (self.target_minutes * 60000 * 30), 1) * 100, 2) if self.target_minutes else None
+        radar = [
+            {'key': 'knowledge', 'label': '知识掌握', **metric(round(knowledge * 100, 2) if len(points) >= 3 else None, '有效知识点不足 3 个或缺少正式知识点映射' if len(points) < 3 else '仅依据资源完成证据，尚无测验验证')},
+            {'key': 'quiz', 'label': '测验表现', **metric(reason='本周未接入测验记录')},
+            {'key': 'engagement', 'label': '学习投入', **metric(engagement, '' if self.target_minutes else '每日目标时长未配置', numeratorMs=duration, targetMinutes=self.target_minutes, windowDays=30)},
+            {'key': 'stability', 'label': '学习稳定', **metric(round(stability, 2) if stability is not None else None, '近 7 天有效掌握度天数不足 3 天' if stability is None else '')},
+            {'key': 'inquiry', 'label': '探究深度', **metric(reason='缺少 5E 阶段与主动提问数据')},
+        ]
+        dimension_refs = {
+            'knowledge': list(dict.fromkeys(ref for p in points for ref in p['evidenceRefs'])),
+            'engagement': list(dict.fromkeys(i['event_id'] for i in intervals if i['end_ms'] > start and i['start_ms'] < now)),
+            'stability': list(dict.fromkeys(ref for day in trend[-7:] for ref in day['evidenceRefs'])),
+        }
+        for item in radar:
+            item['source'] = 'code'
+            item['evidenceRefs'] = dimension_refs.get(item['key'], []) if item['ready'] else []
+        total = union_duration(ranges, end=now)
+        value = {'studentId': student_id, 'ruleVersion': RULE_VERSION, 'asOf': iso(max((e['received_ms'] for e in events), default=now)),
+            'source': 'code', 'radar': radar, 'trend': trend, 'points': points, 'strengths': [], 'weaknesses': [],
+            'pendingPoints': points, 'risk': {'level': 'unknown', 'reasons': ['有效测验提交不足 2 次'], 'suggestion': '继续学习；证据充分后再评估'},
+            'stats': {'studyDurationMs': total, 'last30DaysDurationMs': duration, 'videoCount': len({e['video_id'] for e in events}),
+                      'completedVideoCount': len({e['video_id'] for e in events if e['event_id'] in completed}), 'evidenceCount': len(events)},
+            'diagnosis': {'source': 'rule', 'text': f'近30天记录了{round(duration / 60000, 2)}分钟有效视频学习。测验与探究数据不足，暂不判断综合能力或风险。'},
+            'evidenceRefs': refs[-20:], 'limitations': ['助手学习不计入画像', '完成标记为学生主动记录，不等于已掌握', '未接入测验与5E', '非课程学习不计入课程完成率']}
+        # Daily time cutoffs and evidence content are part of the immutable snapshot input.
+        snapshot_key = digest({'events': [e['event_id'] for e in events], 'completed': sorted(completed),
+                               'targetMinutes': self.target_minutes, 'ruleVersion': RULE_VERSION, 'date': today.date().isoformat()})
+        with self.db.transaction() as c:
+            existing = c.execute('SELECT content_json FROM student_portrait_snapshots WHERE student_id=? AND input_hash=?', (student_id, snapshot_key)).fetchone()
+            if existing:
+                return json.loads(existing[0])
+            version = c.execute('SELECT COALESCE(MAX(version),0)+1 FROM student_portrait_snapshots WHERE student_id=?', (student_id,)).fetchone()[0]
+            value.update(snapshotId=str(uuid.uuid4()), version=version, computedAt=iso(now))
+            c.execute('INSERT INTO student_portrait_snapshots VALUES (?,?,?,?,?,?)',
+                      (value['snapshotId'], student_id, version, snapshot_key, value['computedAt'], encode(value)))
+        return value
+
+    def home(self, student_id):
+        portrait = self.portrait(student_id)
+        with self.db.connection() as c:
+            ids = [r[0] for r in c.execute('SELECT video_id FROM learning_progress WHERE student_id=? ORDER BY observed_ms DESC', (student_id,))]
+        recent = [self.progress(student_id, video_id) for video_id in ids[:20]]
+        position = next((p for p in recent if not p['completed']), recent[0] if recent else None)
+        return {'stats': portrait['stats'], 'completion': metric(reason='课程必学项未配置'), 'learningPosition': position,
+                'recent': recent, 'profileSummary': portrait['diagnosis'], 'snapshotId': portrait['snapshotId'], 'tasks': []}
+
+    def students(self, page=1, page_size=20):
+        with self.db.connection() as c:
+            total = c.execute("SELECT count(*) FROM auth_users WHERE role='student'").fetchone()[0]
+            rows = c.execute("SELECT id,name,username FROM auth_users WHERE role='student' ORDER BY id LIMIT ? OFFSET ?", (page_size, (page - 1) * page_size)).fetchall()
+        return {'page': page, 'pageSize': page_size, 'total': total,
+                'items': [{'studentId': row['id'], 'name': row['name'], 'username': row['username'], **self.home(row['id'])['stats']} for row in rows],
+                'scopeNote': '当前为平台学生列表；课程和班级数据范围校验按本周约定暂缓'}
+
+    def course_progress(self, course_id):
+        roster, required = self.teaching.get_roster(course_id), self.teaching.get_required_items(course_id)
+        if roster is None:
+            return {'courseId': course_id, 'participation': metric(reason='B 尚未提供课程学生名单'),
+                    'completion': metric(reason='B 尚未提供课程名单和必学项'), 'quiz': metric(reason='测验本周暂缓'), 'items': []}
+        items = []
+        supported = bool(required) and all(r.get('kind') == 'video' for r in required)
+        for student_id in sorted(set(roster)):
+            events, intervals, completed = self.rows(student_id)
+            rows = [e for e in events if e['course_id'] == course_id and e['source'] == 'course']
+            facts = {(e['video_id'], e['section_id']) for e in rows if e['event_id'] in completed}
+            done = sum((r['video_id'], r['section_id']) in facts for r in required) if supported else None
+            items.append({'studentId': student_id, 'started': bool(rows), 'videoCount': len({e['video_id'] for e in rows}),
+                'studyDurationMs': union_duration([(r['start_ms'], r['end_ms']) for r in intervals if r['course_id'] == course_id]),
+                'completion': metric(done / len(required) if supported else None, '' if supported else '必学项未配置或含暂缓测验'),
+                'completedRequiredItems': done, 'quiz': metric(reason='测验本周暂缓')})
+        participation = sum(i['started'] for i in items) / len(items) if items else None
+        completion = sum(i['completion']['value'] for i in items) / len(items) if supported and items else None
+        return {'courseId': course_id, 'participation': metric(participation, '' if items else '课程名单为空'),
+                'completion': metric(completion, '' if completion is not None else '课程名单或必学项不可用'),
+                'quiz': metric(reason='测验本周暂缓'), 'items': items}
