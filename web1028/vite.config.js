@@ -1,30 +1,17 @@
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
-import { fileURLToPath } from 'node:url'
-import { createAuth } from './server/auth.mjs'
-import { handleBackendHealth, handleBackendResources } from './server/backend.mjs'
 
 export default defineConfig({
-  plugins: [vue(), {
-    name: 'local-login-service',
-    apply: 'serve',
-    async configureServer(server) {
-      const auth = await createAuth({ file: fileURLToPath(new URL('./.runtime/auth/users.json', import.meta.url)) })
-      server.middlewares.use((req, res, next) => {
-        ;(async () => {
-          if (await auth.handle(req, res)) return
-          if (await handleBackendHealth(req, res)) return
-          if (await handleBackendResources(req, res)) return
-          next()
-        })().catch(next)
-      })
-    },
-  }],
+  plugins: [vue()],
   server: {
-    port: 5188,
-    strictPort: true,
-    fs: { deny: ['.env', '.env.*', '**/.git/**', '**/.runtime/**', '**/_backup/**', '**/server/**', '**/tests/**'] }
+    host: '127.0.0.1', port: 5188, strictPort: true,
+    // Development transport only; all API and authentication rules live in Python.
+    proxy: {
+      '/api': {
+        target: process.env.BACKEND_URL || 'http://127.0.0.1:8000',
+        changeOrigin: false, timeout: 600000, proxyTimeout: 600000,
+      },
+    },
+    fs: { deny: ['.env', '.env.*', '**/.git/**', '**/.runtime/**', '**/_backup/**', '**/tests/**'] },
   },
-  // Only the public frontend is served; account storage is outside web/.
-  preview: { port: 5189 }
 })

@@ -1,42 +1,16 @@
 import os
 import json
-from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-import httpx
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import UploadFile
 from pydantic import BaseModel, Field
 
 from .uploads import UploadError
+from ...core.auth import session_user
 
 router = APIRouter(prefix='/api/resources', tags=['resources'])
 playback_router = APIRouter(prefix='/api', tags=['playback'])
-
-
-def session_user(request: Request):
-    """Resolve the actual Node session; never accept user IDs from form fields."""
-    url = os.getenv('AUTH_SESSION_URL', 'http://127.0.0.1:5188/api/auth/session')
-    expected_origin = os.getenv('FRONTEND_ORIGIN', f'{urlsplit(url).scheme}://{urlsplit(url).netloc}')
-    if request.method != 'GET' and request.headers.get('origin') not in (None, expected_origin):
-        raise HTTPException(403, '请求来源无效')
-    cookie = request.cookies.get('zhixue_session')
-    if not cookie:
-        raise HTTPException(401, '请先登录')
-    try:
-        with httpx.Client(timeout=5, trust_env=False) as client:
-            response = client.get(url, headers={'Cookie': f'zhixue_session={cookie}'})
-    except httpx.HTTPError:
-        raise HTTPException(503, '无法连接现有登录服务')
-    if response.status_code != 200:
-        raise HTTPException(401, '登录已失效')
-    try:
-        user = response.json()['user']
-        if not isinstance(user, dict) or not user.get('id'):
-            raise ValueError()
-    except (ValueError, KeyError, TypeError):
-        raise HTTPException(401, '登录会话无效')
-    return user
 
 
 def teacher_user(request: Request):

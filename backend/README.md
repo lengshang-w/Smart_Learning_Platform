@@ -1,6 +1,8 @@
-# 平台业务后端：数据库基础
+# 平台统一后端：Python + FastAPI
 
-Python 3.10+、FastAPI、SQLite 3.37+（需要 STRICT 表及 JSON 函数）。业务后端位于 `backend/`，统一入口为 `backend.app.main:app`。已实现数据库基础、教师视频上传、后台分析任务、结果校验、草稿查看与教师确认发布。真实模型响应已恢复为 5 段待审核草稿；内容质量仍需教师核对，暂不支持草稿编辑。发布及故障恢复见[审核发布说明](../docs/wzq/教师视频核对与审核发布接入说明1031.md)。
+2026-11-01 学生业务增量：新增学习会话、只追加证据、共享续播进度、按小节完成事实、画像历史快照与教师学情读取；启动自动应用 `0004_student_learning`。配置及 B 适配接口见 [A 学习留痕与画像交接](../docs/A学习留痕与画像交接_20261101.md)。
+
+Python 3.10+、FastAPI、SQLite 3.37+（需要 STRICT 表及 JSON 函数）。业务后端位于 `backend/`，统一入口为 `backend.app.main:app`。2026-11-01 起同时承载统一登录、三端角色鉴权和 Vue 构建页面。已实现数据库基础、教师视频上传、后台分析任务、结果校验、草稿查看与教师确认发布。真实模型响应已恢复为 5 段待审核草稿；内容质量仍需教师核对，暂不支持草稿编辑。发布及故障恢复见[审核发布说明](../docs/wzq/教师视频核对与审核发布接入说明1031.md)。
 
 ## 首次安装与启动
 
@@ -10,14 +12,22 @@ Python 3.10+、FastAPI、SQLite 3.37+（需要 STRICT 表及 JSON 函数）。�
 python -m venv backend/.venv
 backend/.venv/Scripts/python.exe -m pip install -r backend/requirements-dev.txt
 backend/.venv/Scripts/python.exe -m backend.app.db init
-backend/.venv/Scripts/python.exe -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
+backend/.venv/Scripts/python.exe -m backend
 ```
 
-应用启动通过 FastAPI lifespan 自动创建目录、检查并执行迁移；显式 `init` 可提前完成同样操作。启动不会自动插入演示数据。后台分析执行器取得单实例锁后识别上次中断的运行记录；已明确创建并留在 queued 的任务会继续执行，失败或 interrupted 任务不自动重发。没有队列任务时，单纯启动不调用模型。
+应用启动通过 FastAPI lifespan 自动创建目录、检查并执行迁移；显式 `init` 可提前完成同样操作。启动不会自动插入演示视频；账号表为空时导入本仓库旧账号，若无旧账号则创建三类本地演示账号。后台分析执行器取得单实例锁后识别上次中断的运行记录；已明确创建并留在 queued 的任务会继续执行，失败或 interrupted 任务不自动重发。没有队列任务时，单纯启动不调用模型。
 
-随后在 `web1028/` 按原方式运行 `npm.cmd run dev`。访问 `http://127.0.0.1:5188/api/health` 会转发到 Python；Python 直连健康检查为 `http://127.0.0.1:8000/api/health`，接口文档位于 `/docs`。现有生产页面服务 `npm.cmd start` 也支持相同健康检查转发。
+开发时在 `web1028/` 执行 `pnpm dev`，5188 的 `/api/*` 转发到 Python。构建后访问 8000，由 Python 直接托管 `web1028/dist/`，无需 Node 页面服务。健康检查为 `/api/health`，接口文档为 `/docs`。未构建时根页面返回 503 提示，不影响 API 启动。
 
-公开健康检查只返回数据库连通状态及迁移版本，不返回本地路径、记录或密钥。页面服务还将 `/api/resources/*` 流式转发到 Python，Python 携带会话 Cookie 查询现有 Node 登录服务，取得真实教师身份。已有 Node 登录尚未迁移为 Python；其他业务 API 不会自动转发。页面服务和业务服务均默认只绑定本机。
+公开健康检查仅返回数据库连通状态及迁移版本。登录、会话、角色和来源校验均由 Python 执行，取消 `AUTH_SESSION_URL` 及 Node 回调。`FRONTEND_ORIGIN` 可设置逗号分隔的开发页面来源；同源写请求也可用。所有 API 禁止缓存，跨站写请求返回 403。
+
+## 统一登录与模块鉴权
+
+`POST /api/auth/login`、`GET /api/auth/session`、`POST /api/auth/logout` 保持前端原契约。`core/auth.py` 提供 `session_user` 和 `require_roles(*roles)` 供各模块通过 `Depends` 使用，身份从 Cookie 取得，不接受前端指定身份。
+
+账号表由 `0003_auth_users.sql` 新增，只保存 scrypt 盐和哈希，不存明文。旧 Node 的 scrypt 参数兼容，导入保留用户 ID。原演示账号密码不变。已有账号不会在重启时重置。会话和 IP 限流为单进程内存，服务重启需重新登录；目前只能启动一个 worker。
+
+详细导入路径、异常处理和角色边界见 [框架迁移说明](../docs/FastAPI框架迁移说明_20261101.md)。原有课程和班级数据权限暂缓规则保持不变。
 
 ## 路径配置
 
@@ -27,11 +37,11 @@ $env:DATABASE_PATH = '.runtime/platform.sqlite3'
 
 相对路径始终相对仓库根目录，绝对路径直接使用。未配置使用上述默认值。`.runtime/resources/raw/`、`published/`、`logs/` 始终相对仓库根目录，不跟随数据库覆盖位置移动。
 
-FastAPI 启动时读取 `backend/.env`，不覆盖已经设置的进程环境变量。先复制 `backend/.env.example` 为 `backend/.env`，手动填写 OSS 密钥。CLI 数据库命令仍只读取启动环境，不自动加载 `.env`；覆盖 CLI 数据库位置时请设置 `DATABASE_PATH`。页面服务可使用 `BACKEND_URL` 覆盖转发地址，默认 `http://127.0.0.1:8000`。
+FastAPI 启动时读取 `backend/.env`，不覆盖已经设置的进程环境变量。先复制 `backend/.env.example` 为 `backend/.env`，手动填写 OSS 密钥。CLI 数据库命令仍只读取启动环境，不自动加载 `.env`；覆盖 CLI 数据库位置时请设置 `DATABASE_PATH`。Vite 可使用进程环境变量 `BACKEND_URL` 覆盖开发转发地址，默认 `http://127.0.0.1:8000`；Python 直接托管时无需此变量。
 
 ## 教师视频上传
 
-配置、页面操作和恢复规则见 [平台视频上传与 OSS 接入说明](../docs/wzq/平台视频上传与OSS接入说明1031.md)。正常启动两个服务后，在 `http://127.0.0.1:5188/` 使用教师账号登录，进入“视频理解”。选文件并上传不会调用模型。
+配置、页面操作和恢复规则见 [平台视频上传与 OSS 接入说明](../docs/wzq/平台视频上传与OSS接入说明1031.md)。开发时启动 Python 和 Vite 后，在 `http://127.0.0.1:5188/` 使用教师账号登录，进入“视频理解”。选文件并上传不会调用模型。
 
 原始媒体使用 PyAV 读取容器、时长、音轨及首个可解码音视频帧，不依赖单独安装 ffprobe，不做转码，也不声称完成全片内容质量校验。上传默认上限 100 MiB、60 分钟。重复文件按 SHA-256 提示并停止，不覆盖旧记录。OSS 成功后登记有限重试，失败在 `pending/` 保留独立恢复信息，恢复不重复 PUT；用户明确放弃且数据库确认未登记后才核对对象归属并尝试删除。
 
@@ -45,7 +55,7 @@ backend/.venv/Scripts/python.exe -m backend.app.db seed-candidates
 backend/.venv/Scripts/python.exe -m unittest discover -s backend/tests -v
 ```
 
-四张业务表为 `videos`、`analysis_tasks`、`model_calls`、`video_results`；另有内部迁移登记表 `schema_migrations`。`migrations/0001_resources.sql` 定义字段、外键、状态、条件唯一索引及正式资源冻结约束。
+资源模块的四张业务表为 `videos`、`analysis_tasks`、`model_calls`、`video_results`；另有内部迁移登记表 `schema_migrations`。`migrations/0001_resources.sql` 定义字段、外键、状态、条件唯一索引及正式资源冻结约束。
 
 第四步增加 `0002_test_knowledge_candidates.sql` 和辅助表 `resource_knowledge_candidates`。`seed-candidates` 幂等导入 18 个逆矩阵测试候选，来源为 `test_fixture`，不会创建正式课程知识点或视频。页面需显式选择该池；默认无知识点候选。固定标签存 JSON、提示词单独保存；每个任务冻结完整候选、提示词与参数快照。详情见 [后台分析接入说明](../docs/wzq/后台分析任务与结果校验接入说明1031.md)。
 

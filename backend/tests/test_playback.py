@@ -102,32 +102,32 @@ class PlaybackTests(unittest.TestCase):
     def app(self):
         return create_app(self.db.settings, resource_store=self.store, analysis_client=self.model, start_worker=False)
 
+    def login(self, client, role):
+        result = client.post('/api/auth/login', json={
+            'username': role, 'password': role.capitalize() + '123!', 'role': role})
+        self.assertEqual(result.status_code, 200, result.text)
+
     def test_api_student_can_play_but_cannot_access_teacher_operations(self):
-        with TestClient(self.app(), cookies={'zhixue_session': 'test-session'}) as client:
-            with patch('backend.app.modules.resources.router.httpx.Client') as auth:
-                response = auth.return_value.__enter__.return_value.get.return_value
-                response.status_code = 200; response.json.return_value = {'user': {'id': 'student-id', 'role': 'student'}}
-                for path in (f'/api/segments/{self.segment_id}/playback', '/api/videos/demo-video-001/playback'):
-                    result = client.get(path)
-                    self.assertEqual(result.status_code, 200, result.text)
-                    self.assertEqual(result.headers['cache-control'], 'no-store')
-                    self.assertTrue(result.json()['ok'])
-                for path in ('/api/resources/videos', '/api/resources/analysis-config', '/api/resources/videos/demo-video-001/playback'):
-                    self.assertEqual(client.get(path).status_code, 403)
-                self.assertEqual(client.post(f'/api/resources/analysis-results/{self.result_id}/publish', json={'revision': 1, 'confirmed': True}).status_code, 403)
+        with TestClient(self.app()) as client:
+            self.login(client, 'student')
+            for path in (f'/api/segments/{self.segment_id}/playback', '/api/videos/demo-video-001/playback'):
+                result = client.get(path)
+                self.assertEqual(result.status_code, 200, result.text)
+                self.assertEqual(result.headers['cache-control'], 'no-store')
+                self.assertTrue(result.json()['ok'])
+            for path in ('/api/resources/videos', '/api/resources/analysis-config', '/api/resources/videos/demo-video-001/playback'):
+                self.assertEqual(client.get(path).status_code, 403)
+            self.assertEqual(client.post(f'/api/resources/analysis-results/{self.result_id}/publish', json={'revision': 1, 'confirmed': True}).status_code, 403)
 
     def test_api_requires_valid_session_and_accepted_role(self):
         with TestClient(self.app()) as client:
             self.assertEqual(client.get('/api/videos/demo-video-001/playback').status_code, 401)
-            client.cookies.set('zhixue_session', 'test-session')
-            with patch('backend.app.modules.resources.router.httpx.Client') as auth:
-                response = auth.return_value.__enter__.return_value.get.return_value
-                response.status_code = 200; response.json.return_value = {'user': {'id': 'admin-id', 'role': 'admin'}}
-                self.assertEqual(client.get('/api/videos/demo-video-001/playback').status_code, 403)
-                response.json.return_value = {'user': {'id': 'teacher-id', 'role': 'teacher'}}
-                self.assertEqual(client.get('/api/videos/demo-video-001/playback').status_code, 200)
-                response.json.return_value = {'user': None}
-                self.assertEqual(client.get('/api/videos/demo-video-001/playback').status_code, 401)
+            self.login(client, 'admin')
+            self.assertEqual(client.get('/api/videos/demo-video-001/playback').status_code, 403)
+            self.login(client, 'teacher')
+            self.assertEqual(client.get('/api/videos/demo-video-001/playback').status_code, 200)
+            client.post('/api/auth/logout')
+            self.assertEqual(client.get('/api/videos/demo-video-001/playback').status_code, 401)
         self.assertEqual(self.store.signs, 1)
 
     def test_only_one_identifier_is_accepted_by_service(self):
