@@ -1,0 +1,7 @@
+# config.py 含本地 API Key，不应提交。
+config.py
+models/
+cache/
+__pycache__/
+tests/__pycache__/
+*.local.json
