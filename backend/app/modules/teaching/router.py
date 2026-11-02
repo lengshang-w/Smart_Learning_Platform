@@ -1,0 +1,98 @@
+"""Teacher-facing REST API for course organization and resource binding."""
+from fastapi import APIRouter, Depends, Request
+
+from ...core.auth import require_roles
+from .models import (CourseInput, CoursePatch, WeekInput, WeekPatch, SectionInput, SectionPatch,
+                     VideoBindingInput, RequiredItemsInput, RosterInput, PointsInput, VideoPointsInput)
+
+router = APIRouter(prefix='/api/teacher', tags=['teaching'])
+teacher = require_roles('teacher')
+
+
+def service(request: Request):
+    return request.app.state.teaching_service
+
+
+@router.get('/courses')
+def list_courses(request: Request, user=Depends(teacher)):
+    return {'items': service(request).list_courses()}
+
+
+@router.post('/courses', status_code=201)
+def create_course(data: CourseInput, request: Request, user=Depends(teacher)):
+    return service(request).create_course(data, user['id'])
+
+
+@router.get('/courses/{course_id}/tree')
+def course_tree(course_id: str, request: Request, user=Depends(teacher)):
+    return service(request).get_course_tree(course_id)
+
+
+@router.patch('/courses/{course_id}')
+def update_course(course_id: str, data: CoursePatch, request: Request, user=Depends(teacher)):
+    return service(request).update_course(course_id, data)
+
+
+@router.post('/courses/{course_id}/weeks', status_code=201)
+def create_week(course_id: str, data: WeekInput, request: Request, user=Depends(teacher)):
+    return service(request).create_week(course_id, data)
+
+
+@router.patch('/weeks/{week_id}')
+def update_week(week_id: str, data: WeekPatch, request: Request, user=Depends(teacher)):
+    return service(request).update_week(week_id, data)
+
+
+@router.post('/courses/{course_id}/sections', status_code=201)
+def create_section(course_id: str, data: SectionInput, request: Request, user=Depends(teacher)):
+    return service(request).create_section(course_id, data)
+
+
+@router.patch('/sections/{section_id}')
+def update_section(section_id: str, data: SectionPatch, request: Request, user=Depends(teacher)):
+    return service(request).update_section(section_id, data)
+
+
+@router.put('/sections/{section_id}/videos')
+def bind_videos(section_id: str, data: VideoBindingInput, request: Request, user=Depends(teacher)):
+    return service(request).bind_videos(section_id, data.video_ids, data.required_video_ids)
+
+
+@router.put('/sections/{section_id}/required-items')
+def set_required_items(section_id: str, data: RequiredItemsInput, request: Request, user=Depends(teacher)):
+    return service(request).set_required_items(section_id, data.required_video_ids)
+
+
+@router.post('/sections/{section_id}/publish')
+def publish(section_id: str, request: Request, user=Depends(teacher)):
+    return service(request).publish(section_id, user['id'])
+
+
+@router.post('/sections/{section_id}/unpublish')
+def unpublish(section_id: str, request: Request, user=Depends(teacher)):
+    return service(request).unpublish(section_id)
+
+
+@router.put('/courses/{course_id}/roster')
+def set_roster(course_id: str, data: RosterInput, request: Request, user=Depends(teacher)):
+    return service(request).set_roster(course_id, data.student_ids, user['id'])
+
+
+@router.get('/courses/{course_id}/roster')
+def roster(course_id: str, request: Request, user=Depends(teacher)):
+    return service(request).roster_detail(course_id)
+
+
+@router.get('/courses/{course_id}/points')
+def points(course_id: str, request: Request, user=Depends(teacher)):
+    return service(request).list_points(course_id)
+
+
+@router.put('/courses/{course_id}/points')
+def set_points(course_id: str, data: PointsInput, request: Request, user=Depends(teacher)):
+    return service(request).set_points(course_id, data.points)
+
+
+@router.put('/videos/{video_id}/points')
+def set_video_points(video_id: str, data: VideoPointsInput, request: Request, user=Depends(teacher)):
+    return service(request).set_video_points(video_id, data.point_ids)
