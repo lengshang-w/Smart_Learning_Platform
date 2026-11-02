@@ -157,11 +157,13 @@ def analysis_result(result_id: str, request: Request, user=Depends(teacher_user)
     result = request.app.state.analysis_service.result(result_id)
     content = result['content']
     rename = {'video_id': 'videoId', 'draft_segment_id': 'draftSegmentId', 'start_ms': 'startMs', 'end_ms': 'endMs',
-              'duration_ms': 'durationMs', 'knowledge_points': 'knowledgePoints', 'teaching_roles': 'teachingRoles',
+              'duration_ms': 'durationMs', 'video_knowledge_points': 'videoKnowledgePoints', 'knowledge_points': 'knowledgePoints', 'teaching_roles': 'teachingRoles',
               'presentation_modes': 'presentationModes'}
     result['content'] = {'schemaVersion': content['schema_version'], 'videoId': content['video_id'],
                          'modelStatus': content['model_status'], 'warnings': content['warnings'],
                          'segments': [{rename.get(key, key): value for key, value in item.items()} for item in content['segments']]}
+    if 'video_knowledge_points' in content:
+        result['content']['videoKnowledgePoints'] = content['video_knowledge_points']
     return result
 
 

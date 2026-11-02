@@ -131,7 +131,7 @@ onBeforeUnmount(() => clearInterval(taskTimer))
     <p v-if="message" class="notice" role="status">{{ message }}</p>
     <section class="panel upload-panel">
       <h2>视频上传</h2>
-      <p>单文件上限 {{ config ? Math.floor(config.maxBytes / 1024 / 1024) : 100 }} MiB，时长不超过 60 分钟。重复文件仅提示，不重复上传或分析。</p>
+      <p>单文件上限 {{ config ? Math.floor(config.maxBytes / 1024 / 1024) : 500 }} MiB，时长不超过 60 分钟。重复文件仅提示，不重复上传或分析。</p>
       <p v-if="config && !config.ossConfigured" class="notice">OSS 密钥尚未配置，请在本机 backend/.env 填写后重启 Python 后端。</p>
       <form @submit.prevent="upload">
         <label>视频文件<input type="file" accept=".mp4,video/mp4" :disabled="busy" required @change="choose" /></label>

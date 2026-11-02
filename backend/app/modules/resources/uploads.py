@@ -25,7 +25,7 @@ class UploadService:
         self.pending = database.settings.resources_path / 'pending'
         self.pending.mkdir(parents=True, exist_ok=True)
         self.registration_attempts = registration_attempts
-        self.max_bytes = int(os.getenv('UPLOAD_MAX_BYTES', str(100 * 1024 * 1024)))
+        self.max_bytes = int(os.getenv('UPLOAD_MAX_BYTES', str(500 * 1024 * 1024)))
 
     def journal_path(self, upload_id):
         try:

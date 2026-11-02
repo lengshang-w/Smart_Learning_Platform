@@ -4,7 +4,7 @@ import re
 from uuid import uuid4
 
 DATA = Path(__file__).with_name('data')
-PROMPT_VERSION = 'video-segmentation-v2'
+PROMPT_VERSION = 'video-segmentation-v5'
 
 
 class AnalysisFailure(Exception):
@@ -53,8 +53,18 @@ def validate_answer(text, video_id, duration_ms, snapshot):
     try:
         answer = json.loads(text, object_pairs_hook=unique_keys,
                             parse_constant=lambda value: (_ for _ in ()).throw(ValueError('非法 JSON 数值')))
-        if not isinstance(answer, dict) or set(answer) != {'status', 'warnings', 'segments'}:
-            raise ValueError('顶层字段应为 status、warnings、segments')
+        base_fields = {'status', 'warnings', 'segments'}
+        video_field = 'video_knowledge_points'
+        if not isinstance(answer, dict) or set(answer) not in (base_fields, base_fields | {video_field}):
+            raise ValueError('顶层字段应为 status、warnings、segments 及整视频知识点')
+        if snapshot.get('max_video_knowledge_points') is not None and video_field not in answer:
+            raise ValueError('缺少整视频知识点 video_knowledge_points')
+        if video_field in answer:
+            points = answer[video_field]
+            if (not isinstance(points, list) or any(not isinstance(p, str) for p in points) or
+                    len(points) > snapshot.get('max_video_knowledge_points', 3) or
+                    len(points) != len(set(points)) or any(p not in snapshot['knowledge_points'] for p in points)):
+                raise ValueError('整视频知识点须为候选原名数组，最多 3 项且不可重复')
         if answer['status'] not in ('ok', 'partial', 'failed'):
             raise ValueError('模型 status 不合法')
         if not isinstance(answer['warnings'], list) or any(not isinstance(x, str) for x in answer['warnings']):
@@ -82,6 +92,9 @@ def validate_answer(text, video_id, duration_ms, snapshot):
                 values = segment[name]
                 if not isinstance(values, list) or any(not isinstance(x, str) for x in values):
                     raise ValueError(f'片段 {index + 1} 的 {name} 应为字符串数组')
+                limit = snapshot.get('max_labels_per_field')
+                if limit is not None and len(values) > limit:
+                    raise ValueError(f'片段 {index + 1} 的 {name} 最多允许 {limit} 项标签')
                 if len(values) != len(set(values)) or any(x not in snapshot[name] for x in values):
                     raise ValueError(f'片段 {index + 1} 的 {name} 有重复或候选池外标签')
             if start > previous_end:
@@ -93,7 +106,8 @@ def validate_answer(text, video_id, duration_ms, snapshot):
         if previous_end < duration_ms:
             warnings.append(f'末尾留白 {previous_end}—{duration_ms} ms，需人工核对')
         return {'schema_version': 1, 'video_id': video_id, 'model_status': 'ok',
-                'warnings': warnings, 'segments': normalized}
+                'warnings': warnings, 'segments': normalized,
+                **({video_field: answer[video_field]} if video_field in answer else {})}
     except AnalysisFailure:
         raise
     except (ValueError, TypeError, KeyError) as error:

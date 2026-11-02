@@ -64,7 +64,8 @@ class PublicationService:
                 segments.append({**{key: segment[key] for key in (
                     'title', 'summary', 'knowledge_points', 'teaching_roles', 'presentation_modes')},
                     'start_time': start_clock, 'end_time': end_clock})
-            validate_answer(json.dumps({'status': 'ok', 'warnings': content['warnings'], 'segments': segments}),
+            validate_answer(json.dumps({'status': 'ok', 'warnings': content['warnings'], 'segments': segments,
+                            **({'video_knowledge_points': content['video_knowledge_points']} if 'video_knowledge_points' in content else {})}),
                             row['video_id'], row['duration_ms'], json.loads(row['input_snapshot_json']))
             return content
         except (ValueError, KeyError, TypeError, AnalysisFailure) as error:

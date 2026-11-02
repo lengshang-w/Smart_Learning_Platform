@@ -12,7 +12,7 @@ class UploadLimitMiddleware:
     async def __call__(self, scope, receive, send):
         if scope['type'] != 'http' or scope['path'] != '/api/resources/uploads' or scope['method'] != 'POST':
             return await self.app(scope, receive, send)
-        maximum = int(os.getenv('UPLOAD_MAX_BYTES', str(100 * 1024 * 1024))) + 1024 * 1024
+        maximum = int(os.getenv('UPLOAD_MAX_BYTES', str(500 * 1024 * 1024))) + 1024 * 1024
         headers = dict(scope['headers'])
         try:
             length = int(headers.get(b'content-length', b'0'))

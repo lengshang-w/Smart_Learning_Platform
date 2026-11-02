@@ -65,6 +65,7 @@ onMounted(async () => {
       <p v-if="detail.reviewStatus === 'draft'">请核对原视频、片段起止时间及五个标注字段。不合格可保留草稿；本阶段暂不支持编辑。</p>
       <p v-if="detail.reviewStatus === 'published'">发布内容已冻结 · {{ new Date(detail.publishedAt).toLocaleString() }}</p>
       <p v-if="detail.publishError" class="notice">{{ detail.publishError }}</p>
+      <section class="video-knowledge" aria-label="整视频知识点"><h3>整视频知识点</h3><div v-if="detail.content.videoKnowledgePoints?.length" class="video-knowledge-tags"><span v-for="point in detail.content.videoKnowledgePoints" :key="point">{{ point }}</span></div><p v-else>{{ detail.content.videoKnowledgePoints ? '未匹配到合适知识点' : '本次结果未生成整视频知识点' }}</p></section>
       <div class="review-player">
         <video v-if="playback?.playUrl" ref="player" :key="playback.playUrl" :src="playback.playUrl" controls preload="metadata"
           @loadedmetadata="seekWhenReady" @error="notice = '视频加载失败或地址已过期，请刷新播放地址后重试。'"></video>
@@ -90,5 +91,6 @@ onMounted(async () => {
 </template>
 
 <style scoped>
+.video-knowledge{padding:16px;margin:18px 0;background:#f2f6fc;border-radius:10px}.video-knowledge h3{font-size:14px;margin:0 0 12px}.video-knowledge-tags{display:flex;gap:8px;flex-wrap:wrap}.video-knowledge-tags span{padding:6px 10px;background:#e1edff;color:#275a9e;border-radius:6px;font-size:13px}.video-knowledge p{font-size:13px;color:var(--muted)}
 .review-panel{padding:24px;margin-top:20px}.review-panel h2{font-size:18px}.review-panel p{font-size:13px;line-height:1.8;margin:8px 0;color:var(--muted)}.review-player video{display:block;width:100%;max-height:460px;background:#111;margin:16px 0;border-radius:8px}.review-panel button{padding:9px 12px;border:1px solid var(--line);border-radius:6px;cursor:pointer}.review-segment{padding:16px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.review-segment.selected{background:#eef6ff}.review-segment h3{font-size:15px}.review-segment h3 button{text-align:left;background:transparent;color:inherit}.review-actions{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-top:20px}.review-actions label{width:100%;font-size:13px}.notice{padding:12px;background:#fff7e7;border-radius:8px}.review-panel button:disabled{cursor:default;opacity:.55}
 </style>

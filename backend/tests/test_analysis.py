@@ -20,7 +20,7 @@ from test_uploads import FakeStore
 
 
 def reply(status='ok'):
-    return {'answer_text': json.dumps({'status': status, 'warnings': [], 'segments': [{
+    return {'answer_text': json.dumps({'status': status, 'warnings': [], 'video_knowledge_points': [], 'segments': [{
         'start_time': '00:00:00', 'end_time': '00:01:00', 'title': '逆矩阵定义',
         'summary': '解释逆矩阵的定义与条件。', 'knowledge_points': ['逆矩阵的定义'],
         'teaching_roles': ['概念解释'], 'presentation_modes': ['公式与符号演算'],
@@ -55,6 +55,30 @@ class AnalysisTests(unittest.TestCase):
 
     def create(self, key='request-1', pool='inverse-matrix-test-v1', **extra):
         return self.service.create('demo-video-001', 'teacher-id', key, pool, **extra)['taskId']
+
+    def test_whole_video_points_persist_and_do_not_break_publication(self):
+        raw=reply();answer=json.loads(raw['answer_text'])
+        expected=['逆矩阵的定义','逆矩阵的运算性质','矩阵乘法的非交换性']
+        answer['video_knowledge_points']=expected
+        raw['answer_text']=json.dumps(answer,ensure_ascii=False)
+        self.client.replies=[raw]
+        task_id=self.create()
+        self.service.process_one()
+        task=self.service.task(task_id)
+        self.assertEqual(task['status'],'succeeded')
+        result=self.service.result(task['resultId'])
+        self.assertEqual(result['content']['video_knowledge_points'],expected)
+        with TestClient(create_app(self.db.settings, resource_store=FakeStore(), analysis_client=self.client, start_worker=False)) as client:
+            login=client.post('/api/auth/login', json={'username':'teacher','password':'Teacher123!','role':'teacher'})
+            self.assertEqual(login.status_code,200)
+            response=client.get('/api/resources/analysis-results/'+task['resultId'])
+            self.assertEqual(response.status_code,200)
+            self.assertEqual(response.json()['content']['videoKnowledgePoints'],expected)
+
+        from backend.app.modules.resources.publication import PublicationService
+        publication=PublicationService(self.db)
+        publication.publish(task['resultId'],'teacher-id',1)
+        self.assertNotIn('video_knowledge_points',publication.read_published(task['resultId']))
 
     def test_candidate_seed_is_idempotent_and_snapshot_does_not_follow_edits(self):
         seed_test_candidates(self.db)
@@ -154,6 +178,13 @@ class AnalysisTests(unittest.TestCase):
         with self.db.transaction() as c:
             c.execute('UPDATE videos SET duration_ms=310010 WHERE video_id=?', ('demo-video-001',))
         task_id = self.create(pool=None)
+        # This historical response predates the per-field label limit.
+        with self.db.transaction() as c:
+            snapshot = json.loads(c.execute('SELECT input_snapshot_json FROM analysis_tasks WHERE task_id=?', (task_id,)).fetchone()[0])
+            snapshot.pop('max_labels_per_field', None)
+            snapshot.pop('max_video_knowledge_points', None)
+            snapshot['prompt_version'] = 'video-segmentation-v2'
+            c.execute('UPDATE analysis_tasks SET input_snapshot_json=? WHERE task_id=?', (json.dumps(snapshot, ensure_ascii=False), task_id))
         # Reproduce the previous validator's rejection, then use the new parser.
         with patch('backend.app.modules.resources.analysis_schema.time_ms', side_effect=ValueError('old format restriction')):
             self.service.process_one()

@@ -68,7 +68,7 @@ class AnalysisService:
                 'pool_id': pool_id, 'knowledge_points': [row['name'] for row in points],
                 'knowledge_candidates': points, 'candidate_source': 'test_fixture' if pool_id else None,
                 'teaching_roles': labels['teaching_roles'], 'presentation_modes': labels['presentation_modes'],
-                'labels_version': labels['version'], 'prompt_version': PROMPT_VERSION,
+                'labels_version': labels['version'], 'prompt_version': PROMPT_VERSION, 'max_labels_per_field': 2, 'max_video_knowledge_points': 3,
                 'duration_ms': video['duration_ms'],
                 'model': os.getenv('QWEN_MODEL', 'qwen3.8-omni-flash'),
                 'base_url': os.getenv('DASHSCOPE_BASE_URL', ''),
