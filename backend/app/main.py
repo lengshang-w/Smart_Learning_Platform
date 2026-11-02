@@ -24,6 +24,10 @@ from .modules.resources.publication import PublicationService
 from .modules.resources.playback import PlaybackService
 from .modules.student.router import router as student_router
 from .modules.student.service import LearningService
+from .modules.teaching.router import router as teaching_router
+from .modules.teaching.service import TeachingService
+from .modules.teaching.gateway import CourseTeachingGateway
+from .modules.teaching.errors import TeachingError
 
 
 def create_app(settings: Settings | None = None, resource_store=None, analysis_client=None, start_worker=True, teaching_gateway=None) -> FastAPI:
@@ -43,7 +47,10 @@ def create_app(settings: Settings | None = None, resource_store=None, analysis_c
         target_minutes = float(target) if target else None
         if target_minutes is not None and not 0 < target_minutes <= 1440:
             raise ValueError('STUDY_TARGET_MINUTES must be positive and at most 1440, or blank')
-        app.state.learning_service = LearningService(database, app.state.publication_service, teaching_gateway, target_minutes=target_minutes)
+        teaching_service = TeachingService(database)
+        app.state.teaching_service = teaching_service
+        gateway = teaching_gateway or CourseTeachingGateway(teaching_service)
+        app.state.learning_service = LearningService(database, app.state.publication_service, gateway, target_minutes=target_minutes)
         if start_worker:
             app.state.analysis_service.start()
         try:
@@ -57,6 +64,7 @@ def create_app(settings: Settings | None = None, resource_store=None, analysis_c
     app.include_router(resource_router)
     app.include_router(playback_router)
     app.include_router(student_router)
+    app.include_router(teaching_router)
 
     @app.middleware('http')
     async def api_policy(request: Request, call_next):
@@ -85,6 +93,12 @@ def create_app(settings: Settings | None = None, resource_store=None, analysis_c
     async def upload_error(request, error):
         return JSONResponse(status_code=error.status, content={
             'code': error.code, 'message': error.message, **error.extra,
+        })
+
+    @app.exception_handler(TeachingError)
+    async def teaching_error(request, error):
+        return JSONResponse(status_code=error.status, content={
+            'code': error.code, 'message': error.message,
         })
 
     @app.exception_handler(sqlite3.Error)
