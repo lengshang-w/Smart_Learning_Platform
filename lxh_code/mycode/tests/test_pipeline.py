@@ -135,6 +135,19 @@ class PipelineTests(unittest.TestCase):
             self.assertEqual(self.embedder.encode.call_count, 2)
             self.assertFalse((Path(folder) / "RAG.log").exists())
 
+    def test_history_reaches_planning_and_answering(self):
+        history = [{"role": "user", "content": "什么是逆矩阵？"},
+                   {"role": "assistant", "content": "矩阵 A 的逆记为 A^{-1}。"}]
+        self.embedder.encode.return_value = np.array([[1, 0]], dtype=np.float32)
+        def ask_json(system, context, validate):
+            self.assertEqual(context["conversation_history"], history)
+            if "max_learning_needs" in context:
+                return validate({"learning_needs": ["求逆矩阵的方法"]})
+            return validate({"answer": "可以使用初等行变换。", "recommendations": []})
+        self.client.ask_json.side_effect = ask_json
+        self.assistant.ask("怎么求它？", history=history)
+        self.assertEqual(self.client.ask_json.call_count, 2)
+
     def test_llm_repairs_bad_json_and_rejects_repeated_bad_output(self):
         client = ChatClient(self.settings)
         client._complete = Mock(side_effect=["not json", '{"ok":true}'])
