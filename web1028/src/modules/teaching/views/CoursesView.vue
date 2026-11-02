@@ -15,6 +15,8 @@ const tab = ref(TABS[0])
 const loading = ref(false), error = ref('')
 const actionBusy = ref(false), actionError = ref('')
 const pickerOpen = ref(false)
+const editor = ref(null)
+const editable = computed(() => tree.value && tree.value.status !== 'published')
 
 // create forms
 const newName = ref(''), newTeacher = ref('')
@@ -77,7 +79,7 @@ async function createWeek() {
   if (!title) return
   actionBusy.value = true; actionError.value = ''
   try {
-    const week = await teachingRequest(`/api/teacher/courses/${courseId.value}/weeks`, { method: 'POST', body: { title, sortOrder: (tree.value?.weeks.length || 0) + 1 } })
+    const week = await teachingRequest(`/api/teacher/courses/${courseId.value}/weeks`, { method: 'POST', body: { title, sortOrder: Math.max(0, ...(tree.value?.weeks || []).map(w => w.sortOrder)) + 1 } })
     newWeekTitle.value = ''; showNewWeek.value = false
     await loadTree()
   } catch (e) { actionError.value = e.message } finally { actionBusy.value = false }
@@ -88,7 +90,7 @@ async function createSection() {
   actionBusy.value = true; actionError.value = ''
   try {
     const week = tree.value.weeks.find(w => w.weekId === sectionWeekId.value)
-    const sortOrder = (week?.sections.length || 0) + 1
+    const sortOrder = Math.max(0, ...(week?.sections || []).map(s => s.sortOrder)) + 1
     await teachingRequest(`/api/teacher/courses/${courseId.value}/sections`, { method: 'POST', body: { weekId: sectionWeekId.value, title, sortOrder } })
     newSectionTitle.value = ''; showNewSection.value = false
     await loadTree()
@@ -172,6 +174,30 @@ async function savePoints() {
   } catch (e) { actionError.value = e.message } finally { actionBusy.value = false }
 }
 
+function editItem(kind, item) {
+  editor.value = { kind, id: kind === 'course' ? item.courseId : kind === 'week' ? item.weekId : item.sectionId,
+    title: item.name || item.title, sortOrder: item.sortOrder }
+}
+async function saveEdit() {
+  const e = editor.value
+  if (!e?.title.trim()) return
+  actionBusy.value = true; actionError.value = ''
+  try {
+    const path = e.kind === 'course' ? `courses/${e.id}` : `${e.kind === 'week' ? 'weeks' : 'sections'}/${e.id}`
+    const body = e.kind === 'course' ? { name: e.title.trim() } : { title: e.title.trim(), sortOrder: Number(e.sortOrder) }
+    await teachingRequest(`/api/teacher/${path}`, { method: 'PATCH', body })
+    editor.value = null
+    await loadCourses()
+  } catch (e) { actionError.value = e.message } finally { actionBusy.value = false }
+}
+async function changeCoursePublication() {
+  actionBusy.value = true; actionError.value = ''
+  try {
+    await teachingRequest(`/api/teacher/courses/${courseId.value}/${editable.value ? 'publish' : 'unpublish'}`, { method: 'POST' })
+    await loadCourses()
+  } catch (e) { actionError.value = e.message } finally { actionBusy.value = false }
+}
+
 onMounted(async () => { await loadPublished(); await loadCourses() })
 </script>
 
@@ -193,6 +219,13 @@ onMounted(async () => { await loadPublished(); await loadCourses() })
       </div>
     </section>
 
+    <section v-if="tree" class="panel course-publication">
+      <div><strong>{{ statusLabel[tree.status] }} · 课程版本 V{{ tree.publishedVersion }}</strong><p>发布课程会校验并发布全部小节；修改课程内容前请先下架。</p></div>
+      <button class="secondary-button" :disabled="actionBusy" @click="changeCoursePublication">{{ editable ? '发布课程（全部小节）' : '下架课程并编辑' }}</button>
+      <button v-if="editable" class="secondary-button" :disabled="actionBusy" @click="editItem('course', tree)">编辑课程名称</button>
+    </section>
+    <form v-if="editor" class="panel edit-form" @submit.prevent="saveEdit"><label>{{ editor.kind === 'course' ? '课程名称' : '标题' }}<input v-model="editor.title" required maxlength="128" /></label><label v-if="editor.kind !== 'course'">排序位置<input v-model.number="editor.sortOrder" type="number" min="1" step="1" required /></label><span v-if="editor.kind !== 'course'" class="sub">与现有位置重复时交换顺序。</span><button class="primary-button" :disabled="actionBusy">保存修改</button><button type="button" class="secondary-button" @click="editor = null">取消</button></form>
+    <p v-if="actionError" role="alert" class="status-error">{{ actionError }}</p>
     <p v-if="error" role="alert" class="status-error">{{ error }}</p>
 
     <div class="course-tabs" role="tablist">
@@ -202,19 +235,19 @@ onMounted(async () => { await loadPublished(); await loadCourses() })
     <!-- 课程资源绑定 -->
     <div v-if="tab === '课程资源绑定'" class="binding-layout">
       <section class="panel tree-panel">
-        <div class="section-heading"><h2>课程目录</h2><button class="text-link" @click="showNewWeek = !showNewWeek">+ 添加周</button></div>
-        <div v-if="showNewWeek" class="inline-add"><input v-model="newWeekTitle" placeholder="周标题，如：第 1 周" maxlength="128" @keyup.enter="createWeek" /><button class="secondary-button" :disabled="!newWeekTitle.trim() || actionBusy" @click="createWeek">添加</button></div>
+        <div class="section-heading"><h2>课程目录</h2><button v-if="editable" class="text-link" @click="showNewWeek = !showNewWeek">+ 添加周</button></div>
+        <div v-if="editable && showNewWeek" class="inline-add"><input v-model="newWeekTitle" placeholder="周标题，如：第 1 周" maxlength="128" @keyup.enter="createWeek" /><button class="secondary-button" :disabled="!newWeekTitle.trim() || actionBusy" @click="createWeek">添加</button></div>
         <p v-if="!tree" class="empty-hint">请选择或新建课程。</p>
         <ul v-else class="tree">
           <li v-for="week in tree.weeks" :key="week.weekId" class="week">
-            <div class="week-head"><AppIcon name="layers" :size="16" /><strong>{{ week.title }}</strong><button class="text-link" @click="sectionWeekId = week.weekId; showNewSection = !showNewSection">+ 小节</button></div>
-            <div v-if="showNewSection && sectionWeekId === week.weekId" class="inline-add"><input v-model="newSectionTitle" placeholder="小节标题" maxlength="128" @keyup.enter="createSection" /><button class="secondary-button" :disabled="!newSectionTitle.trim() || actionBusy" @click="createSection">添加</button></div>
+            <div class="week-head"><AppIcon name="layers" :size="16" /><strong>{{ week.title }}</strong><button v-if="editable" class="text-link" @click="editItem('week', week)">编辑</button><button v-if="editable" class="text-link" @click="sectionWeekId = week.weekId; showNewSection = !showNewSection">+ 小节</button></div>
+            <div v-if="editable && showNewSection && sectionWeekId === week.weekId" class="inline-add"><input v-model="newSectionTitle" placeholder="小节标题" maxlength="128" @keyup.enter="createSection" /><button class="secondary-button" :disabled="!newSectionTitle.trim() || actionBusy" @click="createSection">添加</button></div>
             <ul>
               <li v-for="section in week.sections" :key="section.sectionId">
                 <button class="section-row" :class="{ selected: sectionId === section.sectionId }" @click="selectSection(section.sectionId)">
                   <AppIcon name="book" :size="15" /><span>{{ section.title }}</span>
                   <small class="badge" :class="section.status">{{ statusLabel[section.status] }}</small>
-                </button>
+                </button><button v-if="editable" class="text-link" @click="editItem('section', section)">编辑标题 / 排序</button>
               </li>
             </ul>
           </li>
@@ -223,15 +256,15 @@ onMounted(async () => { await loadPublished(); await loadCourses() })
 
       <section class="panel binding-panel">
         <template v-if="selectedSection">
-          <div class="section-heading"><div><h2>{{ selectedSection.title }}</h2><p class="sub">状态：{{ statusLabel[selectedSection.status] }} · 发布版本 V{{ selectedSection.publishedVersion }}</p></div><div class="actions"><button v-if="selectedSection.status !== 'published'" class="primary-button" :disabled="actionBusy" @click="publish">发布</button><button v-else class="secondary-button" :disabled="actionBusy" @click="unpublish">下架</button></div></div>
+          <div class="section-heading"><div><h2>{{ selectedSection.title }}</h2><p class="sub">状态：{{ statusLabel[selectedSection.status] }} · 发布版本 V{{ selectedSection.publishedVersion }}</p></div><div class="actions"><button v-if="editable && selectedSection.status !== 'published'" class="primary-button" :disabled="actionBusy" @click="publish">发布</button><button v-else-if="editable" class="secondary-button" :disabled="actionBusy" @click="unpublish">下架</button></div></div>
           <p v-if="actionError" role="alert" class="status-error">{{ actionError }}</p>
-          <div class="binding-toolbar"><h3>视频资源</h3><button class="secondary-button" :disabled="actionBusy" @click="openPicker">选择视频</button></div>
+          <div class="binding-toolbar"><h3>视频资源</h3><button class="secondary-button" :disabled="actionBusy || !editable" @click="openPicker">选择视频</button></div>
           <p v-if="!selectedSection.videoIds.length" class="empty-hint">尚未绑定视频。点击「选择视频」从正式视频库中选择。</p>
           <ul v-else class="video-list">
             <li v-for="videoId in selectedSection.videoIds" :key="videoId">
               <div class="video-info"><strong>{{ videoTitle(videoId) }}</strong><small>{{ formatTime(videoMeta(videoId)?.durationMs) }}</small></div>
-              <label class="required-toggle"><input type="checkbox" :checked="selectedSection.requiredVideoIds.includes(videoId)" :disabled="actionBusy" @change="toggleRequired(videoId)" />必学</label>
-              <button class="text-link danger" :disabled="actionBusy" @click="removeVideo(videoId)">移除</button>
+              <label class="required-toggle"><input type="checkbox" :checked="selectedSection.requiredVideoIds.includes(videoId)" :disabled="actionBusy || !editable" @change="toggleRequired(videoId)" />必学</label>
+              <button class="text-link danger" :disabled="actionBusy || !editable" @click="removeVideo(videoId)">移除</button>
             </li>
           </ul>
         </template>
@@ -261,6 +294,7 @@ onMounted(async () => { await loadPublished(); await loadCourses() })
 </template>
 
 <style scoped>
+.course-publication{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:20px;margin-bottom:16px}.course-publication p{font-size:12px;color:var(--muted);margin:8px 0 0}.course-publication>div{margin-right:auto}.edit-form{display:flex;align-items:end;flex-wrap:wrap;gap:12px;padding:20px;margin-bottom:16px}.edit-form label{display:grid;gap:8px;font-size:13px}.edit-form input{padding:10px;border:1px solid var(--line);border-radius:8px;font:inherit}
 .course-bar { padding: 16px 20px; display: flex; gap: 20px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 18px; }
 .course-bar label { font-size: 13px; display: grid; gap: 8px; }
 .course-bar select, .course-bar input, .inline-add input, .form-panel textarea { padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; font: inherit; background: white; color: var(--ink); }
