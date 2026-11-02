@@ -16,6 +16,6 @@ class TeachingGateway:
         """None = unavailable; list of {kind:'video',video_id,section_id} when available."""
         return None
 
-    def get_points(self, video_id):
+    def get_points(self, video_id, course_id=None):
         """Stable canonical [{id,name}], never inferred from C's free-text labels."""
         return []

@@ -17,5 +17,5 @@ class CourseTeachingGateway(TeachingGateway):
     def get_required_items(self, course_id):
         return self.service.required_items(course_id)
 
-    def get_points(self, video_id):
-        return self.service.points_for_video(video_id)
+    def get_points(self, video_id, course_id=None):
+        return self.service.points_for_video(video_id, course_id)

@@ -20,7 +20,7 @@ class BoundTeaching(TeachingGateway):
         return ['demo-student'] if course == 'course-1' else None
     def get_required_items(self, course):
         return [{'kind': 'video', 'video_id': 'demo-video-001', 'section_id': section} for section in ('s1', 's2')]
-    def get_points(self, video):
+    def get_points(self, video, course_id=None):
         return [{'id': 'point-1', 'name': '正式知识点'}]
 
 
@@ -131,7 +131,7 @@ class LearningTests(unittest.TestCase):
         self.assertEqual(p['risk']['level'], 'unknown')
         self.assertIn('mapped-heartbeat', p['radar'][2]['evidenceRefs'])
         self.assertNotIn('mapped-completion', p['radar'][2]['evidenceRefs'])
-        self.learning.teaching.get_points = lambda _: [{'id': f'point-{i}', 'name': f'知识点{i}'} for i in (1, 2, 3)]
+        self.learning.teaching.get_points = lambda _, course_id=None: [{'id': f'point-{i}', 'name': f'知识点{i}'} for i in (1, 2, 3)]
         d = self.start('three-points', source='course', courseId='course-1', sectionId='s2')
         self.learning.record('demo-student', self.event(d, 'three-complete', offset=0, ranges=[], kind='complete'))
         knowledge = self.learning.portrait('demo-student')['radar'][0]

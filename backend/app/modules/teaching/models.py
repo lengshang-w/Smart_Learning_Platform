@@ -60,4 +60,9 @@ class PointsInput(Input):
 
 
 class VideoPointsInput(Input):
+    course_id: str = Field(alias='courseId', min_length=1, max_length=128)
     point_ids: list[str] = Field(alias='pointIds', max_length=1000)
+
+
+class PointCreate(Input):
+    name: str = Field(min_length=1, max_length=128)

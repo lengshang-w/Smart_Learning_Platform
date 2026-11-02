@@ -78,7 +78,8 @@ class LearningService:
                 source = 'course'
             else:
                 context = {'reason': '课程绑定尚未接入，本次按独立视频学习记录，不计入课程完成率'}
-        points = self.teaching.get_points(data.video_id)
+        points = (self.teaching.get_points(data.video_id, context['course_id']) if source == 'course'
+                  else self.teaching.get_points(data.video_id))
         if not isinstance(points, list) or any(not isinstance(p, dict) or not p.get('id') or not p.get('name') for p in points):
             raise HTTPException(503, '知识点映射不可用')
         with self.db.transaction() as c:

@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, nextTick } from 'vue'
 import { teachingRequest } from '../api.js'
 import AppIcon from '../../../components/AppIcon.vue'
 import VideoResourcePicker from '../../resources/components/VideoResourcePicker.vue'
@@ -15,6 +15,8 @@ const tab = ref(TABS[0])
 const loading = ref(false), error = ref('')
 const actionBusy = ref(false), actionError = ref('')
 const pickerOpen = ref(false)
+const knowledgeRevision = ref(0), mappingDialog = ref(null), mappingEditor = ref(null)
+const matchingPoints = computed(() => (mappingEditor.value?.points || []).filter(p => p.name.includes(mappingEditor.value.query.trim())))
 const editor = ref(null)
 const editable = computed(() => tree.value && tree.value.status !== 'published')
 
@@ -27,7 +29,7 @@ const showNewWeek = ref(false), showNewSection = ref(false)
 const roster = ref(null), rosterText = ref('')
 
 // points tab
-const points = ref([]), pointsText = ref('')
+const points = ref([]), pointsText = ref(''), newPointName = ref(''), pointNotice = ref('')
 
 const selectedSection = computed(() => {
   if (!tree.value || !sectionId.value) return null
@@ -58,7 +60,7 @@ async function loadTree() {
   try { tree.value = await teachingRequest(`/api/teacher/courses/${courseId.value}/tree`) } catch (e) { error.value = e.message }
 }
 async function selectCourse(id) {
-  courseId.value = id; sectionId.value = ''; tree.value = null
+  courseId.value = id; sectionId.value = ''; tree.value = null; newPointName.value = ''; pointNotice.value = ''
   await loadTree()
   await loadRoster()
   await loadPoints()
@@ -161,17 +163,50 @@ async function loadPoints() {
   try {
     const data = await teachingRequest(`/api/teacher/courses/${courseId.value}/points`)
     points.value = data.points || []
+    knowledgeRevision.value = data.knowledgeRevision
     pointsText.value = points.value.map(p => p.name).join('\n')
   } catch { points.value = []; pointsText.value = '' }
 }
-async function savePoints() {
-  const names = pointsText.value.split('\n').map(s => s.trim()).filter(Boolean)
-  const specs = names.map((name, i) => ({ name, sortOrder: i + 1 }))
-  actionBusy.value = true; actionError.value = ''
+async function addPoint() {
+  if (!courseId.value || !newPointName.value.trim() || actionBusy.value) return
+  actionBusy.value = true; actionError.value = ''; pointNotice.value = ''
   try {
-    await teachingRequest(`/api/teacher/courses/${courseId.value}/points`, { method: 'PUT', body: { points: specs } })
+    await teachingRequest(`/api/teacher/courses/${courseId.value}/points`, { method: 'POST', body: { name: newPointName.value.trim() } })
+    newPointName.value = ''
     await loadPoints()
+    pointNotice.value = '知识点已入库，视频理解的新分析任务将使用最新词表。'
   } catch (e) { actionError.value = e.message } finally { actionBusy.value = false }
+}
+
+async function openMapping(videoId) {
+  mappingEditor.value = { videoId, courseId: courseId.value, title: videoTitle(videoId), points: [], selected: [], query: '', loading: true, saving: false, error: '' }
+  const editor = mappingEditor.value
+  await nextTick(); mappingDialog.value.showModal()
+  try {
+    const [catalog, saved] = await Promise.all([
+      teachingRequest(`/api/teacher/courses/${editor.courseId}/points`),
+      teachingRequest(`/api/teacher/videos/${videoId}/points?courseId=${encodeURIComponent(editor.courseId)}`),
+    ])
+    if (mappingEditor.value !== editor) return
+    editor.points = catalog.points
+    editor.selected = saved.points.map(p => p.id)
+    editor.revision = catalog.knowledgeRevision
+  } catch (e) { if (mappingEditor.value === editor) editor.error = e.message }
+  finally { if (mappingEditor.value === editor) editor.loading = false }
+}
+async function saveMapping() {
+  const editor = mappingEditor.value
+  if (!editor || editor.loading || editor.saving || !editable.value || editor.error) return
+  editor.saving = true
+  try {
+    await teachingRequest(`/api/teacher/videos/${editor.videoId}/points`, { method: 'PUT', body: { courseId: editor.courseId, pointIds: editor.selected } })
+    mappingDialog.value.close()
+    await loadTree()
+  } catch (e) { editor.error = e.message } finally { editor.saving = false }
+}
+function closeMapping(event) {
+  if (mappingEditor.value?.saving) { event?.preventDefault(); return }
+  mappingDialog.value.close()
 }
 
 function editItem(kind, item) {
@@ -263,6 +298,7 @@ onMounted(async () => { await loadPublished(); await loadCourses() })
           <ul v-else class="video-list">
             <li v-for="videoId in selectedSection.videoIds" :key="videoId">
               <div class="video-info"><strong>{{ videoTitle(videoId) }}</strong><small>{{ formatTime(videoMeta(videoId)?.durationMs) }}</small></div>
+              <button class="text-link" :disabled="actionBusy" @click="openMapping(videoId)">{{ editable ? '配置知识点' : '查看知识点' }}</button>
               <label class="required-toggle"><input type="checkbox" :checked="selectedSection.requiredVideoIds.includes(videoId)" :disabled="actionBusy || !editable" @change="toggleRequired(videoId)" />必学</label>
               <button class="text-link danger" :disabled="actionBusy || !editable" @click="removeVideo(videoId)">移除</button>
             </li>
@@ -283,17 +319,32 @@ onMounted(async () => { await loadPublished(); await loadCourses() })
 
     <!-- 知识点与必学项 -->
     <section v-else class="panel form-panel">
-      <div class="section-heading"><h2>课程知识点</h2><button class="primary-button" :disabled="actionBusy" @click="savePoints">保存知识点</button></div>
-      <p class="sub">每行一个知识点名称，按顺序排列；知识点是课程画像与视频映射的正式来源（B 唯一维护）。</p>
+      <div class="section-heading"><h2>课程知识点 · 修订 {{ knowledgeRevision }}</h2><button class="secondary-button" :disabled="actionBusy" @click="loadPoints">刷新知识点</button></div>
+      <p class="sub">本组正式知识点同时用于视频理解候选。确认新增后直接入库，无需发布课程；已创建的分析任务保留原快照。</p>
+      <form class="point-add-form" @submit.prevent="addPoint"><label>新增知识点<input v-model="newPointName" maxlength="128" required placeholder="输入知识点中文名称" :disabled="!courseId || actionBusy" /></label><button class="primary-button" :disabled="!courseId || !newPointName.trim() || actionBusy">确认新增</button></form>
       <p v-if="actionError" role="alert" class="status-error">{{ actionError }}</p>
-      <textarea v-model="pointsText" rows="10" placeholder="梯度下降&#10;逆矩阵" />
+      <p v-if="pointNotice" role="status" class="sub">{{ pointNotice }}</p>
+      <ol class="point-catalog"><li v-for="point in points" :key="point.pointId">{{ point.name }}</li></ol>
+      <p v-if="!points.length" class="sub">暂无课程知识点，请先新增。</p>
     </section>
 
+    <dialog ref="mappingDialog" class="mapping-dialog" aria-labelledby="mapping-heading" @cancel="closeMapping" @close="mappingEditor = null">
+      <template v-if="mappingEditor"><h2 id="mapping-heading">视频知识点 · {{ mappingEditor.title }}</h2><p class="sub">仅关联当前课程的正式知识点，不影响其他课程。词库修订 {{ mappingEditor.revision ?? '—' }}。</p>
+        <p v-if="!editable" class="sub">课程已发布，需先下架才能修改映射。</p>
+        <p v-if="mappingEditor.loading" role="status">正在读取映射…</p><p v-if="mappingEditor.error" role="alert" class="status-error">{{ mappingEditor.error }}</p>
+        <label class="mapping-search">搜索知识点<input v-model="mappingEditor.query" placeholder="输入名称搜索" /></label>
+        <fieldset :disabled="mappingEditor.loading || mappingEditor.saving || !editable"><legend>选择知识点（已选 {{ mappingEditor.selected.length }} 项）</legend><div class="mapping-options"><label v-for="point in matchingPoints" :key="point.pointId"><input v-model="mappingEditor.selected" type="checkbox" :value="point.pointId" />{{ point.name }}</label><p v-if="!mappingEditor.loading && !matchingPoints.length">暂无匹配知识点。</p></div></fieldset>
+        <p class="sub">不限制为模型推荐的三项；请按视频实际内容选择。取消全部勾选并保存会清空本课程的映射。</p>
+        <div class="actions"><button class="secondary-button" :disabled="mappingEditor.saving" @click="closeMapping">关闭</button><button v-if="editable" class="primary-button" :disabled="mappingEditor.loading || mappingEditor.saving || !!mappingEditor.error" @click="saveMapping">{{ mappingEditor.saving ? '正在保存…' : '保存映射' }}</button></div>
+      </template>
+    </dialog>
     <VideoResourcePicker v-model="pickerOpen" @confirm="receiveVideo" />
   </div>
 </template>
 
 <style scoped>
+.mapping-dialog{border:1px solid var(--line);border-radius:16px;padding:24px;width:min(680px,calc(100vw - 40px));max-height:85vh;overflow:auto;color:var(--ink)}.mapping-dialog::backdrop{background:rgba(20,30,50,.35)}.mapping-dialog h2{font-size:18px;margin-top:0}.mapping-search{display:grid;gap:8px;font-size:13px;margin:16px 0}.mapping-search input{padding:10px;border:1px solid var(--line);border-radius:8px;font:inherit}.mapping-dialog fieldset{border:1px solid var(--line);border-radius:8px;padding:12px}.mapping-dialog legend{font-size:13px}.mapping-options{display:grid;gap:12px;max-height:320px;overflow:auto}.mapping-options label{display:flex;gap:10px;align-items:start;font-size:14px;line-height:1.6}
+.point-add-form{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin:20px 0}.point-add-form label{display:grid;gap:8px;flex:1;min-width:180px;font-size:13px}.point-add-form input{padding:10px 12px;border:1px solid var(--line);border-radius:8px;font:inherit}.point-catalog{padding-left:26px;columns:2;column-gap:32px}.point-catalog li{padding:8px 4px;break-inside:avoid;font-size:14px;line-height:1.6}@media(max-width:700px){.point-catalog{columns:1}}
 .course-publication{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:20px;margin-bottom:16px}.course-publication p{font-size:12px;color:var(--muted);margin:8px 0 0}.course-publication>div{margin-right:auto}.edit-form{display:flex;align-items:end;flex-wrap:wrap;gap:12px;padding:20px;margin-bottom:16px}.edit-form label{display:grid;gap:8px;font-size:13px}.edit-form input{padding:10px;border:1px solid var(--line);border-radius:8px;font:inherit}
 .course-bar { padding: 16px 20px; display: flex; gap: 20px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 18px; }
 .course-bar label { font-size: 13px; display: grid; gap: 8px; }

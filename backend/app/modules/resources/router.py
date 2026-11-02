@@ -114,7 +114,7 @@ class AnalysisRequest(BaseModel):
 def analysis_config(request: Request, user=Depends(teacher_user)):
     service = request.app.state.analysis_service
     return {'configured': service.client.configured(), 'pools': [
-                {'poolId': row['pool_id'], 'source': row['source'], 'total': row['total']} for row in service.pools()],
+                {'poolId': row['pool_id'], 'source': row['source'], 'total': row['total'], 'name': row['name'], 'courseId': row.get('course_id'), 'knowledgeRevision': row.get('knowledge_revision')} for row in service.pools()],
             'model': os.getenv('QWEN_MODEL', 'qwen3.8-omni-flash'),
             'maxTokens': int(os.getenv('MODEL_MAX_TOKENS', '8192')),
             'timeoutMs': int(os.getenv('MODEL_TIMEOUT_SECONDS', '600')) * 1000}

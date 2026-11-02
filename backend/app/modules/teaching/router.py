@@ -1,9 +1,9 @@
 """Teacher-facing REST API for course organization and resource binding."""
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, Query
 
 from ...core.auth import require_roles
 from .models import (CourseInput, CoursePatch, WeekInput, WeekPatch, SectionInput, SectionPatch,
-                     VideoBindingInput, RequiredItemsInput, RosterInput, PointsInput, VideoPointsInput)
+                     VideoBindingInput, RequiredItemsInput, RosterInput, PointsInput, VideoPointsInput, PointCreate)
 
 router = APIRouter(prefix='/api/teacher', tags=['teaching'])
 teacher = require_roles('teacher')
@@ -95,7 +95,7 @@ def set_points(course_id: str, data: PointsInput, request: Request, user=Depends
 
 @router.put('/videos/{video_id}/points')
 def set_video_points(video_id: str, data: VideoPointsInput, request: Request, user=Depends(teacher)):
-    return service(request).set_video_points(video_id, data.point_ids)
+    return service(request).set_video_points(video_id, data.point_ids, data.course_id)
 
 
 @router.post('/courses/{course_id}/publish')
@@ -106,3 +106,13 @@ def publish_course(course_id: str, request: Request, user=Depends(teacher)):
 @router.post('/courses/{course_id}/unpublish')
 def unpublish_course(course_id: str, request: Request, user=Depends(teacher)):
     return service(request).unpublish_course(course_id)
+
+
+@router.post('/courses/{course_id}/points', status_code=201)
+def add_point(course_id: str, data: PointCreate, request: Request, user=Depends(teacher)):
+    return service(request).add_point(course_id, data.name)
+
+
+@router.get('/videos/{video_id}/points')
+def video_points(video_id: str, request: Request, courseId: str = Query(min_length=1, max_length=128), user=Depends(teacher)):
+    return service(request).video_points(video_id, courseId)

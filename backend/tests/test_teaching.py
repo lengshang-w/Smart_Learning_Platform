@@ -168,7 +168,7 @@ class TeachingTests(unittest.TestCase):
         points = self.service.list_points(course['courseId'])['points']
         self.assertEqual([p['name'] for p in points], ['梯度下降', '逆矩阵'])
         seed_video(self.db, 'v-1', published=True)
-        self.service.set_video_points('v-1', [points[0]['pointId']])
+        self.service.set_video_points('v-1', [points[0]['pointId']], course['courseId'])
         self.assertEqual(self.gateway.get_points('v-1'), [{'id': points[0]['pointId'], 'name': '梯度下降'}])
         self.assertEqual(self.gateway.get_points('unknown'), [])
 

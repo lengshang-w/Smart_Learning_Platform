@@ -5,11 +5,12 @@ import VideoResourcePicker from '../components/VideoResourcePicker.vue'
 const file = ref(null), title = ref(''), busy = ref(false), progress = ref(0)
 const message = ref(''), result = ref(null), pending = ref([]), videos = ref([]), config = ref(null)
 const page = ref(1), total = ref(0)
-const analysisConfig = ref(null), selectedPool = ref('inverse-matrix-test-v1'), tasks = ref([]), taskPage = ref(1), taskTotal = ref(0)
+const analysisConfig = ref(null), selectedPool = ref(''), tasks = ref([]), taskPage = ref(1), taskTotal = ref(0)
 const analysisBusy = ref(false), draft = ref(null)
 const published = ref([]), publishedKeyword = ref(''), publishedPage = ref(1), publishedTotal = ref(0)
 const pickerOpen = ref(false), previewSelection = ref(null)
 const requestKeys = new Map()
+let poolInitialized = false
 let taskTimer
 const taskLabel = status => ({ queued: '等待分析', running: '分析中', succeeded: '草稿已生成', failed: '分析失败', interrupted: '执行中断' }[status] || status)
 const callLabel = status => ({ running: '请求中', succeeded: '响应已完整接收', failed: '请求失败', interrupted: '请求中断' }[status] || status)
@@ -26,9 +27,19 @@ async function refresh() {
   try {
     const [settings, jobs, list] = await Promise.all([request('/upload-config'), request('/uploads/pending'), request(`/videos?page=${page.value}&pageSize=10`)])
     config.value = settings; pending.value = jobs.items; videos.value = list.items; total.value = list.total
-    analysisConfig.value = await request('/analysis-config')
+    await refreshAnalysisConfig()
     await refreshTasks()
     await refreshPublished()
+  } catch (error) { message.value = error.message }
+}
+async function refreshAnalysisConfig() {
+  try {
+    analysisConfig.value = await request('/analysis-config')
+    if (!poolInitialized) {
+      selectedPool.value = analysisConfig.value.pools.find(p => p.source === 'course')?.poolId || ''
+      poolInitialized = true
+    }
+    if (selectedPool.value && !analysisConfig.value.pools.some(p => p.poolId === selectedPool.value)) selectedPool.value = ''
   } catch (error) { message.value = error.message }
 }
 function choose(event) {
@@ -154,7 +165,7 @@ onBeforeUnmount(() => clearInterval(taskTimer))
     </section>
     <section class="panel upload-panel">
       <h2>已保存视频（含尚未审核的视频）</h2><p>这里只确认上传和登记成功，不代表已经正式审核发布。</p>
-      <label>本次分析的知识点候选<select v-model="selectedPool" :disabled="analysisBusy"><option value="">不使用知识点候选（知识点返回空数组）</option><option v-for="pool in analysisConfig?.pools || []" :key="pool.poolId" :value="pool.poolId">逆矩阵测试候选池 · {{ pool.total }} 项（仅供本次测试）</option></select></label>
+      <label>本次分析的知识点候选<select v-model="selectedPool" :disabled="analysisBusy" @focus="refreshAnalysisConfig"><option value="">不使用知识点候选（知识点返回空数组）</option><option v-for="pool in analysisConfig?.pools || []" :key="pool.poolId" :value="pool.poolId">{{ pool.name }}{{ pool.source === 'test_fixture' ? '（仅供测试）' : '' }}</option></select></label><button class="secondary-button" :disabled="analysisBusy" @click="refreshAnalysisConfig">刷新知识点组</button>
       <p v-if="analysisConfig && !analysisConfig.configured" class="notice">模型配置尚未填写，请配置后重启 Python 后端。</p>
       <p v-if="!videos.length">暂无已保存视频</p>
       <div v-for="video in videos" :key="video.videoId" class="record"><div><strong>{{ video.title }}</strong><p>{{ formatDuration(video.durationMs) }} · {{ (video.sizeBytes / 1024 / 1024).toFixed(1) }} MiB</p></div><div><button :disabled="busy" @click="playback(video)">获取播放地址</button><button :disabled="busy || analysisBusy || !analysisConfig?.configured" @click="analyze(video)">开始分析</button></div></div>

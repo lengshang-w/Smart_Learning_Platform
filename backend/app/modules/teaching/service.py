@@ -282,16 +282,34 @@ class TeachingService:
 
     def list_points(self, course_id):
         with self.db.connection() as c:
-            if not c.execute('SELECT 1 FROM courses WHERE course_id=?', (course_id,)).fetchone():
+            course = c.execute('SELECT knowledge_revision FROM courses WHERE course_id=?', (course_id,)).fetchone()
+            if not course:
                 raise TeachingError('COURSE_NOT_FOUND', '课程不存在', 404)
             rows = c.execute('SELECT * FROM knowledge_points WHERE course_id=? ORDER BY sort_order, point_id', (course_id,)).fetchall()
-        return {'courseId': course_id, 'points': [{'pointId': r['point_id'], 'name': r['name'], 'sortOrder': r['sort_order']} for r in rows]}
+        return {'courseId': course_id, 'knowledgeRevision': course['knowledge_revision'], 'points': [{'pointId': r['point_id'], 'name': r['name'], 'sortOrder': r['sort_order']} for r in rows]}
+
+    def add_point(self, course_id, name):
+        name = name.strip()
+        if not name or len(name) > 128:
+            raise TeachingError('INVALID_POINT_NAME', '知识点名称须为 1–128 个字符', 422)
+        with self.db.transaction() as c:
+            if not c.execute('SELECT 1 FROM courses WHERE course_id=?', (course_id,)).fetchone():
+                raise TeachingError('COURSE_NOT_FOUND', '课程不存在', 404)
+            if c.execute('SELECT 1 FROM knowledge_points WHERE course_id=? AND name=?', (course_id, name)).fetchone():
+                raise TeachingError('POINT_NAME_DUPLICATE', '该课程已存在同名知识点', 409)
+            order = c.execute('SELECT COALESCE(MAX(sort_order),0)+1 FROM knowledge_points WHERE course_id=?', (course_id,)).fetchone()[0]
+            point_id, now = str(uuid.uuid4()), utc_now()
+            c.execute('INSERT INTO knowledge_points (point_id,course_id,name,sort_order,created_at,updated_at) VALUES (?,?,?,?,?,?)',
+                      (point_id, course_id, name, order, now, now))
+            c.execute('UPDATE courses SET knowledge_revision=knowledge_revision+1 WHERE course_id=?', (course_id,))
+        return {'pointId': point_id, 'name': name, 'sortOrder': order}
 
     def set_points(self, course_id, points):
         now = utc_now()
         with self.db.transaction() as c:
             if not c.execute('SELECT 1 FROM courses WHERE course_id=?', (course_id,)).fetchone():
                 raise TeachingError('COURSE_NOT_FOUND', '课程不存在', 404)
+            before = [(r['name'], r['sort_order']) for r in c.execute('SELECT name,sort_order FROM knowledge_points WHERE course_id=? ORDER BY sort_order', (course_id,))]
             old = {r['name']: r['point_id'] for r in c.execute('SELECT point_id,name FROM knowledge_points WHERE course_id=?', (course_id,)).fetchall()}
             names, orders, specs = set(), set(), []
             for spec in points:
@@ -302,6 +320,18 @@ class TeachingService:
                     raise TeachingError('SORT_ORDER_CONFLICT', f'知识点顺序重复：{spec.sort_order}', 409)
                 names.add(name); orders.add(spec.sort_order)
                 specs.append((name, spec.sort_order))
+            changed = sorted(specs, key=lambda x:x[1]) != before
+            if not changed:
+                return self.list_points(course_id)
+            removed = [pid for name,pid in old.items() if name not in names]
+            affected = set()
+            for pid in removed:
+                affected.update(r[0] for r in c.execute('SELECT video_id FROM video_points WHERE point_id=?', (pid,)))
+            if affected:
+                self._editable(c, course_id)
+            # Vacate all old positions above both old and requested positions.
+            offset = max([o for _,o in before] + [o for _,o in specs] + [0]) + 1
+            c.execute('UPDATE knowledge_points SET sort_order=sort_order+? WHERE course_id=?', (offset, course_id))
             for name, sort_order in specs:
                 if name in old:
                     c.execute('UPDATE knowledge_points SET sort_order=?,updated_at=? WHERE point_id=?', (sort_order, now, old[name]))
@@ -313,28 +343,50 @@ class TeachingService:
                 if name not in names:
                     c.execute('DELETE FROM video_points WHERE point_id=?', (point_id,))
                     c.execute('DELETE FROM knowledge_points WHERE point_id=?', (point_id,))
+            c.execute('UPDATE courses SET knowledge_revision=knowledge_revision+1 WHERE course_id=?', (course_id,))
+            self._bump_mapping_sections(c, course_id, affected)
         return self.list_points(course_id)
 
-    def set_video_points(self, video_id, point_ids):
+    def _bump_mapping_sections(self, c, course_id, video_ids):
+        if not video_ids:
+            return
+        sections = c.execute('SELECT section_id,video_ids_json FROM sections WHERE course_id=? AND published_version>0', (course_id,)).fetchall()
+        for section in sections:
+            if set(json.loads(section['video_ids_json'])) & set(video_ids):
+                c.execute('UPDATE sections SET published_version=published_version+1,updated_at=? WHERE section_id=?', (utc_now(),section['section_id']))
+
+    def video_points(self, video_id, course_id):
+        with self.db.connection() as c:
+            course = c.execute('SELECT knowledge_revision FROM courses WHERE course_id=?',(course_id,)).fetchone()
+            if not course:
+                raise TeachingError('COURSE_NOT_FOUND', '课程不存在',404)
+            if not c.execute('SELECT 1 FROM videos WHERE video_id=?',(video_id,)).fetchone():
+                raise TeachingError('VIDEO_NOT_FOUND','视频不存在',404)
+        return {'videoId':video_id,'courseId':course_id,'knowledgeRevision':course['knowledge_revision'],
+                'points':self.points_for_video(video_id,course_id)}
+
+    def set_video_points(self, video_id, point_ids, course_id):
         point_ids = list(dict.fromkeys(point_ids))
         with self.db.transaction() as c:
+            self._editable(c,course_id)
             if not c.execute('SELECT 1 FROM videos WHERE video_id=?', (video_id,)).fetchone():
                 raise TeachingError('VIDEO_NOT_FOUND', '视频不存在', 404)
-            if point_ids:
-                placeholders = ','.join('?' * len(point_ids))
-                valid = {r['point_id'] for r in c.execute(f'SELECT point_id FROM knowledge_points WHERE point_id IN ({placeholders})', point_ids)}
-                if len(valid) != len(point_ids):
-                    raise TeachingError('POINT_NOT_FOUND', '知识点不存在', 404)
-            c.execute('DELETE FROM video_points WHERE video_id=?', (video_id,))
-            if point_ids:
-                c.execute('INSERT INTO video_points (video_id,point_id) VALUES {}'.format(','.join('(?,?)' for _ in point_ids)),
-                          [value for pid in point_ids for value in (video_id, pid)])
-        return {'videoId': video_id, 'points': self.points_for_video(video_id)}
+            valid = {r['point_id'] for r in c.execute('SELECT point_id FROM knowledge_points WHERE course_id=?',(course_id,))}
+            if any(pid not in valid for pid in point_ids):
+                raise TeachingError('POINT_NOT_FOUND', '知识点不存在或不属于当前课程', 404)
+            old = {r['point_id'] for r in c.execute('SELECT vp.point_id FROM video_points vp JOIN knowledge_points p USING(point_id) WHERE vp.video_id=? AND p.course_id=?',(video_id,course_id))}
+            if old != set(point_ids):
+                c.execute('DELETE FROM video_points WHERE video_id=? AND point_id IN (SELECT point_id FROM knowledge_points WHERE course_id=?)',(video_id,course_id))
+                c.executemany('INSERT INTO video_points (video_id,point_id) VALUES (?,?)', [(video_id,pid) for pid in point_ids])
+                self._bump_mapping_sections(c,course_id,{video_id})
+        return self.video_points(video_id,course_id)
 
-    def points_for_video(self, video_id):
+    def points_for_video(self, video_id, course_id=None):
         with self.db.connection() as c:
             rows = c.execute('SELECT p.point_id,p.name FROM video_points vp JOIN knowledge_points p USING(point_id) '
-                             'WHERE vp.video_id=? ORDER BY p.course_id,p.sort_order,p.point_id', (video_id,)).fetchall()
+                             'WHERE vp.video_id=?' + (' AND p.course_id=?' if course_id else '') +
+                             ' ORDER BY p.course_id,p.sort_order,p.point_id',
+                             (video_id,course_id) if course_id else (video_id,)).fetchall()
         return [{'id': r['point_id'], 'name': r['name']} for r in rows]
 
     # -- gateway (A reads through here) ------------------------------------
