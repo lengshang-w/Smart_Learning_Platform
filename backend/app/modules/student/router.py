@@ -106,3 +106,13 @@ def student_detail(student_id: str, event_id: str, request: Request, user=Depend
 @router.get('/api/teacher/course-progress')
 def course_progress(request: Request, courseId: str = Query(min_length=1, max_length=128), user=Depends(teacher)):
     return service(request).course_progress(courseId)
+
+
+@router.get('/api/student/courses')
+def courses(request: Request, user=Depends(student)):
+    return request.app.state.teaching_service.student_courses()
+
+
+@router.get('/api/student/courses/{course_id}/tree')
+def course_tree(course_id: str, request: Request, user=Depends(student)):
+    return request.app.state.teaching_service.student_tree(course_id)

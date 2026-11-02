@@ -121,6 +121,8 @@ class TeachingTests(unittest.TestCase):
         receipt = self.service.publish(section['sectionId'], 'teacher-id')
         self.assertEqual(receipt['publishedVersion'], 1)
         self.assertEqual(receipt['videoCount'], 1)
+        self.assertIsNone(self.gateway.get_binding(course['courseId'], week['weekId'], section['sectionId'], 'v-1'))
+        self.service.publish_course(course['courseId'], 'teacher-id')
         binding = self.gateway.get_binding(course['courseId'], week['weekId'], section['sectionId'], 'v-1')
         self.assertEqual(binding['course_id'], course['courseId'])
         self.assertEqual(binding['week_id'], week['weekId'])

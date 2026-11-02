@@ -96,3 +96,13 @@ def set_points(course_id: str, data: PointsInput, request: Request, user=Depends
 @router.put('/videos/{video_id}/points')
 def set_video_points(video_id: str, data: VideoPointsInput, request: Request, user=Depends(teacher)):
     return service(request).set_video_points(video_id, data.point_ids)
+
+
+@router.post('/courses/{course_id}/publish')
+def publish_course(course_id: str, request: Request, user=Depends(teacher)):
+    return service(request).publish_course(course_id, user['id'])
+
+
+@router.post('/courses/{course_id}/unpublish')
+def unpublish_course(course_id: str, request: Request, user=Depends(teacher)):
+    return service(request).unpublish_course(course_id)

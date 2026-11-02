@@ -3,7 +3,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class Input(BaseModel):
-    model_config = ConfigDict(extra='forbid', populate_by_name=False)
+    model_config = ConfigDict(extra='forbid', populate_by_name=False, str_strip_whitespace=True)
 
 
 class CourseInput(Input):
