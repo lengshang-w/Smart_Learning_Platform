@@ -1,0 +1,63 @@
+"""Request models for the teaching REST API. Browser camelCase in, snake_case DB out."""
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class Input(BaseModel):
+    model_config = ConfigDict(extra='forbid', populate_by_name=False)
+
+
+class CourseInput(Input):
+    name: str = Field(min_length=1, max_length=128)
+    teacher: str | None = Field(default=None, max_length=128)
+
+
+class CoursePatch(Input):
+    name: str | None = Field(default=None, min_length=1, max_length=128)
+    teacher: str | None = Field(default=None, max_length=128)
+
+
+class WeekInput(Input):
+    title: str = Field(min_length=1, max_length=128)
+    sort_order: int = Field(alias='sortOrder', strict=True, ge=1)
+
+
+class WeekPatch(Input):
+    title: str | None = Field(default=None, min_length=1, max_length=128)
+    sort_order: int | None = Field(default=None, alias='sortOrder', strict=True, ge=1)
+
+
+class SectionInput(Input):
+    week_id: str = Field(alias='weekId', min_length=1, max_length=128)
+    title: str = Field(min_length=1, max_length=128)
+    sort_order: int = Field(alias='sortOrder', strict=True, ge=1)
+
+
+class SectionPatch(Input):
+    title: str | None = Field(default=None, min_length=1, max_length=128)
+    sort_order: int | None = Field(default=None, alias='sortOrder', strict=True, ge=1)
+
+
+class VideoBindingInput(Input):
+    video_ids: list[str] = Field(alias='videoIds', max_length=200)
+    required_video_ids: list[str] = Field(default_factory=list, alias='requiredVideoIds', max_length=200)
+
+
+class RequiredItemsInput(Input):
+    required_video_ids: list[str] = Field(alias='requiredVideoIds', max_length=200)
+
+
+class RosterInput(Input):
+    student_ids: list[str] = Field(alias='studentIds', max_length=5000)
+
+
+class PointSpec(Input):
+    name: str = Field(min_length=1, max_length=128)
+    sort_order: int = Field(alias='sortOrder', strict=True, ge=1)
+
+
+class PointsInput(Input):
+    points: list[PointSpec] = Field(max_length=1000)
+
+
+class VideoPointsInput(Input):
+    point_ids: list[str] = Field(alias='pointIds', max_length=1000)
