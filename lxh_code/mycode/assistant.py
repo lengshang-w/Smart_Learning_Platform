@@ -79,19 +79,22 @@ class LearningAssistant:
             checked.append(recommendation)
         return {"answer": answer.strip(), "recommendations": checked}
 
-    def ask(self, question):
+    def ask(self, question, history=None):
         if not question.strip():
             raise ValueError("学生问题不能为空")
+        context = {"question": question}
+        if history:
+            context["conversation_history"] = history
         try:
             plan = self.client.ask_json(PLAN_PROMPT, {
-                "question": question, "max_learning_needs": self.settings.max_needs,
+                **context, "max_learning_needs": self.settings.max_needs,
             }, self._validate_plan)
         except ModelError as exc:
             raise ModelError(f"需求分解阶段失败：{exc}") from None
         candidates = self.retrieve(plan["learning_needs"])
         try:
             result = self.client.ask_json(ANSWER_PROMPT, {
-                "question": question, **plan, "resource_candidates": candidates,
+                **context, **plan, "resource_candidates": candidates,
                 "max_recommendations": self.settings.max_recommendations,
             }, lambda response: self._validate_answer(response, candidates))
         except ModelError as exc:

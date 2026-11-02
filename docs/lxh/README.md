@@ -77,6 +77,24 @@ python mycode/main.py -q "如何求逆矩阵？" --output mycode/answer.local.js
 
 路径配置相对于 `config.py` 所在目录，不依赖启动位置。命令行 `--resources` 和 `--output` 则相对于当前工作目录。
 
+### 网页聊天界面
+
+在项目根目录、已安装上述依赖的环境中运行：
+
+```powershell
+python mycode/main.py --web
+```
+
+模型及向量缓存加载完成后，终端会显示网页地址。在浏览器打开 **http://127.0.0.1:8000** 即可提问；不要直接双击 `index.html`。按 `Ctrl+C` 停止服务。原来的 `python mycode/main.py` 命令行交互方式保持不变。
+
+端口被占用时可改用 `python mycode/main.py --web --port 8001`，然后打开对应地址。也可配合 `--resources` 指定资源文件，或配合 `--rebuild` 重建缓存。
+
+页面使用原生 HTML、CSS、JavaScript，无需前端构建工具或额外 Python Web 框架。提供新建/切换/删除会话、浏览器本地历史、连续追问、复制回答、失败重试、等待提示及推荐资源卡片；Enter 发送，Shift+Enter 换行。手机窄屏可从左上角展开历史会话。资源卡片展示标题、摘要、知识点、推荐原因、时间段及视频/片段 ID；当前资源数据没有可播放地址，因此不提供视频播放按钮。
+
+问答接口为 `POST /api/chat`，JSON 请求包含 `question` 和可选 `history`（`role`、`content` 数组），返回现有的 `question`、`answer`、`recommendations`。问题最多 6000 字，每次追问传递最近 20 条有效历史消息（每条最多 6000 字）作为模型参考，检索仍使用本轮新生成的学习需求。回答完成后整段展示，当前不采用流式输出。模型在服务启动时加载一次，多个请求同时到达时会提示忙碌，避免重复占用模型。
+
+会话保存在当前浏览器的 `localStorage`，刷新后可以恢复；更换浏览器、端口或清除网站数据后不会共享历史。服务器不写入对话记录，处理追问时会将本轮问题及上述历史发送给配置的大模型接口。服务仅监听本机 `127.0.0.1`，用于本地开发演示。
+
 ### 百炼网络排查
 
 `--check-api` 会发送一条简短的真实请求，检查网络、密钥及聊天模型权限，不加载 Embedding 模型。如果已经进入 `mycode` 目录，执行 `python .\main.py --check-api`。
@@ -119,5 +137,7 @@ python -m unittest discover -s mycode/tests -v
 | `prompts.py` | 需求分解和最终回答提示词、少样本 |
 | `assistant.py` | 逐需求遍历检索、候选汇总、推荐校验 |
 | `main.py` | 命令行入口和交互提问 |
+| `index.html` | 原生聊天前端与浏览器会话历史 |
+| `web.py` | 本地网页服务、问答接口与请求校验 |
 
 实现参考：[Qwen Embedding 官方模型说明](https://huggingface.co/Qwen/Qwen3-Embedding-0.6B)、[Qwen3.8-Flash 官方模型说明](https://help.aliyun.com/en/model-studio/qwen3-8-flash)、[百炼 OpenAI 兼容接口](https://help.aliyun.com/zh/model-studio/compatibility-of-openai-with-dashscope)。

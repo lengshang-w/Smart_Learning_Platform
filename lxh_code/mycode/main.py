@@ -24,7 +24,13 @@ def main(argv=None):
     parser.add_argument("--check-api", action="store_true", help="仅测试百炼接口，不加载 Embedding 模型")
     parser.add_argument("--rebuild", action="store_true", help="强制重建资源向量缓存")
     parser.add_argument("--output", type=Path, help="单次问答时将最终结果另存为 JSON（可选）")
+    parser.add_argument("--web", action="store_true", help="启动网页聊天界面")
+    parser.add_argument("--port", type=int, default=8000, help="网页服务端口，默认 8000")
     args = parser.parse_args(argv)
+    if args.web and (args.question or args.output or args.download_only or args.embed_only or args.check_api):
+        parser.error("--web 不能与单次提问、输出或分步检查参数同时使用")
+    if not 1 <= args.port <= 65535:
+        parser.error("--port 必须为 1 至 65535")
     if args.output and not args.question:
         parser.error("--output 需要配合 --question")
     settings = Settings()
@@ -62,6 +68,10 @@ def main(argv=None):
             return 0
         from mycode.assistant import LearningAssistant
         assistant = LearningAssistant(resources, vectors, embedder, client, settings)
+        if args.web:
+            from mycode.web import serve
+            serve(assistant, port=args.port)
+            return 0
         if args.question:
             result = assistant.ask(args.question)
             serialized = json.dumps(result, ensure_ascii=False, indent=2)
