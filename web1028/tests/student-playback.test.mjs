@@ -156,3 +156,46 @@ test('expiry is driven by a clock and does not silently refetch', async () => {
   clock=1001;player.updateClock();assert.equal(player.expired.value,true);assert.equal(calls,1)
   assert.equal(formatTime(186000),'03:06')
 })
+
+test('full-video segment catalog validates identities and ranges', () => {
+  const segment = fixture()
+  const full = fixture({ segmentId: null, startMs: 0, endMs: 60000, durationMs: 60000, segments: [segment] })
+  const target = { kind: 'videos', id: 'video-1' }
+  assert.equal(validatePlayback(full, target).segments.length, 1)
+  for (const changes of [{ videoId: 'other' }, { endMs: 70000 }, { startMs: -1 }, { knowledgePoints: 'bad' }]) {
+    assert.throws(() => validatePlayback({ ...full, segments: [{ ...segment, ...changes }] }, target), PlaybackError)
+  }
+  assert.throws(() => validatePlayback({ ...full, segments: [segment, segment] }, target), PlaybackError)
+})
+
+test('catalog selection seeks in the current video without fetching or changing target', async () => {
+  const segment = fixture()
+  const h = harness(() => fixture({ segmentId: null, startMs: 0, endMs: 60000, durationMs: 60000, segments: [segment] }))
+  await h.player.open({ videoId: 'video-1', source: 'course', courseId: 'c1' })
+  h.video.readyState = 1
+  h.player.seekWhenReady()
+  h.player.seekToSegment('segment-1')
+  assert.equal(h.video.currentTime, 12.34)
+  assert.equal(h.player.info.value.segmentId, null)
+  assert.equal(h.requests.length, 1)
+  assert.equal(h.events.at(-1).courseId, 'c1')
+  h.player.seekToSegment('missing')
+  assert.equal(h.video.currentTime, 12.34)
+})
+
+test('segment entry keeps its initial offset and exposes the full catalog for navigation', async () => {
+  const first = fixture()
+  const second = fixture({ segmentId: 'segment-2', title: '第二段', startMs: 30000, endMs: 50000, durationMs: 20000 })
+  const data = fixture({ segments: [first, second] })
+  validatePlayback(data, { kind: 'segments', id: 'segment-1' })
+  const h = harness(() => data)
+  await h.player.open({ segmentId: 'segment-1', source: 'assistant' })
+  h.video.readyState = 1
+  h.player.seekWhenReady()
+  assert.equal(h.video.currentTime, 12.34)
+  h.player.seekToSegment('segment-2')
+  assert.equal(h.video.currentTime, 30)
+  assert.equal(h.requests.length, 1)
+  assert.equal(h.events.at(-1).source, 'assistant')
+  assert.equal(Boolean(h.player.clipEnded.value), false)
+})

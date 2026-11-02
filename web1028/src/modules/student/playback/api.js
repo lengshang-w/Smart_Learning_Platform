@@ -51,6 +51,22 @@ export function validatePlayback(data, target) {
     if (data[key] != null && (!Array.isArray(data[key]) || data[key].some(item => typeof item !== 'string'))) invalid()
   }
   if (data.summary != null && typeof data.summary !== 'string') invalid()
+  if (data.segments != null) {
+    if (!Array.isArray(data.segments)) invalid()
+    const ids = new Set()
+    for (const segment of data.segments) {
+      if (!segment || typeof segment.segmentId !== 'string' || !segment.segmentId || ids.has(segment.segmentId) ||
+          segment.videoId !== data.videoId || typeof segment.title !== 'string' || !segment.title ||
+          typeof segment.summary !== 'string' ||
+          ![segment.startMs, segment.endMs, segment.durationMs].every(Number.isSafeInteger) ||
+          segment.startMs < 0 || segment.endMs <= segment.startMs || segment.endMs > data.videoDurationMs ||
+          segment.durationMs !== segment.endMs - segment.startMs) invalid()
+      ids.add(segment.segmentId)
+      for (const key of ['knowledgePoints', 'teachingRoles', 'presentationModes']) {
+        if (!Array.isArray(segment[key]) || segment[key].some(item => typeof item !== 'string')) invalid()
+      }
+    }
+  }
   return data
 }
 

@@ -13,7 +13,7 @@ export function createPlaybackController({ getVideo, request = fetchPlayback, ob
   const mediaKey = ref(0), clock = ref(now()), continuing = ref(false)
   const canRetry = ref(false)
   const expired = computed(() => info.value && clock.value >= Date.parse(info.value.expiresAt))
-  const clipEnded = computed(() => info.value?.segmentId && positionMs.value >= info.value.endMs && !continuing.value)
+  const clipEnded = computed(() => info.value?.segmentId && !info.value?.segments && positionMs.value >= info.value.endMs && !continuing.value)
   let target = null, context = {}, sequence = 0, active = null, disposed = false, resumeMs = null
 
   function capture() {
@@ -81,6 +81,12 @@ export function createPlaybackController({ getVideo, request = fetchPlayback, ob
     if (!info.value) return
     continuing.value = false; pendingSeekMs.value = info.value.startMs; seekWhenReady()
   }
+  function seekToSegment(segmentId) {
+    const segment = info.value?.segments?.find(item => item.segmentId === segmentId)
+    if (!segment) return
+    pendingSeekMs.value = segment.startMs
+    seekWhenReady()
+  }
   async function continueVideo() {
     if (!info.value || !getVideo()) return
     continuing.value = true
@@ -94,6 +100,6 @@ export function createPlaybackController({ getVideo, request = fetchPlayback, ob
   }
   function dispose() { disposed = true; ++sequence; active?.abort(); getVideo()?.pause() }
   return { info, loading, error, errorStatus, mediaError, notice, positionMs, pendingSeekMs, mediaKey, expired, clipEnded, canRetry,
-    open, refresh, seekWhenReady, toStart, continueVideo, notify, onMediaError, dispose,
+    open, refresh, seekWhenReady, seekToSegment, toStart, continueVideo, notify, onMediaError, dispose,
     updateClock: () => { clock.value = now() } }
 }

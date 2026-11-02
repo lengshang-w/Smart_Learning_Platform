@@ -7,6 +7,13 @@ import { sessionUser } from '../../../auth/session.js'
 const props = defineProps({ target: { type: Object, required: true } })
 const emit = defineEmits(['playback-event'])
 const video = ref(null)
+const expandedSegments = ref(new Set())
+function toggleSegment(id) {
+  const next = new Set(expandedSegments.value)
+  if (next.has(id)) next.delete(id)
+  else next.add(id)
+  expandedSegments.value = next
+}
 const learning = reactive({ tracking: false, pending: 0, error: '', note: '', saved: false, completed: false })
 const recorder = createLearningRecorder({ getVideo: () => video.value,
   getOwner: () => sessionUser.value?.role === 'student' ? sessionUser.value.id : null,
@@ -14,7 +21,7 @@ const recorder = createLearningRecorder({ getVideo: () => video.value,
 const playback = createPlaybackController({ getVideo: () => video.value, prepare: recorder.prepare,
   observe: event => { recorder.observe(event); emit('playback-event', event) } })
 const { info, loading, error, errorStatus, mediaError, notice, positionMs, mediaKey, expired, clipEnded, canRetry } = playback
-watch(() => JSON.stringify(props.target), () => { recorder.stop(); playback.open(props.target) }, { immediate: true })
+watch(() => JSON.stringify(props.target), () => { expandedSegments.value = new Set(); recorder.stop(); playback.open(props.target) }, { immediate: true })
 const clock = setInterval(playback.updateClock, 1000)
 const sampler = setInterval(recorder.tick, 1000)
 document.addEventListener('visibilitychange', recorder.visibility)
@@ -40,8 +47,8 @@ const annotations = [ ['knowledgePoints', '知识点'], ['teachingRoles', '教�
     </div>
     <div v-else-if="info" class="player-grid">
       <section class="panel video-panel">
-        <header class="video-heading"><div><span class="resource-label">{{ info.segmentId ? '视频片段' : '完整视频' }} · 已发布</span><h2>{{ info.title }}</h2></div></header>
-        <video :key="mediaKey" ref="video" :src="info.playUrl" controls playsinline preload="metadata" :aria-label="info.title"
+        <header class="video-heading"><div><span class="resource-label">完整视频 · 已发布</span><h2>{{ info.videoTitle }}</h2></div></header>
+        <video :key="mediaKey" ref="video" :src="info.playUrl" controls playsinline preload="metadata" :aria-label="info.videoTitle"
           @loadedmetadata="mediaEvent($event, playback.seekWhenReady)" @canplay="mediaEvent($event, playback.seekWhenReady)"
           @timeupdate="mediaEvent($event, () => playback.notify('position'))"
           @play="mediaEvent($event, () => playback.notify('play'))" @pause="mediaEvent($event, () => playback.notify('pause'))"
@@ -66,13 +73,25 @@ const annotations = [ ['knowledgePoints', '知识点'], ['teachingRoles', '教�
         <p class="playback-hint">{{ learning.note }} {{ info.segmentId ? '片段从指定起点播放；完整视频可恢复上次位置。' : '有效观看每15秒保存；暂停或离开时保存位置。' }}完成需主动标记，不代表已掌握。待保存记录在本标签页刷新后可重试，关闭标签页可能丢失。</p>
       </section>
       <aside class="panel information-panel">
-        <span class="eyebrow">{{ info.segmentId ? '片段信息' : '视频信息' }}</span><h2>了解这段内容</h2>
+        <span class="eyebrow">视频信息</span><h2>了解这段内容</h2>
         <dl><div><dt>原视频</dt><dd>{{ info.videoTitle }}</dd></div>
-          <div v-if="info.segmentId"><dt>片段范围</dt><dd>{{ formatTime(info.startMs) }}—{{ formatTime(info.endMs) }}</dd></div>
-          <div><dt>{{ info.segmentId ? '片段时长' : '视频时长' }}</dt><dd>{{ formatTime(info.durationMs) }}</dd></div></dl>
-        <template v-if="info.segmentId"><h3>内容概括</h3><p>{{ info.summary || '暂无概括' }}</p>
-          <div v-for="[field, label] in annotations" :key="field" class="annotation"><h3>{{ label }}</h3><div v-if="info[field]?.length" class="annotation-tags"><span v-for="(item, index) in info[field]" :key="index">{{ item }}</span></div><p v-else>暂无标注</p></div></template>
-        <p class="information-note">{{ info.segmentId ? '片段信息来自已审核发布的资源。' : '从课程或资源引用进入，可查看相应视频内容。' }}</p>
+          <div><dt>视频时长</dt><dd>{{ formatTime(info.videoDurationMs) }}</dd></div></dl>
+        <p class="information-note">点击片段标题定位播放，点击右下角箭头查看详情。</p>
+        <section class="segment-list" aria-label="视频片段目录">
+          <h3>视频片段</h3>
+          <p v-if="!info.segments?.length">暂无正式发布的片段。</p>
+          <article v-for="segment in info.segments" :key="segment.segmentId" class="segment-card" :class="{ 'is-current': positionMs >= segment.startMs && positionMs < segment.endMs }">
+            <button type="button" class="segment-seek" :aria-label="`跳转到${segment.title}，${formatTime(segment.startMs)}`" @click="playback.seekToSegment(segment.segmentId)">
+              <strong>{{ segment.title }}</strong>
+              <span>{{ formatTime(segment.startMs) }}—{{ formatTime(segment.endMs) }}</span>
+            </button>
+            <div v-if="expandedSegments.has(segment.segmentId)" :id="`segment-details-${segment.segmentId}`" class="segment-details">
+              <h3>内容概括</h3><p>{{ segment.summary || '暂无概括' }}</p>
+              <div v-for="[field, label] in annotations" :key="field" class="annotation"><h3>{{ label }}</h3><div v-if="segment[field]?.length" class="annotation-tags"><span v-for="(item, index) in segment[field]" :key="index">{{ item }}</span></div><p v-else>暂无标注</p></div>
+            </div>
+            <button type="button" class="segment-toggle" :aria-expanded="expandedSegments.has(segment.segmentId)" :aria-controls="`segment-details-${segment.segmentId}`" :aria-label="`${expandedSegments.has(segment.segmentId) ? '收起' : '展开'}${segment.title}的详情`" @click="toggleSegment(segment.segmentId)"><span aria-hidden="true">{{ expandedSegments.has(segment.segmentId) ? '⌃' : '⌄' }}</span></button>
+          </article>
+        </section>
       </aside>
     </div>
     <div v-else class="panel player-placeholder"><h2>选择一段内容开始观看</h2><p>从课程或片段引用进入，也可以在下方输入已有的资源编号。</p></div>
@@ -80,5 +99,6 @@ const annotations = [ ['knowledgePoints', '知识点'], ['teachingRoles', '教�
 </template>
 
 <style scoped>
+.segment-list{margin-top:24px}.segment-card{position:relative;margin-top:12px;padding-bottom:30px;background:#f5f6f8;border-radius:10px;overflow:hidden}.segment-card.is-current{background:#e8f2ff;box-shadow:inset 0 0 0 1px #bdd8ff}.segment-card.is-current .segment-seek:hover{background:#deecff}.segment-card.is-current .segment-seek strong{color:#245da8}.segment-seek{display:block;width:100%;padding:18px 16px 8px;text-align:left;border:0;background:transparent;color:var(--ink);cursor:pointer;font:inherit}.segment-seek strong{display:block;font-size:14px;line-height:1.6}.segment-seek>span{display:block;margin-top:8px;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}.segment-seek:hover{background:#edf1f6}.segment-toggle{position:absolute;right:8px;bottom:4px;width:32px;height:28px;border:0;border-radius:5px;background:transparent;color:var(--muted);font-size:22px;cursor:pointer}.segment-toggle:hover{background:#e3e9f1;color:var(--ink)}.segment-seek:focus-visible,.segment-toggle:focus-visible{outline:2px solid var(--brand);outline-offset:-2px}.segment-details{padding:0 16px 10px}.segment-details h3{margin-top:14px}
 .player-grid{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:20px;align-items:start}.video-panel{overflow:hidden;min-width:0}.video-heading{padding:22px 24px 18px}.video-heading h2{font-size:20px;line-height:1.5;margin:10px 0 0;overflow-wrap:anywhere}.resource-label{color:var(--brand);font-size:12px;font-weight:600}.video-panel video{display:block;width:100%;aspect-ratio:16/9;max-height:560px;background:#101827}.player-tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:16px 20px}.player-tools>span{margin-right:auto;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}.player-tools strong{color:var(--ink);margin-left:6px}.time-divider{margin:0 8px}.player-tools button{font-size:12px;padding:8px 10px}.player-notice{margin:0 20px 12px;padding:12px 14px;background:#eef5ff;border-radius:8px;font-size:13px;line-height:1.7}.player-notice.warning{background:#fff5df;color:#785719}.clip-ended{margin:0 20px 16px;padding:16px;display:flex;gap:12px;align-items:center;justify-content:space-between;background:#eef6f3;border-radius:8px}.clip-ended strong{font-size:14px}.clip-ended p{margin:6px 0 0;font-size:12px;color:var(--muted)}.playback-hint{padding:0 20px 18px;margin:0;color:var(--muted);font-size:12px;line-height:1.8}.information-panel{padding:24px;overflow-wrap:anywhere}.information-panel h2{font-size:17px;margin:10px 0 20px}.information-panel h3{font-size:13px;margin:20px 0 9px}.information-panel p{font-size:13px;line-height:1.8;color:var(--muted)}dl{margin:0}dl>div{padding:12px 0;border-bottom:1px solid var(--line)}dt{font-size:12px;color:var(--muted);margin-bottom:7px}dd{margin:0;font-size:14px;line-height:1.6}.annotation-tags{display:flex;flex-wrap:wrap;gap:6px}.annotation-tags span{font-size:12px;padding:5px 8px;background:#f0f4fa;border-radius:5px}.information-note{border-top:1px solid var(--line);padding-top:16px;margin-top:24px}.player-placeholder{text-align:center;padding:62px 24px}.player-placeholder h2{font-size:19px;margin:0 0 12px}.player-placeholder p{font-size:14px;color:var(--muted);line-height:1.8}.player-placeholder .text-link{display:block;margin-top:18px}.loader{display:inline-block;width:24px;height:24px;border:3px solid #e0e7f2;border-top-color:var(--brand);border-radius:50%;animation:spin 1s linear infinite;margin-bottom:16px}@keyframes spin{to{transform:rotate(360deg)}}@media(max-width:1100px){.player-grid{grid-template-columns:minmax(0,1fr)}.information-panel{padding:20px}.clip-ended{flex-wrap:wrap}}
 </style>

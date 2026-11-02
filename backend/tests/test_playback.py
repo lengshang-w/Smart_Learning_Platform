@@ -51,6 +51,15 @@ class PlaybackTests(unittest.TestCase):
         self.assertIsNone(video['segmentId'])
         self.assertEqual(video['startMs'], 0)
         self.assertEqual(video['durationMs'], video['videoDurationMs'])
+        published = self.publication.read_published(self.result_id)['segments']
+        self.assertEqual(len(video['segments']), len(published))
+        self.assertEqual([s['segmentId'] for s in video['segments']], [s['segment_id'] for s in published])
+        self.assertEqual(segment['segments'], video['segments'])
+        first = video['segments'][0]
+        self.assertEqual(first['videoId'], video['videoId'])
+        for key in ('segmentId', 'title', 'startMs', 'endMs', 'durationMs', 'summary',
+                    'knowledgePoints', 'teachingRoles', 'presentationModes'):
+            self.assertEqual(first[key], segment[key])
         self.assertEqual(segment['segmentId'], self.segment_id)
         self.assertEqual(segment['startMs'], 0); self.assertEqual(segment['endMs'], 60000)
         self.assertEqual(segment['durationMs'], 60000)

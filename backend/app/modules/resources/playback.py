@@ -37,4 +37,12 @@ class PlaybackService:
         if segment:
             result.update(summary=segment['summary'], knowledgePoints=segment['knowledge_points'],
                           teachingRoles=segment['teaching_roles'], presentationModes=segment['presentation_modes'])
+        result['segments'] = [
+            {'segmentId': item['segment_id'], 'videoId': row['video_id'],
+             'title': item['title'], 'startMs': item['start_ms'], 'endMs': item['end_ms'],
+             'durationMs': item['duration_ms'], 'summary': item['summary'],
+             'knowledgePoints': item['knowledge_points'], 'teachingRoles': item['teaching_roles'],
+             'presentationModes': item['presentation_modes']}
+            for item in sorted(payload['segments'], key=lambda item: item['start_ms'])
+        ]
         return result
