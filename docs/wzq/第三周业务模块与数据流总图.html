@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>第三周业务模块与数据流总图</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eff3f7;color:#203145;font-family:"Microsoft YaHei","PingFang SC",sans-serif}header{padding:22px 30px 15px;background:#fff;border-bottom:1px solid #dce4ec}h1{font-size:25px;margin:0 0 9px;font-weight:650}header p{margin:0;color:#607185;font-size:14px;line-height:1.7}.toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 30px;background:#fff;border-bottom:1px solid #dce4ec}button,select{font:inherit;font-size:14px;border:1px solid #c6d3df;border-radius:6px;background:#fff;color:#203145;padding:7px 12px;cursor:pointer}button:hover,select:hover{background:#f0f5fa}button:focus-visible,select:focus-visible{outline:3px solid #5e9ae7;outline-offset:2px}.legend{display:flex;gap:18px;flex-wrap:wrap;margin-left:auto;font-size:13px;color:#506175}.sample{display:inline-block;width:30px;border-top:2px solid #52657a;vertical-align:middle;margin-right:6px}.sample.pending{border-top-style:dashed;border-color:#8995a4}.sample.data{border-color:#8c70a6}.viewport{height:calc(100vh - 125px);min-height:480px;overflow:auto;padding:22px;overscroll-behavior:contain}.paper{background:#fff;box-shadow:0 4px 25px #263d5110;width:max-content;margin:0 auto}svg{display:block;font-family:"Microsoft YaHei","PingFang SC",sans-serif}footer{font-size:12px;padding:10px 30px;color:#627489;background:#fff;line-height:1.6}.node{cursor:pointer;transition:opacity .15s}.node:focus-visible{outline:none}.node:focus-visible .box,.node.selected .box{stroke:#14283f;stroke-width:4}.node-title{font-size:27px;font-weight:650;fill:#19354a}.node-desc{font-size:21px;fill:#52677a}.edge{transition:opacity .15s}.edge-label{font-size:21px;fill:#3f5669;pointer-events:none}.edge-label.pending{fill:#737e8b}.edge-label.storage{fill:#79618c}.edge-label tspan{paint-order:stroke;stroke:#fff;stroke-width:5px;stroke-linejoin:round}.dim{opacity:.11}.lane-heading{font-size:32px;font-weight:650}.lane-sub{font-size:21px;fill:#65798a}.data-title{font-size:24px;font-weight:650;fill:#4f4260}.hint{font-size:20px;fill:#6a7b8b}.detail{padding:8px 30px;background:#f8fafc;font-size:13px;min-height:34px;color:#4a6278;border-bottom:1px solid #dce4ec}.status{font-size:18px;fill:#778590}@media(max-width:700px){header{padding:16px}h1{font-size:20px}.toolbar{padding:10px 16px}.legend{margin-left:0}.viewport{height:65vh;padding:10px}.detail,footer{padding-left:16px;padding-right:16px}}@media print{header,.toolbar,.detail,footer{display:none}.viewport{height:auto;overflow:visible;padding:0}.paper{box-shadow:none}svg{width:100%!important;height:auto!important}@page{size:A3 landscape;margin:8mm}}
+</style>
+</head>
+<body>
+<div class="toolbar"><button id="fit">适合宽度</button><label>缩放 <select id="zoom"><option value="0.35">35%</option><option value="0.5">50%</option><option value="0.65">65%</option><option value="0.8">80%</option><option value="1">100%</option><option value="1.25">125%</option></select></label><button id="clear">清除高亮</button><button id="export">下载 SVG</button><div class="legend"><span><i class="sample"></i>已描述的业务连接</span><span><i class="sample pending"></i>待实现 / 待接入</span><span><i class="sample data"></i>存储读写</span><span>跨线弧 ≠ 数据汇合</span></div></div>
+<div class="detail" id="detail" aria-live="polite">点击模块可高亮其输入与输出。较小屏幕可放大后滚动查看；所有字段使用统一图示写法，实际接口存在 snake_case / camelCase 转换。</div>
+<main class="viewport" id="viewport"><div class="paper"><svg id="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3440 2760" role="img" aria-labelledby="diagram-title diagram-description"><title id="diagram-title">第三周业务模块与输入输出总图</title><desc id="diagram-description">四列分别为 C 视频资源生产、B 课程组织、A 学生学习和 D 学习问答。下方为数据支撑。实线为已描述业务连接，虚线为未实现或待集成连接。点击或键盘选择模块可查看关联数据流。</desc></svg></div></main>
+<footer>边界：助手来源不进入普通课程统计及画像；知识掌握数值尚无测验验证；课程与词库仅有版本计数，缺少完整历史快照。A5 仅有页面框架，虚线表示规划服务及相关数据连接待实现。无外部依赖，可离线打开。</footer>
+<script>
+(()=>{'use strict';
+const NS='http://www.w3.org/2000/svg',svg=document.getElementById('diagram');
+const colors={C:'#087b58',B:'#ae591d',A:'#2869ac',D:'#7353a0',data:'#8a70a0',pending:'#8c97a5'};
+const create=(tag,attrs={},parent=svg)=>{const el=document.createElementNS(NS,tag);for(const [k,v]of Object.entries(attrs))el.setAttribute(k,v);parent.appendChild(el);return el};
+function text(parent,x,y,lines,attrs={}){const t=create('text',{x,y,...attrs},parent);(Array.isArray(lines)?lines:[lines]).forEach((line,i)=>{const span=create('tspan',{x,dy:i?30:0},t);span.textContent=line});return t}
+const defs=create('defs');for(const [id,color]of Object.entries(colors)){const m=create('marker',{id:'arrow-'+id,viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:9,markerHeight:9,orient:'auto',markerUnits:'userSpaceOnUse'},defs);create('path',{d:'M 0 0 L 10 5 L 0 10 z',fill:color},m)}
+create('rect',{width:3440,height:2760,fill:'#fff'});
+const lanes=[['C',80,'视频资源生产与交付','4 个业务模块 · 正式资源的生产方','#f3faf6'],['B',920,'课程组织与教师学情','5 个业务模块 · 课程与知识点的管理方','#fff8f0'],['A',1760,'学生学习与证据画像','4 个核心模块 + A5 路径框架（规划服务待实现）','#f3f8fd'],['D',2600,'学习问答与资源推荐','5 个处理模块 · 当前为独立问答服务','#f8f5fc']];
+for(const [key,x,title,sub,fill]of lanes){create('rect',{x,y:105,width:760,height:1860,rx:22,fill});text(svg,x+30,160,key+'  '+title,{class:'lane-heading',fill:colors[key]});text(svg,x+30,200,sub,{class:'lane-sub'})}
+create('rect',{x:80,y:2010,width:3280,height:650,rx:22,fill:'#f7f6fa'});text(svg,840,2060,'数据支撑',{class:'lane-heading',fill:'#5e4a70'});
+const nodes=[
+ ['C1',240,270,420,100,'上传与登记',['保存真实 MP4，登记原视频'],'C'],
+ ['C2',240,570,420,100,'模型分析与校验',['生成分段草稿，冻结候选与提示词'],'C'],
+ ['C3',240,870,420,100,'教师核对与发布',['播放核对、确认正式发布'],'C'],
+ ['C4',240,1170,420,100,'正式资源交付',['视频检索 / 播放信息 / JSON 导出'],'C'],
+ ['B3',1080,270,420,100,'知识点管理',['知识点库维护、视频知识点关联'],'B'],
+ ['B1',1080,570,420,100,'课程组织与发布',['课程—周—小节；发布 / 下架'],'B'],
+ ['B2',1080,870,420,100,'课程资源配置',['绑定正式视频、排序、设置必学项'],'B'],
+ ['B4',1080,1470,420,100,'课程名单管理',['配置学生集合及统计范围'],'B'],
+ ['B5',1080,1770,420,100,'学生与课程学情查看',['教师查看画像、证据与课程统计'],'B'],
+ ['A5',1920,270,420,100,'个性化学习路径',['已有页面框架；规划服务待实现'],'A','pending'],
+ ['A1',1920,570,420,100,'课程浏览与学习入口',['已发布课程、周折叠、小节视频'],'A'],
+ ['A2',1920,1170,420,100,'正式视频与片段播放',['续播、片段目录、定位与高亮'],'A'],
+ ['A3',1920,1470,420,100,'学习留痕、进度与完成',['有效观看、主动完成、会话依据'],'A'],
+ ['A4',1920,1770,420,100,'学生画像与学习概览',['证据计算、画像快照、课程聚合'],'A'],
+ ['Q',2790,270,420,100,'学生问题',['question / history（可选）'],'D','actor'],
+ ['D1',2670,570,280,100,'子问题分解',['待实现的知识支路'],'D','pending'],
+ ['D2',2670,870,280,100,'专业知识检索',['检索知识正文'],'D','pending'],
+ ['D3',3050,570,280,100,'学习需求分解',['拆解本轮学习需求'],'D'],
+ ['D4',3050,1170,280,100,'学习资源检索',['向量检索、过滤、去重'],'D'],
+ ['D5',2790,1470,420,100,'汇总回答与推荐',['基于候选生成回答，回填元数据'],'D'],
+ ['OUT',2790,1770,420,100,'问题回答＋资源推荐',['独立网页：回答、片段信息及理由'],'D','actor'],
+ ['CMETA',240,2110,420,110,'视频生产登记 · SQLite',['videos / analysis_tasks','model_calls / video_results'],'C','store'],
+ ['OSS',240,2300,420,100,'原视频 · OSS',['MP4、object_key'],'C','store'],
+ ['JSON',240,2490,420,110,'正式片段 · JSON',['result_id / video_id / segments','SHA256 与正式发布登记对应'],'C','store'],
+ ['BDATA',1080,2220,420,160,'课程组织数据 · SQLite',['courses / weeks / sections','course_rosters / knowledge_points','video_points / 版本与修订号'],'B','store'],
+ ['ADATA',1920,2220,420,160,'学情信息库 · SQLite',['会话 / 证据 / 有效区间','进度 / 完成事实','不可变画像快照'],'A','store'],
+ ['KBASE',2670,2220,280,160,'专业知识库 · TXT',['概念 / 定理 / 方法','独立、完整的知识段','当前尚未接入'],'D','store-pending'],
+ ['RBASE',3050,2220,280,160,'片段资源与向量',['正式片段 JSON 输入','五字段文本 + 向量缓存','全量余弦检索，非 HNSW'],'D','store']
+];
+const nodeMap=Object.fromEntries(nodes.map(n=>[n[0],n]));
+// Each polyline has explicit waypoints. Label coordinates are independent of the line.
+const edges=[];function edge(from,to,points,label,x,y,kind='live',anchor='start'){edges.push({from,to,points,label:Array.isArray(label)?label:[label],x,y,kind,anchor})}
+edge('C1','C2',[[450,370],[450,570]],['video_id','临时 OSS URL'],470,445);
+edge('C2','C3',[[450,670],[450,870]],['start_ms / end_ms','title / summary / 三类标签'],470,735);
+edge('C3','C4',[[450,970],[450,1170]],['正式发布登记','正式片段 JSON'],470,1040);
+edge('B3','C2',[[1080,320],[865,320],[865,620],[660,620]],['候选名称','knowledge_revision'],880,435);
+edge('C4','B2',[[660,1200],[900,1200],[900,920],[1080,920]],['video_id / title','duration_ms / 发布状态'],1025,1060);
+edge('B2','B1',[[1290,870],[1290,670]],['video_ids','required_video_ids'],1310,750);
+edge('B1','A1',[[1500,620],[1920,620]],['已发布课程树','视频 / 必学标记','published_version'],1745,490);
+edge('A1','A2',[[2130,670],[2130,1170]],['video_id / course_id','week_id / section_id','source = course'],2150,900);
+edge('C4','A2',[[660,1240],[1920,1240]],['play_url / video_id / segments[] / 起止时间'],1280,1224,'live','middle');
+edge('B1','A3',[[1500,650],[1725,650],[1725,1500],[1920,1500]],['已发布绑定校验','course / week / section','video_id'],1745,780);
+edge('B3','A3',[[1500,320],[1690,320],[1690,1540],[1920,1540]],['课程内视频关联','point_id / name','建会话时冻结'],1708,380);
+edge('A2','A3',[[2130,1270],[2130,1470]],['position_ms / 播放事件','有效区间 / 主动完成'],2150,1388);
+edge('A3','A2',[[2340,1500],[2450,1500],[2450,1240],[2340,1240]],['续播位置','position_ms'],2430,1330,'live','end');
+edge('A3','A4',[[2130,1570],[2130,1770]],['学习证据 / 完成事实','冻结的知识点关联'],2150,1650);
+edge('B4','A4',[[1500,1520],[1655,1520],[1655,1795],[1920,1795]],['student_ids','名单统计范围'],1675,1660);
+edge('B2','A4',[[1500,920],[1615,920],[1615,1850],[1920,1850]],['必学视频与小节','完成率分母'],1680,1740);
+edge('A4','B5',[[1920,1820],[1500,1820]],['学生画像 / 证据','课程参与率与完成率'],1710,1903,'live','middle');
+edge('Q','D1',[[2880,370],[2880,470],[2810,470],[2810,570]],['question'],2790,440,'pending','end');
+edge('Q','D3',[[3110,370],[3110,470],[3190,470],[3190,570]],['question / history'],3130,435);
+edge('D1','D2',[[2810,670],[2810,870]],['sub_questions[]'],2830,760,'pending');
+edge('D3','D4',[[3190,670],[3190,1170]],['learning_needs[]','需求向量'],3210,930);
+edge('D2','D5',[[2810,970],[2810,1410],[2890,1410],[2890,1470]],['knowledge_hits[]','知识正文 / 匹配分数'],2830,1080,'pending');
+edge('D4','D5',[[3190,1270],[3190,1410],[3090,1410],[3090,1470]],['resource_hits[]','候选片段 / 分数'],3210,1350);
+edge('D5','OUT',[[3000,1570],[3000,1770]],['answer / recommendations[]','segment_id / video_id / reason','时间范围 / 标题 / 概括 / 标签'],3020,1635);
+edge('D5','A2',[[2790,1520],[2540,1520],[2540,1200],[2340,1200]],['待接播放跳转','segment_id','source = assistant'],2490,1095,'pending','end');
+edge('C1','OSS',[[240,320],[140,320],[140,2350],[240,2350]],['MP4','object_key'],215,2255,'storage');
+edge('C2','CMETA',[[660,650],[745,650],[745,2165],[660,2165]],['任务 / 候选快照','原始模型响应记录'],725,1990,'storage','end');
+edge('C3','JSON',[[240,920],[195,920],[195,2545],[240,2545]],['审核后','写正式 JSON'],210,2440,'storage');
+edge('JSON','C4',[[660,2545],[795,2545],[795,1260],[660,1260]],['按登记读取','校验 SHA256'],845,2440,'storage');
+edge('B1','BDATA',[[1080,650],[1005,650],[1005,2270],[1080,2270]],['目录 / 状态','发布计数'],1020,2140,'storage');
+edge('B3','BDATA',[[1500,350],[1570,350],[1570,2340],[1500,2340]],['知识点 / 视频关联','knowledge_revision'],1550,2140,'storage','end');
+edge('A3','ADATA',[[1920,1560],[1835,1560],[1835,2270],[1920,2270]],['证据 / 进度','完成事实'],1850,2110,'storage');
+edge('ADATA','A4',[[2130,2220],[2130,1870]],['读取事实','生成画像依据'],2150,2100,'storage');
+edge('A4','ADATA',[[2340,1820],[2425,1820],[2425,2325],[2340,2325]],['画像版本','完整快照'],2440,2120,'storage');
+edge('KBASE','D2',[[2670,2300],[2630,2300],[2630,920],[2670,920]],['知识段','待接入'],2645,2140,'pending');
+edge('RBASE','D4',[[3330,2300],[3390,2300],[3390,1220],[3330,1220]],['向量 / 片段元数据'],3370,2140,'storage','end');
+edge('C4','RBASE',[[660,1260],[820,1260],[820,2700],[3190,2700],[3190,2380]],['正式 JSON 导入：segment_id / video_id / start_ms / end_ms / duration_ms / title / summary / 三类标签','构造 title + knowledge_points + summary + teaching_roles + presentation_modes → 资源向量缓存；自动同步尚未接入'],1810,2640,'pending','middle');
+edge('B1','A5',[[1500,590],[1640,590],[1640,260],[1880,260],[1880,320],[1920,320]],['课程顺序','course_id'],1740,295,'pending');
+edge('A4','A5',[[2340,1850],[2500,1850],[2500,320],[2340,320]],['完成事实 / 学习依据','作为规划输入（待接）'],2480,520,'pending','end');
+edge('A5','A1',[[2130,370],[2130,570]],['路径节点 / 状态','学习动作 / 待评估'],2150,445,'pending');
+const edgeLayer=create('g',{id:'edges'}),labelLayer=create('g',{id:'labels'}),nodeLayer=create('g',{id:'nodes'});
+// Jump arcs on horizontal segments distinguish crossings from connected junctions.
+function pathFor(e){let d='M '+e.points[0].join(' ');for(let i=1;i<e.points.length;i++){const [x1,y1]=e.points[i-1],[x2,y2]=e.points[i];if(y1===y2){const crossings=[];for(const other of edges){if(other===e)continue;for(let k=1;k<other.points.length;k++){const [a,b]=other.points[k-1],[c,f]=other.points[k];if(a===c&&a>Math.min(x1,x2)+16&&a<Math.max(x1,x2)-16&&y1>Math.min(b,f)+10&&y1<Math.max(b,f)-10)crossings.push(a)}}const dir=Math.sign(x2-x1);const xs=[...new Set(crossings)].sort((a,b)=>dir*(a-b)).filter((x,k,arr)=>k===0||Math.abs(x-arr[k-1])>19);for(const x of xs)d+=` L ${x-dir*9} ${y1} Q ${x} ${y1-17} ${x+dir*9} ${y1}`;d+=` L ${x2} ${y2}`}else d+=` L ${x2} ${y2}`}return d}
+for(const [i,e]of edges.entries()){const key=e.kind==='pending'?'pending':e.kind==='storage'?'data':nodeMap[e.from][7];const g=create('g',{class:'edge','data-index':i},edgeLayer);e.el=g;const d=pathFor(e);create('path',{d,fill:'none',stroke:'#fff','stroke-width':8,'stroke-linejoin':'round'},g);create('path',{d,fill:'none',stroke:colors[key],'stroke-width':2.6,'stroke-dasharray':e.kind==='pending'?'10 8':'none','marker-end':`url(#arrow-${key})`,'stroke-linejoin':'round'},g);e.labelEl=create('g',{class:'edge','data-index':i},labelLayer);text(e.labelEl,e.x,e.y,e.label,{class:'edge-label '+(e.kind==='live'?'':e.kind),'text-anchor':e.anchor})}
+for(const n of nodes){const[id,x,y,w,h,title,desc,key,type='module']=n;const g=create('g',{class:'node','data-id':id,tabindex:0,role:'button','aria-label':`${id} ${title}，高亮关联数据流`},nodeLayer);const pending=type.includes('pending'),store=type.includes('store');create('rect',{class:'box',x,y,width:w,height:h,rx:store?5:14,fill:store?'#f1edf6':pending?'#f5f5f8':'#fff',stroke:pending?'#a4aab5':store?'#a797b5':colors[key],'stroke-width':store?1.6:2.2,'stroke-dasharray':pending?'9 7':'none'},g);if(store){create('path',{d:`M ${x} ${y+12} Q ${x+w/2} ${y+44} ${x+w} ${y+12}`,fill:'none',stroke:'#a797b5','stroke-width':1.5},g)}const narrow=w<400;text(g,x+22,y+(store?46:38),(type==='actor'||store?'':id+'  ')+title,{class:store?'data-title':'node-title',...(narrow?{'font-size':24,style:'font-size:24px'}:{})});text(g,x+22,y+(store?80:72),desc,{class:'node-desc',...(narrow?{style:'font-size:20px'}:{})});g.addEventListener('click',()=>highlight(id));g.addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();highlight(id)}})}
+text(svg,1080,2460,['知识点库：ID、名称、视频关联','≠ D 专业知识库中的知识正文'],{class:'hint'});text(svg,1920,2460,['学生画像与课程统计由 A 服务计算','B 提供教师查看入口与课程配置'],{class:'hint'});text(svg,2670,2460,['D 资源库来自 C 正式 JSON；当前手动指定输入。','知识库支路、统一平台接入和推荐播放仍待完成。'],{class:'hint'});
+let selected=null;function highlight(id){if(selected===id){reset();return}selected=id;const links=edges.filter(e=>e.from===id||e.to===id),ids=new Set([id,...links.flatMap(e=>[e.from,e.to])]);for(const el of nodeLayer.children){el.classList.toggle('dim',!ids.has(el.dataset.id));el.classList.toggle('selected',el.dataset.id===id)}for(const e of edges){const dim=!links.includes(e);e.el.classList.toggle('dim',dim);e.labelEl.classList.toggle('dim',dim)}document.getElementById('detail').textContent=`${id} ${nodeMap[id][5]} ｜ `+links.map(e=>`${e.from} → ${e.to}：${e.label.join(' / ')}`).join('； ')}
+function reset(){selected=null;svg.querySelectorAll('.dim,.selected').forEach(el=>el.classList.remove('dim','selected'));document.getElementById('detail').textContent='点击模块可高亮其输入与输出。跨线弧表示两条数据流交叉但不汇合；虚线表示尚未实现或待联调。'}
+const viewport=document.getElementById('viewport'),zoom=document.getElementById('zoom');let fitting=true;function scale(z){svg.style.width=3440*z+'px';svg.style.height=2760*z+'px';let opt=zoom.querySelector('[data-fit]');if(opt)opt.remove();if(![...zoom.options].some(o=>Number(o.value)===z)){opt=document.createElement('option');opt.dataset.fit='1';opt.value=z;opt.textContent=Math.round(z*100)+'%（适宽）';zoom.appendChild(opt)}zoom.value=z}function fit(){fitting=true;scale(Math.max(.1,(viewport.clientWidth-44)/3440))}document.getElementById('fit').onclick=fit;zoom.onchange=()=>{fitting=false;scale(Number(zoom.value))};document.getElementById('clear').onclick=reset;window.addEventListener('resize',()=>{if(fitting)fit()});
+document.getElementById('export').onclick=()=>{const clone=svg.cloneNode(true);clone.querySelectorAll('.dim,.selected').forEach(el=>el.classList.remove('dim','selected'));clone.removeAttribute('style');clone.setAttribute('width','3440');clone.setAttribute('height','2760');const s=document.createElementNS(NS,'style');s.textContent=document.querySelector('style').textContent;clone.prepend(s);const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(clone)],{type:'image/svg+xml;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='第三周业务模块与数据流总图.svg';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
+window.diagramData={nodes,edges};fit();
+})();
+</script>
+</body>
+</html>
