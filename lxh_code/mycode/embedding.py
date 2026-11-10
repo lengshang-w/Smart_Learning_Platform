@@ -2,6 +2,7 @@
 import hashlib
 import json
 import os
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -58,13 +59,13 @@ class QwenEmbedder:
         self.tokenizer = AutoTokenizer.from_pretrained(model_path, padding_side="left", local_files_only=True)
         self.model = AutoModel.from_pretrained(model_path, local_files_only=True).to(device).eval()
 
-    def encode(self, texts, query=False):
+    def encode(self, texts, query=False, instruction=None):
         import torch
         import torch.nn.functional as F
 
         self._load()
         if query:
-            texts = [f"Instruct: {self.settings.query_instruction}\nQuery: {text}" for text in texts]
+            texts = [f"Instruct: {(instruction or self.settings.query_instruction)}\nQuery: {text}" for text in texts]
         vectors = []
         for start in range(0, len(texts), self.settings.batch_size):
             batch = self.tokenizer(texts[start:start + self.settings.batch_size], padding=True,
@@ -76,11 +77,13 @@ class QwenEmbedder:
                 # 左侧补齐，因此每条输入的最后一个位置都是最后一个有效 token。
                 hidden = self.model(**batch).last_hidden_state[:, -1]
                 vectors.append(F.normalize(hidden.float(), p=2, dim=1).cpu().numpy())
+            if len(texts) > self.settings.batch_size:
+                print(f"向量生成：{min(start + self.settings.batch_size, len(texts))}/{len(texts)}", file=sys.stderr)
         return np.concatenate(vectors, axis=0).astype(np.float32)
 
 
 def resource_vectors(resources, embedder, settings, rebuild=False):
-    """只缓存向量矩阵和文本；没有 ANN/HNSW 索引。"""
+    """缓存资源向量矩阵和文本，查询时全量遍历。"""
     texts = [embedding_text(resource) for resource in resources]
     identity = {
         "resources": resources, "model": settings.model_id, "revision": settings.model_revision,

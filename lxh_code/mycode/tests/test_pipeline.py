@@ -22,8 +22,10 @@ SAMPLE = Path(__file__).resolve().parents[1] / "published_video.example.json"
 
 class PipelineTests(unittest.TestCase):
     def setUp(self):
+        self.temp = TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
         self.resources = load_resources(SAMPLE)
-        self.settings = replace(Settings(), api_key="test-key", top_k=2, min_score=0.5)
+        self.settings = replace(Settings(), api_key="test-key", top_k=2, min_score=0.5, rag_log_path=Path(self.temp.name) / "RAG.log")
         self.embedder = Mock()
         self.client = Mock()
         vectors = np.array([[1, 0], [0.8, 0.6], [0, 1], [-1, 0], [0, -1]], dtype=np.float32)

@@ -16,13 +16,14 @@ def main(argv=None):
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8")
-    parser = argparse.ArgumentParser(description="智能学习助手：资源向量化、逐需求遍历检索、Qwen 回答")
+    parser = argparse.ArgumentParser(description="智能学习助手：双库向量化、全量遍历检索、Qwen 回答与 RAG 日志")
     parser.add_argument("--question", "-q", help="单次提问；不传则进入交互模式")
     parser.add_argument("--resources", type=Path, help="指定另一个资源 JSON 文件")
+    parser.add_argument("--knowledge", type=Path, help="指定已构建的 knowledge.txt")
     parser.add_argument("--download-only", action="store_true", help="仅下载 Embedding 模型")
-    parser.add_argument("--embed-only", action="store_true", help="仅构造资源向量缓存，不调用大模型")
+    parser.add_argument("--embed-only", action="store_true", help="构造双库向量缓存；首次知识预处理会调用大模型")
     parser.add_argument("--check-api", action="store_true", help="仅测试百炼接口，不加载 Embedding 模型")
-    parser.add_argument("--rebuild", action="store_true", help="强制重建资源向量缓存")
+    parser.add_argument("--rebuild", action="store_true", help="强制重建双库向量与知识预处理缓存")
     parser.add_argument("--output", type=Path, help="单次问答时将最终结果另存为 JSON（可选）")
     parser.add_argument("--web", action="store_true", help="启动网页聊天界面")
     parser.add_argument("--port", type=int, default=8000, help="网页服务端口，默认 8000")
@@ -36,6 +37,8 @@ def main(argv=None):
     settings = Settings()
     if args.resources:
         settings = replace(settings, resource_path=args.resources.resolve())
+    if args.knowledge:
+        settings = replace(settings, knowledge_path=args.knowledge.resolve())
     try:
         settings.validate()
         if args.check_api:
@@ -59,15 +62,20 @@ def main(argv=None):
         from mycode.resources import load_resources
         from mycode.llm import ChatClient
         resources = load_resources(settings.resource_path)
-        client = None if args.embed_only else ChatClient(settings)
+        client = ChatClient(settings)
         print(f"已读取 {len(resources)} 个资源片段，正在准备向量……", file=sys.stderr)
         embedder = QwenEmbedder(settings)
         vectors = resource_vectors(resources, embedder, settings, rebuild=args.rebuild)
-        print(f"资源向量就绪：{vectors.shape}。检索使用全量遍历。", file=sys.stderr)
+        from mycode.knowledge_rag import load_knowledge, prepare_knowledge
+        knowledge = load_knowledge(settings.knowledge_path)
+        print(f"已读取 {len(knowledge)} 个知识段，准备图片与公式说明（首次会调用模型）……", file=sys.stderr)
+        vision_client = ChatClient(replace(settings, chat_model=settings.vision_model))
+        knowledge_vectors = prepare_knowledge(knowledge, embedder, client, vision_client, settings, rebuild=args.rebuild)
+        print(f"双库向量就绪：资源 {vectors.shape}，知识 {knowledge_vectors.shape}；检索使用全量遍历。", file=sys.stderr)
+        from mycode.assistant import LearningAssistant
+        assistant = LearningAssistant(resources, vectors, embedder, client, settings, knowledge, knowledge_vectors)
         if args.embed_only:
             return 0
-        from mycode.assistant import LearningAssistant
-        assistant = LearningAssistant(resources, vectors, embedder, client, settings)
         if args.web:
             from mycode.web import serve
             serve(assistant, port=args.port)

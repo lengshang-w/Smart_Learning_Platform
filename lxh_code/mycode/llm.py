@@ -1,4 +1,7 @@
 """通过百炼 OpenAI 兼容 HTTP 接口调用，不依赖 OpenAI SDK。"""
+import base64
+import mimetypes
+from pathlib import Path
 import json
 import socket
 import ssl
@@ -77,9 +80,20 @@ class ChatClient:
             except (KeyError, IndexError, TypeError, json.JSONDecodeError):
                 raise ModelError("百炼响应格式异常，没有可读取的回答") from None
 
-    def ask_json(self, system, context, validate):
+    def ask_json(self, system, context, validate, images=None):
+        content = json.dumps(context, ensure_ascii=False)
+        if images:
+            content = [{"type": "text", "text": content}]
+            for path in images:
+                path = Path(path)
+                mime = mimetypes.guess_type(path.name)[0]
+                if mime not in ("image/png", "image/jpeg", "image/webp", "image/gif", "image/bmp"):
+                    raise ValueError("不支持的图片格式")
+                encoded = base64.b64encode(path.read_bytes()).decode("ascii")
+                content.append({"type": "image_url", "image_url": {
+                    "url": f"data:{mime};base64,{encoded}"}})
         messages = [{"role": "system", "content": system},
-                    {"role": "user", "content": json.dumps(context, ensure_ascii=False)}]
+                    {"role": "user", "content": content}]
         for attempt in range(2):
             content = self._complete(messages)
             try:
