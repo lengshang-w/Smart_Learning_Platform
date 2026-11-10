@@ -8,6 +8,17 @@ const fixture = (changes = {}) => ({ ok: true, reviewStatus: 'published', videoI
   playUrl: 'https://media.example/video.mp4?signed=test', expiresAt: '2099-01-01T00:00:00+08:00',
   summary: '内容概括', knowledgePoints: ['定义'], teachingRoles: ['概念'], presentationModes: ['板书'], ...changes })
 
+test('chapter links and legacy week links preserve verified course context', async () => {
+  for (const key of ['chapterId','weekId']) {
+    const input={videoId:'video-1',source:'course',courseId:'c',[key]:'chapter',sectionId:'s'}
+    assert.deepEqual(playbackLocation(input).query,{videoId:'video-1',source:'course',courseId:'c',chapterId:'chapter',sectionId:'s'})
+    let captured
+    const player=createPlaybackController({getVideo:()=>null,request:async()=>fixture(),prepare:async (_,ctx)=>{captured=ctx;return null}})
+    await player.open(input)
+    assert.deepEqual(captured,{source:'course',courseId:'c',chapterId:'chapter',sectionId:'s'})
+  }
+})
+
 function harness(request) {
   const events = [], requests = []
   const video = { readyState: 0, currentTime: 0, duration: 60, paused: true,

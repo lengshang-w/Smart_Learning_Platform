@@ -9,6 +9,7 @@ export async function learningRequest(path, body, options = {}) {
   if (!response.ok) {
     const error = new Error(typeof data.detail === 'string' ? data.detail : data.message || '学习服务暂不可用。')
     error.status = response.status
+    error.code = response.headers?.get('X-Learning-Error') || ''
     throw error
   }
   return data

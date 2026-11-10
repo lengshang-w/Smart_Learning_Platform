@@ -125,7 +125,7 @@ class TeachingTests(unittest.TestCase):
         self.service.publish_course(course['courseId'], 'teacher-id')
         binding = self.gateway.get_binding(course['courseId'], week['weekId'], section['sectionId'], 'v-1')
         self.assertEqual(binding['course_id'], course['courseId'])
-        self.assertEqual(binding['week_id'], week['weekId'])
+        self.assertEqual(binding['chapter_id'], week['chapterId'])
         self.assertEqual(binding['section_id'], section['sectionId'])
         tree = self.service.published_tree(course['courseId'])
         self.assertEqual(tree['weeks'][0]['sections'][0]['videoIds'], ['v-1'])
@@ -149,6 +149,9 @@ class TeachingTests(unittest.TestCase):
         self.assertIsNone(self.gateway.get_roster(course['courseId']))
         self.service.set_roster(course['courseId'], [], 'teacher-id')
         self.assertEqual(self.gateway.get_roster(course['courseId']), [])
+        AuthService(self.db).initialize()
+        with self.db.transaction() as c:
+            for sid in ('s1','s2'):c.execute("INSERT INTO users SELECT ?,?,?,role,status,password_hash,password_salt,created_at_source,created_at,updated_at FROM users WHERE user_id='demo-student'",(sid,sid,sid))
         self.service.set_roster(course['courseId'], ['s1', 's2'], 'teacher-id')
         self.assertEqual(self.gateway.get_roster(course['courseId']), ['s1', 's2'])
 

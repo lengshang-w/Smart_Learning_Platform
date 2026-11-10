@@ -15,3 +15,6 @@ Thumbs.db
 .venv/
 *.sqlite3-wal
 *.sqlite3-shm
+*.sqlite3
+*.db
+/learning-browser-*/

@@ -4,8 +4,16 @@
 class TeachingGateway:
     enabled = False
 
-    def get_binding(self, course_id, week_id, section_id, video_id):
-        """Return canonical {course_id,week_id,section_id,...titles} for a published binding, or None."""
+    def validate_membership(self, connection, student_id, course_id, context=None):
+        """Implemented by the real course gateway; no course access exists when disabled."""
+        return None
+
+    def get_progress_context(self, course_id, connection=None):
+        return {'roster': self.get_roster(course_id), 'required': self.get_required_items(course_id),
+                'courseStatus': None, 'courseVersion': None, 'excludedRequiredCount': 0}
+
+    def get_binding(self, course_id, chapter_id, section_id, video_id):
+        """Return canonical {course_id,chapter_id,section_id,...titles} for a published binding, or None."""
         return None
 
     def get_roster(self, course_id):
@@ -17,5 +25,5 @@ class TeachingGateway:
         return None
 
     def get_points(self, video_id, course_id=None):
-        """Stable canonical [{id,name}], never inferred from C's free-text labels."""
+        """Legacy B mapping API. A learning evidence reads C's formal publication instead."""
         return []

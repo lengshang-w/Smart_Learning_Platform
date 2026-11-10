@@ -24,9 +24,10 @@ export function playbackTarget(query) {
 }
 
 // A stable entry for B/D. Context is not proof of course membership or authorization.
-export function playbackLocation({ videoId, segmentId, source, courseId, weekId, sectionId }) {
+export function playbackLocation({ videoId, segmentId, source, courseId, chapterId, weekId, sectionId }) {
   const query = {}
-  for (const [key, value] of Object.entries({ videoId, segmentId, source, courseId, weekId, sectionId })) {
+  chapterId = chapterId || weekId
+  for (const [key, value] of Object.entries({ videoId, segmentId, source, courseId, chapterId, sectionId })) {
     if (value != null && value !== '') query[key] = scalar(value, key)
   }
   if (!playbackTarget(query)) throw new PlaybackError('请选择视频或片段。')

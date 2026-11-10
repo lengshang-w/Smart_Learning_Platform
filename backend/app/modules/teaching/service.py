@@ -37,7 +37,7 @@ class TeachingService:
             course = c.execute('SELECT * FROM courses WHERE course_id=?', (course_id,)).fetchone()
             if not course:
                 raise TeachingError('COURSE_NOT_FOUND', '课程不存在', 404)
-            sections = c.execute('SELECT * FROM sections WHERE course_id=?', (course_id,)).fetchall()
+            sections = c.execute('SELECT * FROM teaching_sections WHERE course_id=?', (course_id,)).fetchall()
             if not sections:
                 raise TeachingError('COURSE_EMPTY', '请先建立至少一个小节', 409)
             for section in sections:
@@ -67,7 +67,7 @@ class TeachingService:
             raise TeachingError('COURSE_NOT_FOUND', '课程不存在或尚未发布', 404)
         with self.db.connection() as c:
             videos = {r['video_id']: r for r in c.execute("SELECT v.video_id,v.title,v.duration_ms FROM videos v JOIN video_results r USING(video_id) WHERE r.review_status='published'")}
-        for week in tree['weeks']:
+        for week in tree['chapters']:
             for section in week['sections']:
                 section['videos'] = [{'videoId': vid, 'title': videos[vid]['title'],
                     'durationMs': videos[vid]['duration_ms'], 'required': vid in section['requiredVideoIds']}
@@ -107,47 +107,47 @@ class TeachingService:
             course = c.execute('SELECT * FROM courses WHERE course_id=?', (course_id,)).fetchone()
             if not course:
                 raise TeachingError('COURSE_NOT_FOUND', '课程不存在', 404)
-            weeks = c.execute('SELECT * FROM weeks WHERE course_id=? ORDER BY sort_order, week_id', (course_id,)).fetchall()
-            sections = c.execute('SELECT * FROM sections WHERE course_id=? ORDER BY week_id, sort_order, section_id', (course_id,)).fetchall()
+            chapters = c.execute('SELECT * FROM chapters WHERE course_id=? ORDER BY sort_order, chapter_id', (course_id,)).fetchall()
+            sections = c.execute('SELECT * FROM teaching_sections WHERE course_id=? ORDER BY chapter_id, sort_order, section_id', (course_id,)).fetchall()
         by_week = {}
         for section in sections:
-            by_week.setdefault(section['week_id'], []).append(section)
-        return {
+            by_week.setdefault(section['chapter_id'], []).append(section)
+        return self._tree_aliases({
             'courseId': course['course_id'], 'name': course['name'], 'teacher': course['teacher'],
             'status': course['status'], 'publishedVersion': course['published_version'],
-            'weeks': [{
-                'weekId': week['week_id'], 'title': week['title'], 'sortOrder': week['sort_order'],
-                'sections': [self._section_summary(s) for s in by_week.get(week['week_id'], [])],
-            } for week in weeks],
-        }
+            'chapters': [{
+                'chapterId': week['chapter_id'], 'title': week['title'], 'sortOrder': week['sort_order'],
+                'sections': [self._section_summary(s) for s in by_week.get(week['chapter_id'], [])],
+            } for week in chapters],
+        })
 
-    # -- weeks -------------------------------------------------------------
+    # -- chapters -------------------------------------------------------------
 
     def create_week(self, course_id, data):
-        week_id = str(uuid.uuid4())
+        chapter_id = str(uuid.uuid4())
         now = utc_now()
         with self.db.transaction() as c:
             self._editable(c, course_id)
             if not c.execute('SELECT 1 FROM courses WHERE course_id=?', (course_id,)).fetchone():
                 raise TeachingError('COURSE_NOT_FOUND', '课程不存在', 404)
-            if c.execute('SELECT 1 FROM weeks WHERE course_id=? AND sort_order=?', (course_id, data.sort_order)).fetchone():
-                raise TeachingError('SORT_ORDER_CONFLICT', '该课程下已存在相同顺序的周', 409)
-            c.execute('INSERT INTO weeks (week_id,course_id,title,sort_order,created_at,updated_at) VALUES (?,?,?,?,?,?)',
-                      (week_id, course_id, data.title.strip(), data.sort_order, now, now))
-            row = c.execute('SELECT * FROM weeks WHERE week_id=?', (week_id,)).fetchone()
+            if c.execute('SELECT 1 FROM chapters WHERE course_id=? AND sort_order=?', (course_id, data.sort_order)).fetchone():
+                raise TeachingError('SORT_ORDER_CONFLICT', '该课程下已存在相同顺序的章', 409)
+            c.execute('INSERT INTO chapters (chapter_id,course_id,title,sort_order,created_at,updated_at) VALUES (?,?,?,?,?,?)',
+                      (chapter_id, course_id, data.title.strip(), data.sort_order, now, now))
+            row = c.execute('SELECT * FROM chapters WHERE chapter_id=?', (chapter_id,)).fetchone()
         return self._week_summary(row)
 
-    def update_week(self, week_id, data):
+    def update_week(self, chapter_id, data):
         with self.db.transaction() as c:
-            row = c.execute('SELECT * FROM weeks WHERE week_id=?', (week_id,)).fetchone()
+            row = c.execute('SELECT * FROM chapters WHERE chapter_id=?', (chapter_id,)).fetchone()
             if not row:
-                raise TeachingError('WEEK_NOT_FOUND', '周不存在', 404)
+                raise TeachingError('WEEK_NOT_FOUND', '章不存在', 404)
             self._editable(c, row['course_id'])
             title = data.title.strip() if data.title is not None else row['title']
             sort_order = data.sort_order if data.sort_order is not None else row['sort_order']
-            self._swap_order(c, 'weeks', 'week_id', 'course_id', row, sort_order)
-            c.execute('UPDATE weeks SET title=?,sort_order=?,updated_at=? WHERE week_id=?', (title, sort_order, utc_now(), week_id))
-            row = c.execute('SELECT * FROM weeks WHERE week_id=?', (week_id,)).fetchone()
+            self._swap_order(c, 'chapters', 'chapter_id', 'course_id', row, sort_order)
+            c.execute('UPDATE chapters SET title=?,sort_order=?,updated_at=? WHERE chapter_id=?', (title, sort_order, utc_now(), chapter_id))
+            row = c.execute('SELECT * FROM chapters WHERE chapter_id=?', (chapter_id,)).fetchone()
         return self._week_summary(row)
 
     # -- sections ----------------------------------------------------------
@@ -157,30 +157,30 @@ class TeachingService:
         now = utc_now()
         with self.db.transaction() as c:
             self._editable(c, course_id)
-            week = c.execute('SELECT * FROM weeks WHERE week_id=? AND course_id=?', (data.week_id, course_id)).fetchone()
+            week = c.execute('SELECT * FROM chapters WHERE chapter_id=? AND course_id=?', (getattr(data, 'chapter_id', None) or getattr(data, 'week_id', None), course_id)).fetchone()
             if not week:
-                raise TeachingError('WEEK_NOT_FOUND', '周不存在或不属于该课程', 404)
-            if c.execute('SELECT 1 FROM sections WHERE week_id=? AND sort_order=?', (data.week_id, data.sort_order)).fetchone():
-                raise TeachingError('SORT_ORDER_CONFLICT', '该周下已存在相同顺序的小节', 409)
-            c.execute('INSERT INTO sections (section_id,course_id,week_id,title,sort_order,video_ids_json,required_video_ids_json,status,published_version,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
-                      (section_id, course_id, data.week_id, data.title.strip(), data.sort_order, '[]', '[]', 'draft', 0, now, now))
-            row = c.execute('SELECT * FROM sections WHERE section_id=?', (section_id,)).fetchone()
+                raise TeachingError('WEEK_NOT_FOUND', '章不存在或不属于该课程', 404)
+            if c.execute('SELECT 1 FROM teaching_sections WHERE chapter_id=? AND sort_order=?', (getattr(data, 'chapter_id', None) or getattr(data, 'week_id', None), data.sort_order)).fetchone():
+                raise TeachingError('SORT_ORDER_CONFLICT', '该章下已存在相同顺序的小节', 409)
+            c.execute('INSERT INTO sections (section_id,course_id,chapter_id,title,sort_order,status,published_version,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?)',
+                      (section_id, course_id, getattr(data, 'chapter_id', None) or getattr(data, 'week_id', None), data.title.strip(), data.sort_order, 'draft', 0, now, now))
+            row = c.execute('SELECT * FROM teaching_sections WHERE section_id=?', (section_id,)).fetchone()
         return self._section_summary(row)
 
     def update_section(self, section_id, data):
         with self.db.transaction() as c:
-            row = c.execute('SELECT * FROM sections WHERE section_id=?', (section_id,)).fetchone()
+            row = c.execute('SELECT * FROM teaching_sections WHERE section_id=?', (section_id,)).fetchone()
             if not row:
                 raise TeachingError('SECTION_NOT_FOUND', '小节不存在', 404)
             self._editable(c, row['course_id'])
             title = data.title.strip() if data.title is not None else row['title']
             sort_order = data.sort_order if data.sort_order is not None else row['sort_order']
-            self._swap_order(c, 'sections', 'section_id', 'week_id', row, sort_order)
+            self._swap_order(c, 'sections', 'section_id', 'chapter_id', row, sort_order)
             changed = title != row['title'] or sort_order != row['sort_order']
             version = row['published_version'] + int(changed and row['published_version'] > 0)
             c.execute('UPDATE sections SET title=?,sort_order=?,published_version=?,updated_at=? WHERE section_id=?',
                       (title, sort_order, version, utc_now(), section_id))
-            row = c.execute('SELECT * FROM sections WHERE section_id=?', (section_id,)).fetchone()
+            row = c.execute('SELECT * FROM teaching_sections WHERE section_id=?', (section_id,)).fetchone()
         return self._section_summary(row)
 
     # -- binding -----------------------------------------------------------
@@ -188,26 +188,28 @@ class TeachingService:
     def bind_videos(self, section_id, video_ids, required_video_ids):
         required_video_ids = list(dict.fromkeys(required_video_ids))
         with self.db.transaction() as c:
-            section = c.execute('SELECT * FROM sections WHERE section_id=?', (section_id,)).fetchone()
+            section = c.execute('SELECT * FROM teaching_sections WHERE section_id=?', (section_id,)).fetchone()
             if not section:
                 raise TeachingError('SECTION_NOT_FOUND', '小节不存在', 404)
             self._editable(c, section['course_id'])
             self._validate_videos(c, video_ids, required_video_ids)
             video_ids = list(dict.fromkeys(video_ids))
             published_version = section['published_version']
-            changed = video_ids != json.loads(section['video_ids_json']) or required_video_ids != json.loads(section['required_video_ids_json'])
+            changed = video_ids != json.loads(section['video_ids_json']) or set(required_video_ids) != set(json.loads(section['required_video_ids_json']))
             if changed and published_version > 0:
                 published_version += 1
-            c.execute('UPDATE sections SET video_ids_json=?,required_video_ids_json=?,published_version=?,updated_at=? WHERE section_id=?',
-                      (json.dumps(video_ids, ensure_ascii=False), json.dumps(required_video_ids, ensure_ascii=False),
-                       published_version, utc_now(), section_id))
-            row = c.execute('SELECT * FROM sections WHERE section_id=?', (section_id,)).fetchone()
+            c.execute('DELETE FROM section_videos WHERE section_id=?', (section_id,))
+            c.executemany('INSERT INTO section_videos VALUES (?,?,?,?)',
+                          [(section_id,vid,index,int(vid in required_video_ids)) for index,vid in enumerate(video_ids,1)])
+            c.execute('UPDATE sections SET published_version=?,updated_at=? WHERE section_id=?',
+                      (published_version, utc_now(), section_id))
+            row = c.execute('SELECT * FROM teaching_sections WHERE section_id=?', (section_id,)).fetchone()
         return self._section_summary(row)
 
     def set_required_items(self, section_id, required_video_ids):
         required_video_ids = list(dict.fromkeys(required_video_ids))
         with self.db.transaction() as c:
-            section = c.execute('SELECT * FROM sections WHERE section_id=?', (section_id,)).fetchone()
+            section = c.execute('SELECT * FROM teaching_sections WHERE section_id=?', (section_id,)).fetchone()
             if not section:
                 raise TeachingError('SECTION_NOT_FOUND', '小节不存在', 404)
             self._editable(c, section['course_id'])
@@ -216,18 +218,20 @@ class TeachingService:
             if missing:
                 raise TeachingError('REQUIRED_ITEM_NOT_BOUND', '必学视频必须已绑定到本小节', 409)
             published_version = section['published_version']
-            if required_video_ids != json.loads(section['required_video_ids_json']) and published_version > 0:
+            if set(required_video_ids) != set(json.loads(section['required_video_ids_json'])) and published_version > 0:
                 published_version += 1
-            c.execute('UPDATE sections SET required_video_ids_json=?,published_version=?,updated_at=? WHERE section_id=?',
-                      (json.dumps(required_video_ids, ensure_ascii=False), published_version, utc_now(), section_id))
-            row = c.execute('SELECT * FROM sections WHERE section_id=?', (section_id,)).fetchone()
+            c.executemany('UPDATE section_videos SET is_required=? WHERE section_id=? AND video_id=?',
+                          [(int(vid in required_video_ids),section_id,vid) for vid in video_ids])
+            c.execute('UPDATE sections SET published_version=?,updated_at=? WHERE section_id=?',
+                      (published_version,utc_now(),section_id))
+            row = c.execute('SELECT * FROM teaching_sections WHERE section_id=?', (section_id,)).fetchone()
         return self._section_summary(row)
 
     # -- publish -----------------------------------------------------------
 
     def publish(self, section_id, user_id):
         with self.db.transaction() as c:
-            section = c.execute('SELECT * FROM sections WHERE section_id=?', (section_id,)).fetchone()
+            section = c.execute('SELECT * FROM teaching_sections WHERE section_id=?', (section_id,)).fetchone()
             if not section:
                 raise TeachingError('SECTION_NOT_FOUND', '小节不存在', 404)
             video_ids = json.loads(section['video_ids_json'])
@@ -238,29 +242,36 @@ class TeachingService:
             published_version = max(section['published_version'], 1)
             c.execute('UPDATE sections SET status=?,published_version=?,updated_at=? WHERE section_id=?',
                       ('published', published_version, utc_now(), section_id))
-            row = c.execute('SELECT * FROM sections WHERE section_id=?', (section_id,)).fetchone()
+            row = c.execute('SELECT * FROM teaching_sections WHERE section_id=?', (section_id,)).fetchone()
         return self._publish_receipt(row)
 
     def unpublish(self, section_id):
         with self.db.transaction() as c:
-            section = c.execute('SELECT * FROM sections WHERE section_id=?', (section_id,)).fetchone()
+            section = c.execute('SELECT * FROM teaching_sections WHERE section_id=?', (section_id,)).fetchone()
             if not section:
                 raise TeachingError('SECTION_NOT_FOUND', '小节不存在', 404)
             self._editable(c, section['course_id'])
             c.execute('UPDATE sections SET status=?,updated_at=? WHERE section_id=?', ('closed', utc_now(), section_id))
-            row = c.execute('SELECT * FROM sections WHERE section_id=?', (section_id,)).fetchone()
+            row = c.execute('SELECT * FROM teaching_sections WHERE section_id=?', (section_id,)).fetchone()
         return self._section_summary(row)
 
     # -- roster ------------------------------------------------------------
 
     def set_roster(self, course_id, student_ids, user_id):
+        from .membership import require_student, activate, deactivate, touch
         student_ids = list(dict.fromkeys(student_ids))
         with self.db.transaction() as c:
             if not c.execute('SELECT 1 FROM courses WHERE course_id=?', (course_id,)).fetchone():
                 raise TeachingError('COURSE_NOT_FOUND', '课程不存在', 404)
-            c.execute('INSERT INTO course_rosters (course_id,student_ids_json,updated_at,updated_by) VALUES (?,?,?,?) '
-                      'ON CONFLICT(course_id) DO UPDATE SET student_ids_json=excluded.student_ids_json,updated_at=excluded.updated_at,updated_by=excluded.updated_by',
-                      (course_id, json.dumps(student_ids, ensure_ascii=False), utc_now(), user_id))
+            for student in student_ids:require_student(c,student)
+            current=c.execute("SELECT * FROM course_memberships WHERE course_id=? AND status='active'",(course_id,)).fetchall()
+            for row in current:
+                if row['student_id'] not in student_ids:deactivate(c,course_id,row['student_id'],user_id,'removed',row['revision'])
+            for student in student_ids:activate(c,course_id,student,user_id,'teacher')
+            touch(c,course_id,user_id,utc_now())
+            # The legacy bulk endpoint follows the same approval semantics as direct admission.
+            for student in student_ids:
+                c.execute("UPDATE course_join_requests SET status='approved',reviewed_at=?,reviewed_by=? WHERE course_id=? AND student_id=? AND status='pending'",(utc_now(),user_id,course_id,student))
         return {'courseId': course_id, 'studentCount': len(student_ids), 'studentIds': student_ids}
 
     def roster(self, course_id):
@@ -350,7 +361,7 @@ class TeachingService:
     def _bump_mapping_sections(self, c, course_id, video_ids):
         if not video_ids:
             return
-        sections = c.execute('SELECT section_id,video_ids_json FROM sections WHERE course_id=? AND published_version>0', (course_id,)).fetchall()
+        sections = c.execute('SELECT section_id,video_ids_json FROM teaching_sections WHERE course_id=? AND published_version>0', (course_id,)).fetchall()
         for section in sections:
             if set(json.loads(section['video_ids_json'])) & set(video_ids):
                 c.execute('UPDATE sections SET published_version=published_version+1,updated_at=? WHERE section_id=?', (utc_now(),section['section_id']))
@@ -391,22 +402,52 @@ class TeachingService:
 
     # -- gateway (A reads through here) ------------------------------------
 
-    def get_binding(self, course_id, week_id, section_id, video_id):
+    def get_binding(self, course_id, chapter_id, section_id, video_id):
         with self.db.connection() as c:
-            row = c.execute('''SELECT s.video_ids_json, w.title AS week_title, w.course_id, c.name AS course_name, s.title AS section_title
-                FROM sections s JOIN weeks w USING(week_id) JOIN courses c ON c.course_id=w.course_id
-                WHERE s.section_id=? AND w.week_id=? AND w.course_id=? AND s.status='published' AND s.course_id=w.course_id AND c.status='published' ''',
-                (section_id, week_id, course_id)).fetchone()
+            row = c.execute('''SELECT s.video_ids_json, w.title AS chapter_title, w.course_id, c.name AS course_name, s.title AS section_title
+                FROM teaching_sections s JOIN chapters w USING(chapter_id) JOIN courses c ON c.course_id=w.course_id
+                WHERE s.section_id=? AND w.chapter_id=? AND w.course_id=? AND s.status='published' AND s.course_id=w.course_id AND c.status='published' ''',
+                (section_id, chapter_id, course_id)).fetchone()
         if not row or video_id not in json.loads(row['video_ids_json']):
             return None
-        return {'course_id': course_id, 'week_id': week_id, 'section_id': section_id, 'video_id': video_id,
-                'course_name': row['course_name'], 'week_title': row['week_title'], 'section_title': row['section_title']}
+        return {'course_id': course_id, 'chapter_id': chapter_id, 'section_id': section_id, 'video_id': video_id,
+                'course_name': row['course_name'], 'chapter_title': row['chapter_title'], 'section_title': row['section_title']}
+
+    def progress_context(self, course_id, connection=None):
+        if connection is None:
+            with self.db.connection() as c:
+                c.execute('BEGIN')
+                return self.progress_context(course_id, c)
+        c = connection
+        course = c.execute('SELECT * FROM courses WHERE course_id=?', (course_id,)).fetchone()
+        if not course:
+            return {'roster': None, 'required': None, 'courseStatus': 'missing', 'courseVersion': None, 'excludedRequiredCount': 0}
+        roster = c.execute('SELECT student_ids_json FROM course_rosters WHERE course_id=?', (course_id,)).fetchone()
+        ids = json.loads(roster[0]) if roster else None
+        # Ignore stale IDs and non-student accounts in legacy JSON rosters.
+        students = {r[0] for r in c.execute("SELECT user_id FROM users WHERE role='student'")}
+        ids = sorted(set(ids) & students) if ids is not None else None
+        meta = dict(roster=ids, courseStatus=course['status'], courseVersion=course['published_version'], excludedRequiredCount=0)
+        if course['status'] != 'published':
+            return dict(meta, required=None)
+        videos = {r['video_id']: r['title'] for r in c.execute("SELECT v.video_id,v.title FROM videos v JOIN video_results r USING(video_id) WHERE r.review_status='published'")}
+        items, excluded = {}, set()
+        for row in c.execute("SELECT * FROM teaching_sections WHERE course_id=? AND status='published' ORDER BY chapter_id,sort_order,section_id", (course_id,)):
+            bindings = set(json.loads(row['video_ids_json']))
+            for vid in dict.fromkeys(json.loads(row['required_video_ids_json'])):
+                key = (row['section_id'], vid)
+                if vid not in bindings or vid not in videos:
+                    excluded.add(key)
+                    continue
+                items[key] = dict(kind='video', video_id=vid, section_id=row['section_id'],
+                                  chapter_id=row['chapter_id'], title=videos[vid], section_title=row['title'])
+        return dict(meta, required=list(items.values()), excludedRequiredCount=len(excluded))
 
     def required_items(self, course_id):
         with self.db.connection() as c:
             if not c.execute('SELECT 1 FROM courses WHERE course_id=?', (course_id,)).fetchone():
                 return None
-            rows = c.execute("SELECT section_id,required_video_ids_json FROM sections WHERE course_id=? AND status='published'", (course_id,)).fetchall()
+            rows = c.execute("SELECT section_id,required_video_ids_json FROM teaching_sections WHERE course_id=? AND status='published'", (course_id,)).fetchall()
         items = []
         for row in rows:
             for video_id in json.loads(row['required_video_ids_json']):
@@ -418,16 +459,23 @@ class TeachingService:
             course = c.execute('SELECT * FROM courses WHERE course_id=?', (course_id,)).fetchone()
             if not course or course['status'] != 'published':
                 return None
-            weeks = c.execute('SELECT * FROM weeks WHERE course_id=? ORDER BY sort_order, week_id', (course_id,)).fetchall()
-            sections = c.execute("SELECT * FROM sections WHERE course_id=? AND status='published' ORDER BY week_id, sort_order, section_id", (course_id,)).fetchall()
+            chapters = c.execute('SELECT * FROM chapters WHERE course_id=? ORDER BY sort_order, chapter_id', (course_id,)).fetchall()
+            sections = c.execute("SELECT * FROM teaching_sections WHERE course_id=? AND status='published' ORDER BY chapter_id, sort_order, section_id", (course_id,)).fetchall()
         by_week = {}
         for section in sections:
-            by_week.setdefault(section['week_id'], []).append(section)
-        return {'courseId': course['course_id'], 'name': course['name'], 'teacher': course['teacher'],
-                'weeks': [{'weekId': w['week_id'], 'title': w['title'], 'sections': [
+            by_week.setdefault(section['chapter_id'], []).append(section)
+        return self._tree_aliases({'courseId': course['course_id'], 'name': course['name'], 'teacher': course['teacher'],
+                'chapters': [{'chapterId': w['chapter_id'], 'title': w['title'], 'sections': [
                     {'sectionId': s['section_id'], 'title': s['title'], 'videoIds': json.loads(s['video_ids_json']),
                      'requiredVideoIds': json.loads(s['required_video_ids_json']), 'publishedVersion': s['published_version']}
-                    for s in by_week.get(w['week_id'], [])]} for w in weeks]}
+                    for s in by_week.get(w['chapter_id'], [])]} for w in chapters]})
+
+    @staticmethod
+    def _tree_aliases(tree):
+        tree['weeks'] = tree['chapters']
+        for chapter in tree['chapters']:
+            chapter['weekId'] = chapter['chapterId']
+        return tree
 
     # -- helpers -----------------------------------------------------------
 
@@ -457,11 +505,11 @@ class TeachingService:
 
     @staticmethod
     def _week_summary(row):
-        return {'weekId': row['week_id'], 'courseId': row['course_id'], 'title': row['title'], 'sortOrder': row['sort_order']}
+        return {'chapterId': row['chapter_id'], 'weekId': row['chapter_id'], 'courseId': row['course_id'], 'title': row['title'], 'sortOrder': row['sort_order']}
 
     @staticmethod
     def _section_summary(row):
-        return {'sectionId': row['section_id'], 'courseId': row['course_id'], 'weekId': row['week_id'],
+        return {'sectionId': row['section_id'], 'courseId': row['course_id'], 'chapterId': row['chapter_id'], 'weekId': row['chapter_id'],
                 'title': row['title'], 'sortOrder': row['sort_order'],
                 'videoIds': json.loads(row['video_ids_json']), 'requiredVideoIds': json.loads(row['required_video_ids_json']),
                 'status': row['status'], 'publishedVersion': row['published_version']}

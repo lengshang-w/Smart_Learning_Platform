@@ -1,5 +1,5 @@
 from typing import Literal
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class Input(BaseModel):
@@ -13,7 +13,14 @@ class SessionInput(Input):
     source: Literal['direct', 'course', 'assistant', 'resource', 'path'] = 'direct'
     course_id: str | None = Field(None, alias='courseId', max_length=128)
     week_id: str | None = Field(None, alias='weekId', max_length=128)
+    chapter_id: str | None = Field(None, alias='chapterId', max_length=128)
     section_id: str | None = Field(None, alias='sectionId', max_length=128)
+
+    @model_validator(mode='after')
+    def consistent_chapter(self):
+        if self.week_id and self.chapter_id and self.week_id != self.chapter_id:
+            raise ValueError('chapterId 与旧 weekId 不一致')
+        return self
 
 
 class ActiveRange(Input):

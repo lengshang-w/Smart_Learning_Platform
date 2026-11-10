@@ -78,7 +78,11 @@ class AnalysisTests(unittest.TestCase):
         from backend.app.modules.resources.publication import PublicationService
         publication=PublicationService(self.db)
         publication.publish(task['resultId'],'teacher-id',1)
-        self.assertNotIn('video_knowledge_points',publication.read_published(task['resultId']))
+        published=publication.read_published(task['resultId'])
+        self.assertEqual(published['video_knowledge_points'],expected)
+        self.assertEqual(published['video_knowledge_point_ids'],['inverse-matrix-test-v1:1','inverse-matrix-test-v1:8','inverse-matrix-test-v1:7'])
+        self.assertEqual(published['segments'][0]['knowledge_point_ids'],['inverse-matrix-test-v1:1'])
+        self.assertEqual(published['knowledge_point_source'],'test_fixture')
 
     def test_candidate_seed_is_idempotent_and_snapshot_does_not_follow_edits(self):
         seed_test_candidates(self.db)

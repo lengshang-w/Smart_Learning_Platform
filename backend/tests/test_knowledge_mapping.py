@@ -51,7 +51,7 @@ class KnowledgeMappingTests(unittest.TestCase):
         self.service.publish_course(self.cid,'teacher')
         with self.assertRaises(TeachingError):self.service.set_video_points('formal',[a['pointId']],self.cid)
 
-    def test_course_learning_freezes_only_current_course_points(self):
+    def test_course_learning_uses_formal_points_not_teacher_mapping(self):
         a=self.service.add_point(self.cid,'知识甲')
         other=self.service.create_course(NS(name='另一课',teacher=None),'teacher')['courseId']
         b=self.service.add_point(other,'其他课知识')
@@ -59,14 +59,15 @@ class KnowledgeMappingTests(unittest.TestCase):
         self.service.set_video_points('formal',[b['pointId']],other)
         self.service.publish_course(self.cid,'teacher')
         class Publication:
-            def read_published(self,result_id):return {'video_title':'视频','duration_ms':60000,'segments':[]}
+            def read_published(self,result_id):return {'video_title':'视频','duration_ms':60000,'segments':[], 'video_knowledge_points':['C正式知识点'], 'video_knowledge_point_ids':['formal-point']}
         learning=LearningService(self.db,Publication(),CourseTeachingGateway(self.service))
         data=SessionInput(requestKey='scope-test',videoId='formal',source='course',courseId=self.cid,weekId=self.week['weekId'],sectionId=self.section['sectionId'])
         AuthService(self.db).initialize()
+        self.service.set_roster(self.cid,['demo-student'],'demo-teacher')
         session=learning.start('demo-student',data)
         with self.db.connection() as c:
             points=json.loads(c.execute('SELECT points_json FROM learning_sessions WHERE session_id=?',(session['sessionId'],)).fetchone()[0])
-        self.assertEqual(points,[{'id':a['pointId'],'name':'知识甲'}])
+        self.assertEqual(points,[{'id':'formal-point','name':'C正式知识点'}])
         self.service.unpublish_course(self.cid);self.service.set_video_points('formal',[],self.cid)
         with self.db.connection() as c:
             self.assertEqual(json.loads(c.execute('SELECT points_json FROM learning_sessions WHERE session_id=?',(session['sessionId'],)).fetchone()[0]),points)

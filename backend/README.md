@@ -1,5 +1,7 @@
 # 平台统一后端：Python + FastAPI
 
+2026-11-09：A 已迁移至 `users`、`learning_sessions`、`learning_events`、`learning_intervals`、`video_progress`、`learning_completions`、`student_portrait_snapshots`。新迁移为 `0008_a_target_tables.sql`，当前代码直接读写新表；旧表名不提供兼容视图。升级、演练、备份、回滚见 [A 七表迁移说明](../docs/zrj/A七表迁移说明_20261109.md)。
+
 2026-11-01 学生业务增量：新增学习会话、只追加证据、共享续播进度、按小节完成事实、画像历史快照与教师学情读取；启动自动应用 `0004_student_learning`。配置及 B 适配接口见 [A 学习留痕与画像交接](../docs/zrj/A学习留痕与画像交接_20261101.md)。
 
 Python 3.10+、FastAPI、SQLite 3.37+（需要 STRICT 表及 JSON 函数）。业务后端位于 `backend/`，统一入口为 `backend.app.main:app`。2026-11-01 起同时承载统一登录、三端角色鉴权和 Vue 构建页面。已实现数据库基础、教师视频上传、后台分析任务、结果校验、草稿查看与教师确认发布。真实模型响应已恢复为 5 段待审核草稿；内容质量仍需教师核对，暂不支持草稿编辑。发布及故障恢复见[审核发布说明](../docs/wzq/教师视频核对与审核发布接入说明1031.md)。
@@ -25,7 +27,7 @@ backend/.venv/Scripts/python.exe -m backend
 
 `POST /api/auth/login`、`GET /api/auth/session`、`POST /api/auth/logout` 保持前端原契约。`core/auth.py` 提供 `session_user` 和 `require_roles(*roles)` 供各模块通过 `Depends` 使用，身份从 Cookie 取得，不接受前端指定身份。
 
-账号表由 `0003_auth_users.sql` 新增，只保存 scrypt 盐和哈希，不存明文。旧 Node 的 scrypt 参数兼容，导入保留用户 ID。原演示账号密码不变。已有账号不会在重启时重置。会话和 IP 限流为单进程内存，服务重启需重新登录；目前只能启动一个 worker。
+账号表最初由 `0003_auth_users.sql` 新增，现由 `0008_a_target_tables.sql` 迁移到 `users`，只保存 scrypt 盐和哈希，不存明文。旧 Node 的 scrypt 参数兼容，导入保留用户 ID；`disabled` 账号不能登录，已有会话也会失效。原演示账号密码不变。已有账号不会在重启时重置。会话和 IP 限流为单进程内存，服务重启需重新登录；目前只能启动一个 worker。
 
 详细导入路径、异常处理和角色边界见 [框架迁移说明](../docs/FastAPI框架迁移说明_20261101.md)。原有课程和班级数据权限暂缓规则保持不变。
 
@@ -60,6 +62,8 @@ backend/.venv/Scripts/python.exe -m unittest discover -s backend/tests -v
 第四步增加 `0002_test_knowledge_candidates.sql` 和辅助表 `resource_knowledge_candidates`。`seed-candidates` 幂等导入 18 个逆矩阵测试候选，来源为 `test_fixture`，不会创建正式课程知识点或视频。页面需显式选择该池；默认无知识点候选。固定标签存 JSON、提示词单独保存；每个任务冻结完整候选、提示词与参数快照。详情见 [后台分析接入说明](../docs/wzq/后台分析任务与结果校验接入说明1031.md)。
 
 迁移在短事务内串行执行，重复启动不清空数据；已执行迁移的内容有哈希检查。后续修改新增编号 SQL，不能修改已经应用到数据库的旧迁移。迁移文件只能包含 DDL/DML，不嵌套 BEGIN/COMMIT 或执行非事务 PRAGMA。失败整体回滚，不能留下“建了一半却未登记”的结构。
+
+已有数据库存在待执行迁移时，先用 SQLite backup API 在数据库旁的 `backups/` 保存副本（包含已提交 WAL），再在持有写锁的事务内升级；备份失败会阻止迁移。A 的专用演练工具为 `python -m backend.tools.migrate_a`，默认只升级副本，`--apply` 才升级原库。该专用工具会读取 `backend/.env`，也可通过 `--database` 指定数据库。代码与数据库需同时升级；不要让旧服务继续连接新表。
 
 `seed-demo` 幂等插入一条明确标识为不可播放、未上传的演示视频，仅供数据库开发验证，不插入正式发布或模型成功记录，不调用 OSS，不创建真实媒体文件。重复运行不覆盖用户修改。不需要演示数据时只运行 `init`。
 

@@ -8,6 +8,7 @@ import threading
 import time
 
 from fastapi import HTTPException, Request
+from .database import utc_now
 
 COOKIE = 'zhixue_session'
 ROLES = ('student', 'teacher', 'admin')
@@ -40,7 +41,7 @@ class AuthService:
     def initialize(self):
         """Import legacy hashes once, or create local demo accounts on a fresh DB."""
         with self.database.transaction() as connection:
-            if connection.execute('SELECT 1 FROM auth_users LIMIT 1').fetchone():
+            if connection.execute('SELECT 1 FROM users LIMIT 1').fetchone():
                 return
             root = self.database.settings.repository_root
             paths = (root / 'web1028/.runtime/auth/users.json', root / '.runtime/auth/users.json')
@@ -61,8 +62,10 @@ class AuthService:
                     any(not isinstance(user.get(key), str) or not user[key] for key in ('id', 'username', 'role', 'name', 'salt', 'hash')) or
                     user['role'] not in ROLES or not re.fullmatch(r'[a-f0-9]{128}', user['hash'])):
                     raise ValueError('Invalid legacy account file')
-                connection.execute('INSERT INTO auth_users (id,username,role,name,salt,hash) VALUES (?,?,?,?,?,?)',
-                                   tuple(user[key] for key in ('id', 'username', 'role', 'name', 'salt', 'hash')))
+                connection.execute('''INSERT INTO users (user_id,username,role,name,password_salt,password_hash,created_at_source,created_at,updated_at)
+                    VALUES (?,?,?,?,?,?,?,?,?)''',
+                    (*tuple(user[key] for key in ('id', 'username', 'role', 'name', 'salt', 'hash')),
+                     'legacy_import' if sources else 'account_created', utc_now(), utc_now()))
 
     def prune(self):
         now = self.now()
@@ -80,10 +83,10 @@ class AuthService:
             if count >= 10:
                 raise HTTPException(429, '尝试次数过多，请在 5 分钟后重试')
             with self.database.connection() as connection:
-                user = connection.execute('SELECT * FROM auth_users WHERE username=?', (body['username'].strip(),)).fetchone()
+                user = connection.execute('SELECT *,user_id AS id,password_salt AS salt,password_hash AS hash FROM users WHERE username=?', (body['username'].strip(),)).fetchone()
             candidate = password_hash(body['password'], user['salt'] if user else 'unknown-account')
             matches = hmac.compare_digest(candidate, user['hash'] if user else '0' * 128)
-            if not user or not matches or user['role'] != body['role']:
+            if not user or not matches or user['role'] != body['role'] or user['status'] != 'active':
                 self.failures[address] = (count + 1, until)
                 raise HTTPException(401, '账号、密码或所选身份不匹配')
             self.failures.pop(address, None)
@@ -99,8 +102,8 @@ class AuthService:
             if not session:
                 raise HTTPException(401, '登录已失效，请重新登录')
             with self.database.connection() as connection:
-                user = connection.execute('SELECT * FROM auth_users WHERE id=?', (session[0],)).fetchone()
-            if not user:
+                user = connection.execute('SELECT *,user_id AS id FROM users WHERE user_id=?', (session[0],)).fetchone()
+            if not user or user['status'] != 'active':
                 self.sessions.pop(token, None)
                 raise HTTPException(401, '登录已失效，请重新登录')
             return public_user(user)

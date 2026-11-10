@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, nextTick } from 'vue'
 import { teachingRequest } from '../api.js'
 import AppIcon from '../../../components/AppIcon.vue'
+import CourseMembers from '../components/CourseMembers.vue'
 import VideoResourcePicker from '../../resources/components/VideoResourcePicker.vue'
 
 const TABS = ['课程资源绑定', '班级与学生', '知识点与必学项']
@@ -26,14 +27,13 @@ const newWeekTitle = ref(''), newSectionTitle = ref(''), sectionWeekId = ref('')
 const showNewWeek = ref(false), showNewSection = ref(false)
 
 // roster tab
-const roster = ref(null), rosterText = ref('')
 
 // points tab
 const points = ref([]), pointsText = ref(''), newPointName = ref(''), pointNotice = ref('')
 
 const selectedSection = computed(() => {
   if (!tree.value || !sectionId.value) return null
-  for (const week of tree.value.weeks) for (const section of week.sections) if (section.sectionId === sectionId.value) return section
+  for (const week of tree.value.chapters) for (const section of week.sections) if (section.sectionId === sectionId.value) return section
   return null
 })
 const videoMeta = id => published.value.find(v => v.videoId === id)
@@ -62,7 +62,6 @@ async function loadTree() {
 async function selectCourse(id) {
   courseId.value = id; sectionId.value = ''; tree.value = null; newPointName.value = ''; pointNotice.value = ''
   await loadTree()
-  await loadRoster()
   await loadPoints()
 }
 function selectSection(id) { sectionId.value = id; actionError.value = '' }
@@ -81,7 +80,7 @@ async function createWeek() {
   if (!title) return
   actionBusy.value = true; actionError.value = ''
   try {
-    const week = await teachingRequest(`/api/teacher/courses/${courseId.value}/weeks`, { method: 'POST', body: { title, sortOrder: Math.max(0, ...(tree.value?.weeks || []).map(w => w.sortOrder)) + 1 } })
+    const week = await teachingRequest(`/api/teacher/courses/${courseId.value}/chapters`, { method: 'POST', body: { title, sortOrder: Math.max(0, ...(tree.value?.chapters || []).map(w => w.sortOrder)) + 1 } })
     newWeekTitle.value = ''; showNewWeek.value = false
     await loadTree()
   } catch (e) { actionError.value = e.message } finally { actionBusy.value = false }
@@ -91,9 +90,9 @@ async function createSection() {
   if (!title || !sectionWeekId.value) return
   actionBusy.value = true; actionError.value = ''
   try {
-    const week = tree.value.weeks.find(w => w.weekId === sectionWeekId.value)
+    const week = tree.value.chapters.find(w => w.chapterId === sectionWeekId.value)
     const sortOrder = Math.max(0, ...(week?.sections || []).map(s => s.sortOrder)) + 1
-    await teachingRequest(`/api/teacher/courses/${courseId.value}/sections`, { method: 'POST', body: { weekId: sectionWeekId.value, title, sortOrder } })
+    await teachingRequest(`/api/teacher/courses/${courseId.value}/sections`, { method: 'POST', body: { chapterId: sectionWeekId.value, title, sortOrder } })
     newSectionTitle.value = ''; showNewSection.value = false
     await loadTree()
   } catch (e) { actionError.value = e.message } finally { actionBusy.value = false }
@@ -140,22 +139,6 @@ async function unpublish() {
   try {
     await teachingRequest(`/api/teacher/sections/${sectionId.value}/unpublish`, { method: 'POST' })
     await loadTree()
-  } catch (e) { actionError.value = e.message } finally { actionBusy.value = false }
-}
-async function loadRoster() {
-  if (!courseId.value) { roster.value = null; rosterText.value = ''; return }
-  try {
-    const data = await teachingRequest(`/api/teacher/courses/${courseId.value}/roster`)
-    roster.value = data
-    rosterText.value = data.studentIds ? data.studentIds.join('\n') : ''
-  } catch { roster.value = null; rosterText.value = '' }
-}
-async function saveRoster() {
-  const ids = rosterText.value.split(/[\s,，;；]+/).map(s => s.trim()).filter(Boolean)
-  actionBusy.value = true; actionError.value = ''
-  try {
-    await teachingRequest(`/api/teacher/courses/${courseId.value}/roster`, { method: 'PUT', body: { studentIds: ids } })
-    await loadRoster()
   } catch (e) { actionError.value = e.message } finally { actionBusy.value = false }
 }
 async function loadPoints() {
@@ -210,7 +193,7 @@ function closeMapping(event) {
 }
 
 function editItem(kind, item) {
-  editor.value = { kind, id: kind === 'course' ? item.courseId : kind === 'week' ? item.weekId : item.sectionId,
+  editor.value = { kind, id: kind === 'course' ? item.courseId : kind === 'week' ? item.chapterId : item.sectionId,
     title: item.name || item.title, sortOrder: item.sortOrder }
 }
 async function saveEdit() {
@@ -218,7 +201,7 @@ async function saveEdit() {
   if (!e?.title.trim()) return
   actionBusy.value = true; actionError.value = ''
   try {
-    const path = e.kind === 'course' ? `courses/${e.id}` : `${e.kind === 'week' ? 'weeks' : 'sections'}/${e.id}`
+    const path = e.kind === 'course' ? `courses/${e.id}` : `${e.kind === 'week' ? 'chapters' : 'sections'}/${e.id}`
     const body = e.kind === 'course' ? { name: e.title.trim() } : { title: e.title.trim(), sortOrder: Number(e.sortOrder) }
     await teachingRequest(`/api/teacher/${path}`, { method: 'PATCH', body })
     editor.value = null
@@ -238,7 +221,7 @@ onMounted(async () => { await loadPublished(); await loadCourses() })
 
 <template>
   <div class="page-container">
-    <div class="page-heading"><div><p class="eyebrow">TEACHER WORKSPACE</p><h1>课程组织</h1><p class="page-description">建立课程—周—小节目录，为小节绑定正式视频并发布。</p></div></div>
+    <div class="page-heading"><div><p class="eyebrow">TEACHER WORKSPACE</p><h1>课程组织</h1><p class="page-description">建立课程—章—小节目录，为小节绑定正式视频并发布。</p></div></div>
 
     <section class="panel course-bar">
       <label>当前课程
@@ -270,13 +253,13 @@ onMounted(async () => { await loadPublished(); await loadCourses() })
     <!-- 课程资源绑定 -->
     <div v-if="tab === '课程资源绑定'" class="binding-layout">
       <section class="panel tree-panel">
-        <div class="section-heading"><h2>课程目录</h2><button v-if="editable" class="text-link" @click="showNewWeek = !showNewWeek">+ 添加周</button></div>
-        <div v-if="editable && showNewWeek" class="inline-add"><input v-model="newWeekTitle" placeholder="周标题，如：第 1 周" maxlength="128" @keyup.enter="createWeek" /><button class="secondary-button" :disabled="!newWeekTitle.trim() || actionBusy" @click="createWeek">添加</button></div>
+        <div class="section-heading"><h2>课程目录</h2><button v-if="editable" class="text-link" @click="showNewWeek = !showNewWeek">+ 添加章</button></div>
+        <div v-if="editable && showNewWeek" class="inline-add"><input v-model="newWeekTitle" placeholder="章标题，如：第 1 章" maxlength="128" @keyup.enter="createWeek" /><button class="secondary-button" :disabled="!newWeekTitle.trim() || actionBusy" @click="createWeek">添加</button></div>
         <p v-if="!tree" class="empty-hint">请选择或新建课程。</p>
         <ul v-else class="tree">
-          <li v-for="week in tree.weeks" :key="week.weekId" class="week">
-            <div class="week-head"><AppIcon name="layers" :size="16" /><strong>{{ week.title }}</strong><button v-if="editable" class="text-link" @click="editItem('week', week)">编辑</button><button v-if="editable" class="text-link" @click="sectionWeekId = week.weekId; showNewSection = !showNewSection">+ 小节</button></div>
-            <div v-if="editable && showNewSection && sectionWeekId === week.weekId" class="inline-add"><input v-model="newSectionTitle" placeholder="小节标题" maxlength="128" @keyup.enter="createSection" /><button class="secondary-button" :disabled="!newSectionTitle.trim() || actionBusy" @click="createSection">添加</button></div>
+          <li v-for="week in tree.chapters" :key="week.chapterId" class="week">
+            <div class="week-head"><AppIcon name="layers" :size="16" /><strong>{{ week.title }}</strong><button v-if="editable" class="text-link" @click="editItem('week', week)">编辑</button><button v-if="editable" class="text-link" @click="sectionWeekId = week.chapterId; showNewSection = !showNewSection">+ 小节</button></div>
+            <div v-if="editable && showNewSection && sectionWeekId === week.chapterId" class="inline-add"><input v-model="newSectionTitle" placeholder="小节标题" maxlength="128" @keyup.enter="createSection" /><button class="secondary-button" :disabled="!newSectionTitle.trim() || actionBusy" @click="createSection">添加</button></div>
             <ul>
               <li v-for="section in week.sections" :key="section.sectionId">
                 <button class="section-row" :class="{ selected: sectionId === section.sectionId }" @click="selectSection(section.sectionId)">
@@ -310,11 +293,7 @@ onMounted(async () => { await loadPublished(); await loadCourses() })
 
     <!-- 班级与学生 -->
     <section v-else-if="tab === '班级与学生'" class="panel form-panel">
-      <div class="section-heading"><h2>课程学生名单</h2><button class="primary-button" :disabled="actionBusy" @click="saveRoster">保存名单</button></div>
-      <p class="sub">每行一个学生 ID；留空保存表示清空名单。区分“未配置”与“配置为空”。</p>
-      <p v-if="actionError" role="alert" class="status-error">{{ actionError }}</p>
-      <textarea v-model="rosterText" rows="10" placeholder="student_001&#10;student_002" />
-      <p class="sub">当前：{{ roster?.configured ? `已配置 ${roster.studentIds.length} 名学生` : '未配置' }}</p>
+      <CourseMembers :course-id="courseId" />
     </section>
 
     <!-- 知识点与必学项 -->

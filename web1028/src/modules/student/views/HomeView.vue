@@ -5,7 +5,7 @@ import { playbackLocation } from '../playback/api.js'
 import { formatTime } from '../playback/controller.js'
 const data = ref(null), error = ref(''), busy = ref(false)
 async function load() { busy.value = true; error.value = ''; try { data.value = await learningRequest('/api/student/home') } catch (e) { error.value = e.message } finally { busy.value = false } }
-const location = item => playbackLocation({ videoId: item.videoId, source: item.source, courseId: item.courseId, weekId: item.weekId, sectionId: item.sectionId })
+const location = item => playbackLocation({ videoId: item.videoId, source: item.source, courseId: item.courseId, chapterId: item.chapterId, sectionId: item.sectionId })
 onMounted(load)
 </script>
 
@@ -19,8 +19,9 @@ onMounted(load)
         <section class="panel summary"><span>有效学习时长</span><strong>{{ (data.stats.studyDurationMs / 60000).toFixed(1) }}<small> 分钟</small></strong><p>重叠区间已合并</p></section>
         <section class="panel summary"><span>主动完成的视频</span><strong>{{ data.stats.completedVideoCount }}<small> 个</small></strong><p>完成标记不等于掌握</p></section>
         <section class="panel summary"><span>学习证据</span><strong>{{ data.stats.evidenceCount }}<small> 条</small></strong><p><router-link to="/student/student-twin">查看画像与证据 →</router-link></p></section>
-        <section class="panel summary"><span>课程完成率</span><strong class="unavailable">待接入</strong><p>{{ data.completion.reason }}</p></section>
+        <section class="panel summary"><span>已加入课程</span><strong>{{ data.courses?.length || 0 }}<small> 门</small></strong><p><router-link to="/student/course-content">查看各课程进度 →</router-link></p></section>
       </div>
+      <section class="panel recent" aria-label="我的课程进度"><h2>我的课程进度</h2><p v-if="!data.courses?.length">尚未加入课程，可先申请加入。</p><div v-for="course in data.courses" :key="course.courseId" class="recent-row"><div><strong>{{ course.name }}</strong><p v-if="course.completion.ready">已完成 {{ course.completedRequiredItems }}/{{ course.requiredItemCount }} 项 · {{ (course.completion.value*100).toFixed(1) }}%</p><p v-else>{{ course.completion.reason }}</p><progress v-if="course.completion.ready" :value="course.completedRequiredItems" :max="course.requiredItemCount" :aria-label="course.name+'完成进度'"></progress></div><router-link class="secondary-button" :to="{path:'/student/course-content',query:{courseId:course.courseId}}">{{ course.courseStatus==='published'?'查看课程':'查看课程状态' }}</router-link></div></section>
       <section class="panel resume-card" v-if="data.learningPosition"><div><p class="eyebrow">LAST POSITION</p><h2>{{ data.learningPosition.title }}</h2><p>上次停在 {{ formatTime(data.learningPosition.positionMs) }} / {{ formatTime(data.learningPosition.videoDurationMs) }}</p><p>{{ data.learningPosition.completed ? '已主动标记完成，仍可回看。' : '播放位置已保存，打开后可继续。' }}</p></div><router-link class="primary-button" :to="location(data.learningPosition)">继续学习</router-link></section>
       <section v-else class="panel resume-card"><div><h2>还没有学习记录</h2><p>打开教师提供的正式视频，播放后这里会显示继续学习入口。</p></div><router-link class="primary-button" to="/student/player">开始视频学习</router-link></section>
       <section class="panel recent"><h2>最近学习</h2><p v-if="!data.recent.length">暂无视频记录。</p><div v-for="item in data.recent" :key="item.videoId" class="recent-row"><div><strong>{{ item.title }}</strong><p>{{ formatTime(item.positionMs) }} / {{ formatTime(item.videoDurationMs) }} · {{ item.source === 'course' ? '课程视频' : '独立视频' }} · {{ item.completed ? '已标记完成' : '学习中' }}</p></div><router-link :to="location(item)" class="secondary-button">继续观看</router-link></div></section>

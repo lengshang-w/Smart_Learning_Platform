@@ -26,7 +26,7 @@ export function createPlaybackController({ getVideo, request = fetchPlayback, ob
     capture()
     // No signed URL or client-provided student identity is exposed through this extension.
     observe({ kind, videoId: info.value.videoId, segmentId: info.value.segmentId, positionMs: positionMs.value,
-      source: context.source || 'direct', courseId: context.courseId || null, weekId: context.weekId || null,
+      source: context.source || 'direct', courseId: context.courseId || null, chapterId: context.chapterId || null,
       sectionId: context.sectionId || null })
   }
   async function load(preserve) {
@@ -58,7 +58,8 @@ export function createPlaybackController({ getVideo, request = fetchPlayback, ob
     ++sequence; active?.abort(); getVideo()?.pause()
     target = null; canRetry.value = false; info.value = null; error.value = ''; errorStatus.value = 0; mediaError.value = ''; notice.value = ''
     resumeMs = null; pendingSeekMs.value = null; positionMs.value = 0; continuing.value = false; loading.value = false
-    context = Object.fromEntries(['source', 'courseId', 'weekId', 'sectionId'].filter(key => typeof query[key] === 'string').map(key => [key, query[key]]))
+    context = Object.fromEntries(['source', 'courseId', 'chapterId', 'sectionId'].filter(key => typeof query[key] === 'string').map(key => [key, query[key]]))
+    if (!context.chapterId && typeof query.weekId === 'string') context.chapterId = query.weekId
     try { target = playbackTarget(query) } catch (failure) { error.value = failure.message; return }
     if (target) { canRetry.value = true; await load(false) }
   }

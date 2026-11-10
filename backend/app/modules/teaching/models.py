@@ -1,5 +1,5 @@
 """Request models for the teaching REST API. Browser camelCase in, snake_case DB out."""
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class Input(BaseModel):
@@ -27,7 +27,15 @@ class WeekPatch(Input):
 
 
 class SectionInput(Input):
-    week_id: str = Field(alias='weekId', min_length=1, max_length=128)
+    chapter_id: str | None = Field(None, alias='chapterId', min_length=1, max_length=128)
+    week_id: str | None = Field(None, alias='weekId', min_length=1, max_length=128)
+
+    @model_validator(mode='after')
+    def chapter_context(self):
+        if not (self.chapter_id or self.week_id) or (self.chapter_id and self.week_id and self.chapter_id != self.week_id):
+            raise ValueError('需要一致的章编号')
+        return self
+
     title: str = Field(min_length=1, max_length=128)
     sort_order: int = Field(alias='sortOrder', strict=True, ge=1)
 

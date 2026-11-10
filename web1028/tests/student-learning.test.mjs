@@ -28,6 +28,36 @@ test('resumes shared video progress but keeps completion scoped to current secti
   const f = fixture(); assert.equal(await f.prepare(), 5000)
   assert.equal(f.recorder.state.completed, false)
 })
+
+test('ended membership parks old packets without blocking a fresh learning session', async () => {
+  const stored=new Map(),calls=[]
+  let sessionNo=0, packetNo=0
+  const video={currentTime:0,readyState:4,paused:true,pause(){this.paused=true}}
+  const recorder=createLearningRecorder({getVideo:()=>video,getOwner:()=> 'student',now:()=>0,hidden:()=>false,
+    uuid:()=>`packet-${++packetNo}`,storage:{getItem:k=>stored.get(k),setItem:(k,v)=>stored.set(k,v)},request:async(path,body)=>{
+      if(path.endsWith('learning-sessions'))return {tracking:true,sessionId:`s${++sessionNo}`,lastSequence:0,lastOffsetMs:0,progress:null,source:'course'}
+      calls.push(body)
+      if(body.sessionId==='s1')throw Object.assign(new Error('成员关系已变化'),{code:'MEMBERSHIP_ENDED',status:403})
+      return {accepted:true}
+    }})
+  await recorder.prepare({videoId:'v',videoDurationMs:60000},{source:'course'})
+  recorder.complete();await recorder.retry()
+  assert.equal(recorder.state.tracking,false);assert.equal(recorder.state.blocked,1);assert.equal(recorder.state.pending,0)
+  await recorder.prepare({videoId:'v',videoDurationMs:60000},{source:'course'})
+  recorder.complete();await recorder.retry()
+  assert.equal(recorder.state.completed,true);assert.equal(recorder.state.pending,0)
+  assert.equal(calls.filter(c=>c.sessionId==='s1').length,1)
+  const saved=JSON.parse([...stored.values()][0]);assert.equal(saved[0].packet.sessionId,'s1');assert.equal(saved[0].blocked,'MEMBERSHIP_ENDED')
+})
+
+test('session request carries chapter context, including legacy callers', async () => {
+  for (const key of ['chapterId','weekId']) {
+    const f=fixture();await f.prepare({source:'course',courseId:'c',[key]:'ch',sectionId:'s'})
+    assert.equal(f.calls[0].body.chapterId,'ch')
+    assert.equal(f.calls[0].body.sectionId,'s')
+    assert.equal(f.calls[0].body.courseId,'c')
+  }
+})
 test('15 seconds of advancing foreground video produce measured intervals', async () => {
   const f = fixture(); await f.prepare(); f.play()
   for (let i = 1; i <= 15; i++) f.step(1000, 5 + i)

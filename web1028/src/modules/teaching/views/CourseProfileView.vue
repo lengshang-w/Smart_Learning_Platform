@@ -7,7 +7,9 @@ const courseId = ref('')
 const profile = ref(null)
 const loading = ref(false), error = ref('')
 
-const pct = value => (value == null ? null : `${(value * 100).toFixed(0)}%`)
+const pct = value => (value == null ? null : `${(value * 100).toFixed(1)}%`)
+let requestVersion=0
+const scopeNotice=ref(''), previousScopes=new Map()
 const minutes = ms => (ms == null ? '0' : (ms / 60000).toFixed(1))
 
 async function loadCourses() {
@@ -19,16 +21,17 @@ async function loadCourses() {
 }
 async function loadProfile() {
   if (!courseId.value) { profile.value = null; return }
+  const turn=++requestVersion, id=courseId.value
+  profile.value=null
   loading.value = true; error.value = ''
-  try { profile.value = await teachingRequest(`/api/teacher/course-progress?courseId=${encodeURIComponent(courseId.value)}`) }
-  catch (e) { error.value = e.message }
-  finally { loading.value = false }
+  try { const value=await teachingRequest(`/api/teacher/course-progress?courseId=${encodeURIComponent(id)}`); if(turn===requestVersion){profile.value=value;scopeNotice.value=previousScopes.has(id)&&previousScopes.get(id)!==value.scopeRevision?'课程安排或可用资源已变化，统计已更新。':'';previousScopes.set(id,value.scopeRevision)} }
+  catch (e) { if(turn===requestVersion) error.value = e.message }
+  finally { if(turn===requestVersion) loading.value = false }
 }
 async function selectCourse(id) { courseId.value = id; await loadProfile() }
 
 const participation = computed(() => profile.value?.participation)
 const completion = computed(() => profile.value?.completion)
-const quiz = computed(() => profile.value?.quiz)
 const items = computed(() => profile.value?.items || [])
 const startedCount = computed(() => items.value.filter(i => i.started).length)
 const avgCompleted = computed(() => {
@@ -41,7 +44,7 @@ onMounted(async () => { await loadCourses(); await loadProfile() })
 
 <template>
   <div class="page-container">
-    <div class="page-heading"><div><p class="eyebrow">TEACHER WORKSPACE</p><h1>课程画像</h1><p class="page-description">聚合课程学习情况：参与率、进度与测验表现；缺失输入如实显示，不补零。</p></div></div>
+    <div class="page-heading"><div><p class="eyebrow">TEACHER WORKSPACE</p><h1>课程画像</h1><p class="page-description">查看当前成员的参与情况、平均学习进度与全部完成比例。</p></div></div>
 
     <section class="panel course-bar">
       <label>课程
@@ -57,6 +60,7 @@ onMounted(async () => { await loadCourses(); await loadProfile() })
     <p v-if="loading" role="status" class="status">正在读取课程画像…</p>
 
     <template v-if="profile">
+      <p class="sub">课程版本 V{{ profile.courseVersion }} · 当前有效成员 {{ profile.studentCount }} 人 · 有效必学项 {{ profile.requiredItemCount ?? '暂不可用' }} · 统计于 {{ new Date(profile.computedAt).toLocaleString('zh-CN') }}</p><p v-if="profile.excludedRequiredCount" class="sub">{{ profile.excludedRequiredCount }} 项因资源未发布或绑定失效，暂不计入完成进度。</p><p v-if="scopeNotice" role="status">{{ scopeNotice }}</p>
       <div class="metric-grid">
         <section class="panel metric-card">
           <h3>学习参与率</h3>
@@ -65,16 +69,16 @@ onMounted(async () => { await loadCourses(); await loadProfile() })
           <small>来源：B 课程名单 + A 学习事件</small>
         </section>
         <section class="panel metric-card">
-          <h3>课程学习进度</h3>
+          <h3>平均学习进度</h3>
           <strong>{{ completion.ready ? pct(completion.value) : '—' }}</strong>
           <p>{{ completion.ready ? `人均完成必学项 ${avgCompleted?.toFixed(1) ?? '—'} 项` : `不可计算：${completion.reason}` }}</p>
-          <small>来源：B 必学项 + A 完成记录</small>
+          <small>当前有效成员个人完成率的算术平均，包含尚未学习的学生。</small>
         </section>
         <section class="panel metric-card">
-          <h3>测验表现</h3>
-          <strong>{{ quiz.ready ? pct(quiz.value) : '—' }}</strong>
-          <p>不可计算：{{ quiz.reason }}</p>
-          <small>来源：B 测验定义 + A 判分（本周暂缓）</small>
+          <h3>全部完成学生比例</h3>
+          <strong>{{ profile.fullyCompletedRate.ready ? pct(profile.fullyCompletedRate.value) : '—' }}</strong>
+          <p>{{ profile.fullyCompletedRate.ready ? `${profile.fullyCompletedCount}/${profile.studentCount} 人完成全部必学项` : profile.fullyCompletedRate.reason }}</p>
+          <small>主动完成全部有效必学视频的学生占比。</small>
         </section>
       </div>
 
@@ -82,7 +86,7 @@ onMounted(async () => { await loadCourses(); await loadProfile() })
         <div class="section-heading"><h2>学生明细</h2><span>{{ items.length }} 名学生</span></div>
         <p class="sub">参与与完成依据真实学习事件计算；测验本周暂缓，不编造成绩。</p>
         <div class="table-scroll">
-          <table v-if="items.length"><thead><tr><th>学生</th><th>已开始学习</th><th>学习视频数</th><th>有效时长（分钟）</th><th>完成必学项</th></tr></thead><tbody><tr v-for="i in items" :key="i.studentId"><td>{{ i.studentId }}</td><td>{{ i.started ? '是' : '否' }}</td><td>{{ i.videoCount }}</td><td>{{ minutes(i.studyDurationMs) }}</td><td>{{ i.completedRequiredItems ?? '—' }}</td></tr></tbody></table>
+          <table v-if="items.length"><thead><tr><th>学生</th><th>已开始学习</th><th>有效时长（分钟）</th><th>完成必学项</th><th>个人进度</th><th>学习依据</th></tr></thead><tbody><tr v-for="i in items" :key="i.studentId"><td>{{ i.name }}<small class="student-id">{{ i.studentId }}</small></td><td>{{ i.started ? '是' : '否' }}</td><td>{{ minutes(i.studyDurationMs) }}</td><td>{{ i.completedRequiredItems ?? '—' }}/{{ i.requiredItemCount ?? '—' }}</td><td>{{ i.completion.ready ? pct(i.completion.value) : '不可计算' }}</td><td><details v-if="i.pendingItems.length"><summary>剩余 {{ i.pendingItems.length }} 项</summary><p v-for="p in i.pendingItems" :key="p.sectionId+':'+p.videoId">{{ p.sectionTitle }} · {{ p.title }}</p></details><router-link :to="`/teacher/students/${encodeURIComponent(i.studentId)}/portrait`">查看画像与证据</router-link></td></tr></tbody></table>
           <p v-else class="sub">暂无学生明细。配置课程名单并让学生从课程小节学习后生成。</p>
         </div>
       </section>
@@ -92,6 +96,7 @@ onMounted(async () => { await loadCourses(); await loadProfile() })
 </template>
 
 <style scoped>
+.student-id{display:block;color:var(--muted);font-size:10px;overflow-wrap:anywhere}summary{cursor:pointer}
 .course-bar { padding: 16px 20px; display: flex; gap: 16px; align-items: flex-end; margin-bottom: 18px; }
 .course-bar label { font-size: 13px; display: grid; gap: 8px; }
 .course-bar select { padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; font: inherit; min-width: 200px; background: white; color: var(--ink); }

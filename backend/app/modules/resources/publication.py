@@ -73,14 +73,26 @@ class PublicationService:
 
     def payload(self, row, content, user_id, published_at=None):
         now = published_at or utc_now()
+        snapshot = json.loads(row['input_snapshot_json'])
+        candidates = snapshot.get('knowledge_candidates', [])
+        mapping = {p['name']: p['candidate_id'] for p in candidates}
+        def point_ids(names):
+            if len(mapping) != len(candidates) or any(name not in mapping for name in names):
+                raise UploadError('INVALID_DRAFT','知识点不能唯一映射到任务冻结的候选 ID',409)
+            return [mapping[name] for name in names]
+        video_points = content.get('video_knowledge_points', [])
         segments = []
         for segment in content['segments']:
             segments.append({**{key: value for key, value in segment.items() if key != 'draft_segment_id'},
                              'segment_id': str(uuid5(NAMESPACE_URL, f"smart-learning/{row['result_id']}/{segment['draft_segment_id']}")),
+                             'knowledge_point_ids': point_ids(segment['knowledge_points']),
                              'content_version': 1, 'published_at': now})
         return {'schema_version': 1, 'result_id': row['result_id'], 'video_id': row['video_id'],
                 'video_title': row['title'], 'course_id': row['course_id'], 'duration_ms': row['duration_ms'],
                 'content_version': 1, 'published_by': user_id, 'published_at': now,
+                'video_knowledge_points': video_points, 'video_knowledge_point_ids': point_ids(video_points),
+                'knowledge_point_source': snapshot.get('candidate_source'),
+                'understanding_revision': row['revision'],
                 'warnings': content['warnings'], 'segments': segments}
 
     def publish(self, result_id, user_id, revision):
@@ -123,6 +135,12 @@ class PublicationService:
             if journal['result_id'] != result_id or journal['revision'] != revision:
                 raise ValueError('Publication journal mismatch')
             expected = self.payload(row, self.validated_content(row), journal['payload']['published_by'], journal['payload']['published_at'])
+            if 'video_knowledge_point_ids' not in journal['payload']:
+                # Resume a journal frozen by the previous publisher without upgrading its contents.
+                for field in ('video_knowledge_points','video_knowledge_point_ids','knowledge_point_source','understanding_revision'):
+                    expected.pop(field, None)
+                for segment in expected['segments']:
+                    segment.pop('knowledge_point_ids', None)
             if journal['payload'] != expected:
                 raise ValueError('Publication journal content differs from approved draft')
             data = self.encode(journal['payload'])

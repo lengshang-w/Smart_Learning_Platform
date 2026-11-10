@@ -24,13 +24,15 @@ from .modules.resources.publication import PublicationService
 from .modules.resources.playback import PlaybackService
 from .modules.student.router import router as student_router
 from .modules.student.service import LearningService
+from .modules.student.enrollment import EnrollmentService
+from .modules.student.learning_plan import LearningPlanService
 from .modules.teaching.router import router as teaching_router
 from .modules.teaching.service import TeachingService
 from .modules.teaching.gateway import CourseTeachingGateway
 from .modules.teaching.errors import TeachingError
 
 
-def create_app(settings: Settings | None = None, resource_store=None, analysis_client=None, start_worker=True, teaching_gateway=None) -> FastAPI:
+def create_app(settings: Settings | None = None, resource_store=None, analysis_client=None, start_worker=True, teaching_gateway=None, portrait_gateway=None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         load_dotenv(REPOSITORY_ROOT / 'backend' / '.env', override=False)
@@ -49,13 +51,17 @@ def create_app(settings: Settings | None = None, resource_store=None, analysis_c
             raise ValueError('STUDY_TARGET_MINUTES must be positive and at most 1440, or blank')
         teaching_service = TeachingService(database)
         app.state.teaching_service = teaching_service
+        app.state.enrollment_service = EnrollmentService(database, teaching_service)
+        app.state.learning_plan_service = LearningPlanService(database)
         gateway = teaching_gateway or CourseTeachingGateway(teaching_service)
-        app.state.learning_service = LearningService(database, app.state.publication_service, gateway, target_minutes=target_minutes)
+        app.state.learning_service = LearningService(database, app.state.publication_service, gateway, target_minutes=target_minutes, portrait_gateway=portrait_gateway or app.state.learning_plan_service)
+        app.state.learning_plan_service.start()
         if start_worker:
             app.state.analysis_service.start()
         try:
             yield
         finally:
+            app.state.learning_plan_service.stop()
             app.state.analysis_service.stop()
 
     app = FastAPI(title="Smart Learning Platform", lifespan=lifespan)

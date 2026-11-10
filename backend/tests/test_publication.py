@@ -87,6 +87,24 @@ class PublicationTests(unittest.TestCase):
         self.assertEqual(json.loads(path.read_bytes())['segments'][0]['segment_id'], json.loads(original)['segments'][0]['segment_id'])
         self.assertEqual(self.status(), 'published')
 
+    def test_pre_upgrade_pending_publication_recovers_without_rewriting_its_contract(self):
+        original=self.publisher.atomic_write
+        def fail_output(path,data):
+            if path.parent.name=='published':raise OSError('interrupted')
+            original(path,data)
+        with patch.object(self.publisher,'atomic_write',side_effect=fail_output):
+            with self.assertRaises(UploadError):self.publisher.publish(self.result_id,'reviewer',1)
+        journal,_=self.publisher.paths(self.result_id)
+        data=json.loads(journal.read_text(encoding='utf-8'))
+        for field in ('video_knowledge_points','video_knowledge_point_ids','knowledge_point_source','understanding_revision'):
+            data['payload'].pop(field)
+        for segment in data['payload']['segments']:segment.pop('knowledge_point_ids')
+        journal.write_text(json.dumps(data),encoding='utf-8')
+        self.publisher.publish(self.result_id,'reviewer',1)
+        published=self.publisher.read_published(self.result_id)
+        self.assertNotIn('video_knowledge_point_ids',published)
+        self.assertEqual(published['segments'][0]['segment_id'],data['payload']['segments'][0]['segment_id'])
+
     def test_content_version_is_one_even_when_draft_revision_is_two(self):
         content = self.analysis.result(self.result_id)['content']
         content['segments'][0]['summary'] += ' 经教师核对。'

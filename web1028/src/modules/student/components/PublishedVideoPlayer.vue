@@ -70,6 +70,7 @@ const annotations = [ ['knowledgePoints', '知识点'], ['teachingRoles', '教�
           <button v-if="learning.pending" class="secondary-button" @click="recorder.retry">重试保存</button>
         </div>
         <p v-if="learning.error" class="player-notice warning" role="alert">{{ learning.error }}</p>
+        <p v-if="learning.blocked" class="player-notice warning">{{ learning.blocked }} 条旧会话记录因成员关系变化未入库，已保留在本标签页，不再自动提交。重新加入后请重新打开视频；新会话可正常保存。</p>
         <p class="playback-hint">{{ learning.note }} {{ info.segmentId ? '片段从指定起点播放；完整视频可恢复上次位置。' : '有效观看每15秒保存；暂停或离开时保存位置。' }}完成需主动标记，不代表已掌握。待保存记录在本标签页刷新后可重试，关闭标签页可能丢失。</p>
       </section>
       <aside class="panel information-panel">

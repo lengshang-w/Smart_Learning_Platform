@@ -1,0 +1,94 @@
+import unittest
+from types import SimpleNamespace as NS
+from datetime import datetime,timedelta
+from fastapi.testclient import TestClient
+import test_playback as fixtures
+from backend.app.main import create_app
+from backend.app.modules.student.learning_plan import LearningPlanService
+from backend.app.modules.student.portrait_rules import TZ, DAY_MS, behavior_scores
+from backend.app.modules.teaching.service import TeachingService
+
+
+class EnrollmentTests(unittest.TestCase):
+    def setUp(self):
+        fixtures.PlaybackTests.setUp(self)
+        self.teaching=TeachingService(self.db)
+        self.cid=self.teaching.create_course(NS(name='加入测试课程',teacher='教师'),'demo-teacher')['courseId']
+        self.week=self.teaching.create_week(self.cid,NS(title='第一周',sort_order=1))['weekId']
+        self.sid=self.teaching.create_section(self.cid,NS(week_id=self.week,title='第一节',sort_order=1))['sectionId']
+        self.teaching.bind_videos(self.sid,['demo-video-001'],['demo-video-001'])
+        self.teaching.publish_course(self.cid,'demo-teacher')
+        self.app=create_app(self.db.settings,resource_store=self.store,analysis_client=self.model,start_worker=False)
+
+    def login(self,client,role):
+        self.assertEqual(client.post('/api/auth/login',json={'username':role,'password':role.capitalize()+'123!','role':role}).status_code,200)
+
+    def test_join_approval_membership_progress_and_teacher_portrait(self):
+        with TestClient(self.app) as c:
+            self.login(c,'student')
+            self.assertEqual(c.get('/api/student/courses').json()['items'],[])
+            self.assertEqual(len(c.get('/api/student/course-catalog').json()['items']),1)
+            self.assertEqual(c.get(f'/api/student/courses/{self.cid}/tree').status_code,403)
+            payload={'requestKey':'course-session','videoId':'demo-video-001','source':'course','courseId':self.cid,'weekId':self.week,'sectionId':self.sid}
+            self.assertEqual(c.post('/api/student/learning-sessions',json=payload).status_code,403)
+
+            route=f'/api/student/courses/{self.cid}/join-requests'
+            request=c.post(route).json()
+            self.assertEqual(request,c.post(route).json())
+            review=f'/api/teacher/courses/{self.cid}/join-requests/{request["requestId"]}'
+            self.assertEqual(c.post(review,json={'decision':'approved'}).status_code,403)
+            self.login(c,'teacher')
+            self.assertEqual(c.post(review,json={'decision':'approved'}).status_code,200)
+            self.assertEqual(c.post(review,json={'decision':'approved'}).status_code,200)
+            self.assertEqual(self.teaching.roster(self.cid),['demo-student'])
+            self.login(c,'student')
+            self.assertEqual(len(c.get('/api/student/courses').json()['items']),1)
+            self.assertEqual(c.get(f'/api/student/courses/{self.cid}/tree').status_code,200)
+            session=c.post('/api/student/learning-sessions',json=payload).json()
+            self.assertEqual(c.post('/api/evidence',json={'eventId':'done','sessionId':session['sessionId'],'sequence':1,'kind':'complete','offsetMs':0,'positionMs':0,'activeRanges':[]}).status_code,202)
+            progress=c.get(f'/api/student/courses/{self.cid}/progress').json()
+            self.assertEqual(progress['completion']['value'],1)
+            self.assertEqual(progress['completedItems'],[{'sectionId':self.sid,'videoId':'demo-video-001'}])
+            own=c.get('/api/student/student-twin').json()
+            self.login(c,'teacher')
+            self.assertEqual(c.get('/api/teacher/students/demo-student/portrait').json(),own)
+            self.teaching.set_roster(self.cid,[],'demo-teacher')
+            self.login(c,'student')
+            self.assertEqual(c.get('/api/student/courses').json()['items'],[])
+            self.assertEqual(c.post('/api/student/learning-sessions',json=payload).status_code,403)
+            self.assertEqual(c.post('/api/evidence',json={'eventId':'after-removal','sessionId':session['sessionId'],'sequence':2,'kind':'checkpoint','offsetMs':0,'positionMs':0,'activeRanges':[]}).status_code,403)
+
+    def test_rejection_reapply_and_closed_course(self):
+        with TestClient(self.app) as c:
+            self.login(c,'student')
+            route=f'/api/student/courses/{self.cid}/join-requests'
+            rid=c.post(route).json()['requestId']
+            self.login(c,'teacher')
+            review=f'/api/teacher/courses/{self.cid}/join-requests/{rid}'
+            self.assertEqual(c.post(review,json={'decision':'rejected'}).status_code,200)
+            self.assertEqual(c.post(review,json={'decision':'approved'}).status_code,409)
+            self.login(c,'student')
+            self.assertNotEqual(c.post(route).json()['requestId'],rid)
+            self.teaching.unpublish_course(self.cid)
+            self.assertEqual(c.post(route).status_code,404)
+
+    def test_plan_versions_coverage_and_non_quiz_scores(self):
+        with TestClient(self.app) as c:
+            self.login(c,'student')
+            self.assertEqual(c.post('/api/student/learning-target',json={'minutes':0}).status_code,422)
+            first=c.post('/api/student/learning-target',json={'minutes':30}).json()['items'][0]
+            second=c.post('/api/student/learning-target',json={'minutes':60}).json()['items']
+            self.assertEqual(len(second),2)
+            self.assertEqual(second[1],first)
+            service=LearningPlanService(self.db)
+            start=datetime.fromisoformat(first['effectiveDate']).replace(tzinfo=TZ)
+            a=int(start.timestamp()*1000); now=a+7*DAY_MS
+            self.assertFalse(behavior_scores([],service.get_plan('demo-student',now),now)['engagement']['ready'])
+            with self.db.transaction() as db:
+                db.execute('INSERT INTO learning_collection_intervals VALUES (?,?)',(a,now))
+            ranges=[(a+i*DAY_MS,a+i*DAY_MS+30*60000) for i in range(7)]
+            values=behavior_scores(ranges,service.get_plan('demo-student',now),now)
+            self.assertEqual(values['engagement']['value'],50)
+            self.assertEqual(values['stability']['value'],100)
+            self.login(c,'teacher')
+            self.assertEqual(c.post('/api/student/learning-target',json={'minutes':10}).status_code,403)

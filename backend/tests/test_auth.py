@@ -95,12 +95,12 @@ class AuthTests(unittest.TestCase):
 
     def test_account_hashes_persist_without_plaintext_and_are_not_reset(self):
         with self.app.state.database.transaction() as connection:
-            rows = connection.execute('SELECT * FROM auth_users').fetchall()
+            rows = connection.execute('SELECT * FROM users').fetchall()
             self.assertEqual(len(rows), 3)
             for row in rows:
-                self.assertEqual(len(row['hash']), 128)
+                self.assertEqual(len(row['password_hash']), 128)
                 self.assertNotIn('123!', str(dict(row)))
-            connection.execute("UPDATE auth_users SET name='保留名称' WHERE username='student'")
+            connection.execute("UPDATE users SET name='保留名称' WHERE username='student'")
         self.app.state.auth_service.initialize()
         self.assertEqual(self.login().json()['user']['name'], '保留名称')
 
@@ -130,8 +130,8 @@ class LegacyAccountTests(unittest.TestCase):
             self.assertEqual(result['id'], 'existing')
             self.assertEqual(auth.user(token), result)
             with database.connection() as connection:
-                self.assertEqual(connection.execute('SELECT hash FROM auth_users').fetchone()[0], user['hash'])
-                self.assertEqual(connection.execute('SELECT count(*) FROM auth_users').fetchone()[0], 1)
+                self.assertEqual(connection.execute('SELECT password_hash FROM users').fetchone()[0], user['hash'])
+                self.assertEqual(connection.execute('SELECT count(*) FROM users').fetchone()[0], 1)
             self.assertTrue(path.is_file())
 
     def test_conflicting_legacy_files_fail_without_partial_import(self):
@@ -146,7 +146,7 @@ class LegacyAccountTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'conflict'):
                 AuthService(database).initialize()
             with database.connection() as connection:
-                self.assertEqual(connection.execute('SELECT count(*) FROM auth_users').fetchone()[0], 0)
+                self.assertEqual(connection.execute('SELECT count(*) FROM users').fetchone()[0], 0)
 
 
 class StaticServingTests(unittest.TestCase):

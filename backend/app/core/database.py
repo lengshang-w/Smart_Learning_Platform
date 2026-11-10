@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 import hashlib
 from pathlib import Path
 import sqlite3
+from uuid import uuid4
 
 from .config import Settings
 
@@ -29,6 +30,23 @@ def sql_statements(script: str):
 class Database:
     def __init__(self, settings: Settings):
         self.settings = settings
+        self.last_backup = None
+
+    def backup(self):
+        """SQLite's backup API includes committed WAL data, unlike copying the main file."""
+        directory = self.settings.database_path.parent / 'backups'
+        directory.mkdir(parents=True, exist_ok=True)
+        path = directory / f'{self.settings.database_path.stem}-before-migration-{uuid4().hex}.sqlite3'
+        with self.connection() as source:
+            destination = sqlite3.connect(path)
+            try:
+                source.backup(destination)
+                if destination.execute('PRAGMA integrity_check').fetchone()[0] != 'ok':
+                    raise RuntimeError('Database backup integrity check failed')
+            finally:
+                destination.close()
+        self.last_backup = path
+        return path
 
     def _open(self):
         connection = sqlite3.connect(
@@ -83,6 +101,10 @@ class Database:
                        connection.execute("SELECT version, sha256 FROM schema_migrations")}
             if applied.keys() - known:
                 raise RuntimeError("Database has migrations absent from this checkout")
+            # Reserve the write lock before making a separate read-connection backup.
+            # Existing writers finish first; none can change the source during migration.
+            if applied and known - applied.keys():
+                self.backup()
             for path in files:
                 script = path.read_text(encoding="utf-8")
                 # Normalize checkout line endings so Windows/Linux hashes agree.
@@ -97,6 +119,8 @@ class Database:
                     "INSERT INTO schema_migrations VALUES (?, ?, ?)",
                     (path.stem, digest, utc_now()),
                 )
+            if connection.execute('PRAGMA foreign_key_check').fetchone():
+                raise RuntimeError('Migration left foreign key violations')
 
     def health(self):
         with self.connection() as connection:

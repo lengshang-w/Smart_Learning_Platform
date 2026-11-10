@@ -9,8 +9,8 @@ export function createLearningRecorder({ getVideo, getOwner, onState = () => {},
   uuid = () => crypto.randomUUID() }) {
   let session = null, generation = 0, sequence = 0, anchor = 0, active = false, last = null
   let ranges = [], lastFlush = 0, queue = [], owner = null, draining = null, storageError = ''
-  const state = { tracking: false, pending: 0, error: '', note: '', saved: false, completed: false }
-  const publish = () => { state.pending = queue.length; onState({ ...state, error: state.error || storageError }) }
+  const state = { tracking: false, pending: 0, blocked: 0, error: '', note: '', saved: false, completed: false }
+  const publish = () => { state.pending = queue.filter(i=>!i.blocked).length; state.blocked=queue.length-state.pending; onState({ ...state, error: state.error || storageError }) }
   const key = () => `learning-outbox-v1:${owner}`
   function persist() {
     try { storage?.setItem(key(), JSON.stringify(queue)); storageError = '' }
@@ -21,13 +21,23 @@ export function createLearningRecorder({ getVideo, getOwner, onState = () => {},
     if (draining) return draining
     const run = async () => {
       while (queue.length && getOwner() === owner) {
-        const item = queue[0]
+        const index=queue.findIndex(i=>!i.blocked)
+        if(index<0)break
+        const item = queue[index]
         try {
           await request('/api/evidence', item.packet)
-          queue.shift(); state.error = ''; state.saved = true
+          queue.splice(index,1); state.error = ''; state.saved = true
           if (item.packet.kind === 'complete' && session?.sessionId === item.packet.sessionId) state.completed = true
           persist()
-        } catch (error) { state.error = error.message; publish(); break }
+        } catch (error) {
+          state.error = error.message
+          if(['MEMBERSHIP_ENDED','MEMBERSHIP_CHANGED'].includes(error.code)){
+            for(const entry of queue)if(entry.packet.sessionId===item.packet.sessionId)entry.blocked=error.code
+            if(session?.sessionId===item.packet.sessionId){state.tracking=false;active=false;ranges=[];getVideo()?.pause()}
+            persist();continue
+          }
+          publish();break
+        }
       }
     }
     draining = run()
@@ -51,7 +61,7 @@ export function createLearningRecorder({ getVideo, getOwner, onState = () => {},
   }
   function flush(kind = 'checkpoint') {
     if (!session || !state.tracking || getOwner() !== owner) return
-    if (queue.length >= 300) { active = false; getVideo()?.pause(); state.error = '待保存记录过多，已暂停播放。请保持本页打开，恢复网络后重试。'; publish(); return }
+    if (queue.filter(i=>!i.blocked).length >= 300) { active = false; getVideo()?.pause(); state.error = '待保存记录过多，已暂停播放。请保持本页打开，恢复网络后重试。'; publish(); return }
     const at = offset()
     // Do not fill the log with idle checkpoints.
     if (kind !== 'complete' && !ranges.length && session.lastPosition === position()) return
@@ -90,7 +100,7 @@ export function createLearningRecorder({ getVideo, getOwner, onState = () => {},
     try {
       const result = await request('/api/student/learning-sessions', { requestKey: uuid(), videoId: info.videoId,
         segmentId: info.segmentId || null, source: context.source || 'direct',
-        courseId: context.courseId || null, weekId: context.weekId || null, sectionId: context.sectionId || null })
+        courseId: context.courseId || null, chapterId: context.chapterId || context.weekId || null, sectionId: context.sectionId || null })
       if (turn !== generation) return null
       if (!result.tracking) { state.note = result.reason; publish(); return null }
       session = { ...result, duration: info.videoDurationMs, lastPosition: result.progress?.positionMs ?? 0 }

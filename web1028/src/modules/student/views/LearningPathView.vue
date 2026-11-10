@@ -8,9 +8,9 @@ const context = ref(null), busy = ref(false), error = ref(''), selectedStage = r
 let requestVersion = 0
 const resume = computed(() => context.value?.learningPosition)
 const resumeLocation = computed(() => resume.value ? playbackLocation({ videoId: resume.value.videoId,
-  source: resume.value.source, courseId: resume.value.courseId, weekId: resume.value.weekId, sectionId: resume.value.sectionId }) : '/student/player')
+  source: resume.value.source, courseId: resume.value.courseId, chapterId: resume.value.chapterId, sectionId: resume.value.sectionId }) : '/student/player')
 const stages = [
-  { id: 'learn', title: '学习课程内容', badge: '待关联课程', description: '按教师设置的周与小节顺序学习，回到上次观看的位置。', fields: ['小节标题与学习顺序', '正式视频与片段入口', '播放位置与完成标记'] },
+  { id: 'learn', title: '学习课程内容', badge: '待关联课程', description: '按教师设置的章与小节顺序学习，回到上次观看的位置。', fields: ['小节标题与学习顺序', '正式视频与片段入口', '播放位置与完成标记'] },
   { id: 'assess', title: '检查掌握情况', badge: '后续开放', description: '完成视频后，通过可用的测验了解掌握情况；没有测验时保持待评估。', fields: ['可用测验与作答入口', '最近一次已提交的成绩', '达标条件与评估状态'] },
   { id: 'review', title: '安排针对性复习', badge: '后续开放', description: '有评估依据后，再确定需要复习的内容，并说明安排原因。', fields: ['需复习的小节', '推荐理由与相关证据', '可执行的复习动作'] },
   { id: 'adjust', title: '更新学习安排', badge: '后续开放', description: '学习记录变化后提醒你，由你主动重新规划，并保留过去的版本。', fields: ['学情更新提醒', '新旧路径版本', '规划依据与执行过程'] },

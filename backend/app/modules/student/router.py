@@ -2,6 +2,34 @@ import json
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from ...core.auth import require_roles
 from .models import SessionInput, EvidenceInput
+from pydantic import BaseModel, ConfigDict, Field
+from typing import Literal
+from .enrollment import EnrollmentService
+
+
+class JoinDecision(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    decision: Literal['approved', 'rejected']
+
+
+class TargetInput(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    minutes: int = Field(ge=1, le=1440, strict=True)
+
+
+class MembershipVersion(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    revision: int = Field(ge=1, strict=True)
+
+
+class MemberInput(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    studentId: str = Field(min_length=1,max_length=128)
+    revision: int | None = Field(None,ge=1,strict=True)
+
+
+def enrollment(request):
+    return EnrollmentService(request.app.state.teaching_service.db, request.app.state.teaching_service)
 
 router = APIRouter(tags=['student-learning'])
 student = require_roles('student')
@@ -14,7 +42,7 @@ def service(request):
 
 def check_student(request, student_id):
     with service(request).db.connection() as c:
-        if not c.execute("SELECT 1 FROM auth_users WHERE id=? AND role='student'", (student_id,)).fetchone():
+        if not c.execute("SELECT 1 FROM users WHERE user_id=? AND role='student'", (student_id,)).fetchone():
             raise HTTPException(404, '学生不存在')
 
 
@@ -36,11 +64,18 @@ def history(request, student_id):
 
 @router.post('/api/student/learning-sessions')
 def start(data: SessionInput, request: Request, user=Depends(student)):
+    if data.source == 'course':
+        enrollment(request).require_member(user['id'], data.course_id)
     return service(request).start(user['id'], data)
 
 
 @router.post('/api/evidence', status_code=202)
 def record(data: EvidenceInput, request: Request, user=Depends(student)):
+    with service(request).db.connection() as c:
+        old = c.execute('SELECT 1 FROM learning_events WHERE event_id=?', (data.event_id,)).fetchone()
+        session = c.execute('SELECT source,course_id FROM learning_sessions WHERE session_id=? AND student_id=?', (data.session_id,user['id'])).fetchone()
+    if not old and session and session['source'] == 'course':
+        enrollment(request).require_member(user['id'],session['course_id'])
     return service(request).record(user['id'], data)
 
 
@@ -110,9 +145,75 @@ def course_progress(request: Request, courseId: str = Query(min_length=1, max_le
 
 @router.get('/api/student/courses')
 def courses(request: Request, user=Depends(student)):
-    return request.app.state.teaching_service.student_courses()
+    return {'items': [c for c in enrollment(request).catalog(user['id'])['items'] if c['membership'] == 'joined']}
 
 
 @router.get('/api/student/courses/{course_id}/tree')
 def course_tree(course_id: str, request: Request, user=Depends(student)):
+    enrollment(request).require_member(user['id'], course_id)
     return request.app.state.teaching_service.student_tree(course_id)
+
+
+@router.get('/api/student/course-catalog')
+def course_catalog(request: Request, user=Depends(student)):
+    return enrollment(request).catalog(user['id'])
+
+
+@router.post('/api/student/courses/{course_id}/join-requests')
+def apply_course(course_id: str, request: Request, user=Depends(student)):
+    return enrollment(request).apply(user['id'], course_id)
+
+
+@router.get('/api/teacher/courses/{course_id}/join-requests')
+def join_requests(course_id: str, request: Request, user=Depends(teacher)):
+    return enrollment(request).requests(course_id)
+
+
+@router.post('/api/teacher/courses/{course_id}/join-requests/{request_id}')
+def review_join(course_id: str, request_id: str, data: JoinDecision, request: Request, user=Depends(teacher)):
+    return enrollment(request).review(course_id, request_id, data.decision, user['id'])
+
+
+@router.get('/api/student/learning-target')
+def learning_target(request: Request, user=Depends(student)):
+    return request.app.state.learning_plan_service.targets(user['id'])
+
+
+@router.post('/api/student/courses/{course_id}/join-requests/{rid}/cancel')
+def cancel_join(course_id: str, rid: str, request: Request, user=Depends(student)):
+    return enrollment(request).cancel(user['id'],course_id,rid)
+
+
+@router.post('/api/student/courses/{course_id}/leave')
+def leave_course(course_id: str, data: MembershipVersion, request: Request, user=Depends(student)):
+    return enrollment(request).leave(user['id'],course_id,data.revision)
+
+
+@router.get('/api/teacher/courses/{course_id}/members')
+def course_members(course_id: str, request: Request, user=Depends(teacher)):
+    return enrollment(request).members(course_id)
+
+
+@router.post('/api/teacher/courses/{course_id}/members')
+def add_member(course_id: str, data: MemberInput, request: Request, user=Depends(teacher)):
+    return enrollment(request).add(course_id,data.studentId,user['id'],data.revision)
+
+
+@router.post('/api/teacher/courses/{course_id}/members/{student_id}/remove')
+def remove_member(course_id: str, student_id: str, data: MembershipVersion, request: Request, user=Depends(teacher)):
+    return enrollment(request).remove(course_id,student_id,user['id'],data.revision)
+
+
+@router.post('/api/student/learning-target')
+def set_learning_target(data: TargetInput, request: Request, user=Depends(student)):
+    return request.app.state.learning_plan_service.set_target(user['id'],data.minutes)
+
+
+@router.get('/api/student/courses/{course_id}/progress')
+def own_course_progress(course_id: str, request: Request, user=Depends(student)):
+    enrollment(request).require_member(user['id'],course_id)
+    summary = service(request).course_progress(course_id, user['id'])
+    item = next((i for i in summary['items'] if i['studentId'] == user['id']), None)
+    if item is None:
+        raise HTTPException(403, '课程名单已变化，请刷新后重试')
+    return {**item, **{key: summary[key] for key in ('courseStatus','courseVersion','scopeRevision','computedAt','ruleVersion','excludedRequiredCount')}}

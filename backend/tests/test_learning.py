@@ -28,6 +28,12 @@ class LearningTests(unittest.TestCase):
     def setUp(self):
         fixtures.PlaybackTests.setUp(self)
         AuthService(self.db).initialize()
+        # Stub gateway IDs must still reference real B rows under the unified foreign keys.
+        with self.db.transaction() as c:
+            c.execute("INSERT INTO courses(course_id,name,created_at,updated_at) VALUES ('course-1','Fixture','now','now')")
+            c.execute("INSERT INTO chapters VALUES ('w1','course-1','Week',1,'now','now')")
+            for number in (1,2):
+                c.execute("INSERT INTO sections(section_id,course_id,chapter_id,title,sort_order,created_at,updated_at) VALUES (?,'course-1','w1','Section',?,'now','now')", (f's{number}',number))
         self.clock = 1793491200000
         self.learning = LearningService(self.db, self.publication, now=lambda: self.clock)
 
@@ -51,7 +57,7 @@ class LearningTests(unittest.TestCase):
         self.assertEqual(reopened.progress('demo-student', 'demo-video-001')['positionMs'], 1000)
         self.assertEqual(reopened.portrait('demo-student')['stats']['studyDurationMs'], 1000)
         with self.db.transaction() as c:
-            with self.assertRaises(sqlite3.IntegrityError): c.execute("UPDATE learning_evidence SET position_ms=0")
+            with self.assertRaises(sqlite3.IntegrityError): c.execute("UPDATE learning_events SET position_ms=0")
         changed = event.model_copy(update={'position_ms': 2000})
         with self.assertRaises(HTTPException): self.learning.record('demo-student', changed)
 
@@ -123,34 +129,85 @@ class LearningTests(unittest.TestCase):
         self.learning.record('demo-student', self.event(b, 'mapped-heartbeat'))
         self.assertEqual(self.learning.portrait('demo-student')['points'], [])
         # A different course section produces a distinct completion fact.
+        original=self.publication.read_published
+        self.publication.read_published=lambda rid: {**original(rid),'knowledge_point_source':'course',
+            'video_knowledge_point_ids':['c-point'],'video_knowledge_points':['C正式知识点']}
         c = self.start('course', source='course', courseId='course-1', sectionId='s1')
         self.learning.record('demo-student', self.event(c, 'mapped-completion', offset=0, ranges=[], kind='complete'))
         p = self.learning.portrait('demo-student')
-        self.assertEqual(p['points'][0]['mastery'], 1)
+        self.assertIsNone(p['points'][0]['mastery'])
         self.assertIsNone(p['radar'][0]['value'])
         self.assertEqual(p['risk']['level'], 'unknown')
-        self.assertIn('mapped-heartbeat', p['radar'][2]['evidenceRefs'])
+        self.assertIsNone(p['radar'][2]['value'])
+        self.assertIn('mapped-heartbeat', p['trend'][-1]['evidenceRefs'])
         self.assertNotIn('mapped-completion', p['radar'][2]['evidenceRefs'])
         self.learning.teaching.get_points = lambda _, course_id=None: [{'id': f'point-{i}', 'name': f'知识点{i}'} for i in (1, 2, 3)]
         d = self.start('three-points', source='course', courseId='course-1', sectionId='s2')
         self.learning.record('demo-student', self.event(d, 'three-complete', offset=0, ranges=[], kind='complete'))
         knowledge = self.learning.portrait('demo-student')['radar'][0]
-        self.assertEqual(knowledge['value'], 100)
-        self.assertEqual(knowledge['evidenceRefs'], ['three-complete'])
+        self.assertIsNone(knowledge['value'])
+        self.assertEqual(knowledge['evidenceRefs'], [])
+        self.clock += 3 * DAY_MS
+        current = self.learning.portrait('demo-student')
+        self.assertIsNone(current['radar'][3]['value'])
+        self.assertTrue(all(day['mastery'] is None for day in current['trend']))
 
     def test_portrait_missing_values_history_and_target_configuration(self):
         before = self.learning.portrait('demo-student')
         self.clock += 1000
         self.assertEqual(before['snapshotId'], self.learning.portrait('demo-student')['snapshotId'])
         self.assertTrue(all(row['mastery'] is None for row in before['trend']))
-        self.assertEqual([r['value'] for r in before['radar']], [None, None, 0, None, None])
+        self.assertEqual([r['value'] for r in before['radar']], [None] * 5)
         self.learning.target_minutes = None
         after = self.learning.portrait('demo-student')
-        self.assertEqual(after['version'], before['version'] + 1)
+        self.assertEqual(after['snapshotId'], before['snapshotId'])  # legacy env target is not a historical plan
         self.assertIsNone(after['radar'][2]['value'])
         with self.db.connection() as c:
             stored = json.loads(c.execute('SELECT content_json FROM student_portrait_snapshots WHERE snapshot_id=?', (before['snapshotId'],)).fetchone()[0])
         self.assertEqual(stored, before)
+
+    def test_old_rule_snapshot_preserved_and_new_rule_is_not_reused(self):
+        with self.db.transaction() as c:
+            legacy = {'ruleVersion': 'video-evidence-v1.1', 'snapshotId': 'legacy', 'version': 1,
+                      'radar': [{'key': 'knowledge', 'value': 100}]}
+            c.execute('INSERT INTO student_portrait_snapshots VALUES (?,?,?,?,?,?,?)',
+                      ('legacy', 'demo-student', 1, '2026-10-31T00:00:00.000Z', 'video-evidence-v1.1', 'a'*64, json.dumps(legacy)))
+        current = self.learning.portrait('demo-student')
+        self.assertEqual(current['version'], 2)
+        self.assertEqual(current['ruleVersion'], 'learning-portrait-v2.0')
+        self.assertIsNone(current['radar'][0]['value'])
+        with self.db.connection() as c:
+            self.assertEqual(json.loads(c.execute("SELECT content_json FROM student_portrait_snapshots WHERE snapshot_id='legacy'").fetchone()[0]), legacy)
+
+    def test_active_day_uses_union_threshold_and_excludes_today(self):
+        from datetime import datetime
+        from backend.app.modules.student.service import LOCAL_TZ
+        midnight = int(datetime.fromtimestamp(self.clock / 1000, LOCAL_TZ).replace(hour=0, minute=0, second=0, microsecond=0).timestamp() * 1000)
+        rows = [dict(event_id='a', start_ms=midnight - DAY_MS, end_ms=midnight - DAY_MS + 600000),
+                dict(event_id='b', start_ms=midnight - DAY_MS, end_ms=midnight - DAY_MS + 600000),
+                dict(event_id='c', start_ms=midnight - 2 * DAY_MS, end_ms=midnight - 2 * DAY_MS + 599999),
+                dict(event_id='d', start_ms=midnight, end_ms=midnight + 600000)]
+        with patch.object(self.learning, 'rows', return_value=([], rows, set())):
+            current = self.learning.portrait('demo-student')
+        self.assertEqual(current['stats']['activeDays7'], 1)
+        self.assertEqual(current['stats']['studyDurationMs'], 1799999)
+
+    def test_plan_revision_generates_new_snapshot(self):
+        from backend.app.modules.student.portrait_rules import PortraitGateway
+        gateway = PortraitGateway()
+        plan = {'scope': 'student', 'revision': 'p1', 'startsOn': '2026-10-31',
+                'days': [{'date': '2026-10-31', 'targetMinutes': 30, 'revision': 'd1', 'coverageKnown': True}]}
+        gateway.get_plan = lambda student, now: plan
+        self.learning.portrait_gateway = gateway
+        before = self.learning.portrait('demo-student')
+        self.assertEqual(before['radar'][2]['value'], 0)
+        self.assertEqual(before['radar'][2]['status'], 'ready')
+        plan['revision'] = 'p2'
+        after = self.learning.portrait('demo-student')
+        self.assertEqual(after['version'], before['version'] + 1)
+        with self.db.connection() as c:
+            saved = json.loads(c.execute('SELECT content_json FROM student_portrait_snapshots WHERE snapshot_id=?', (before['snapshotId'],)).fetchone()[0])
+        self.assertEqual(saved['radar'][2]['planRevision'], 'p1')
 
     def test_time_union_boundaries(self):
         self.assertEqual(union_duration([(0, 10), (5, 20), (25, 30)], 7, 27), 15)
@@ -170,7 +227,7 @@ class LearningTests(unittest.TestCase):
             self.assertEqual(client.post('/api/evidence', json=event.model_dump(by_alias=True)).status_code, 202)
             own = client.get('/api/student/student-twin').json()
             with self.db.transaction() as c:
-                c.execute("INSERT INTO auth_users SELECT 'second-student','student2',role,name,salt,hash FROM auth_users WHERE id='demo-student'")
+                c.execute("INSERT INTO users SELECT 'second-student','student2',name,role,status,password_hash,password_salt,created_at_source,created_at,updated_at FROM users WHERE user_id='demo-student'")
             self.assertEqual(client.post('/api/auth/login', json={'username': 'student2', 'password': 'Student123!', 'role': 'student'}).status_code, 200)
             self.assertEqual(client.get('/api/student/evidence/e1').status_code, 404)
             self.assertEqual(client.get('/api/student/student-twin', params={'snapshotId': own['snapshotId']}).status_code, 404)
