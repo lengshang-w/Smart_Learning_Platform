@@ -1,8 +1,14 @@
-# 智能学习助手：资源库流程
+# 智能学习助手：专业知识库＋资源库双 RAG
 
-本轮仅实现资源库，不接入专业知识库，不建 ANN/HNSW 索引，不生成 `RAG.log` 或其他检索日志。
+专业知识库构建入口为 `python mycode/construct.py`，安装、两阶段流程、断点恢复和产物说明见 [CONSTRUCT.md](CONSTRUCT.md)。下文介绍双库问答入口 `main.py`。
 
-流程：读取发布视频 JSON → 用五个指定字段构造嵌入文本 → Qwen3 Embedding 生成归一化向量 → Qwen 分解学习需求 → 各需求独立全量遍历计算余弦相似度 → Top-K/阈值过滤 → 去重汇总 → Qwen 结合内置提示词和少样本生成解答与推荐 → 从原 JSON 回填推荐元数据。
+默认读取现有 `knowledge_base/knowledge.txt` 和 `published_video.example.json`。不会重新解析 PDF，也不会改写已构建的知识库正文。
+
+流程：按空行读取知识段 → 图片真实输入视觉模型并转为文字 → 为公式与表格补充中文解释 → Qwen3 Embedding 生成知识向量；资源库仍只嵌入五个指定字段。两个库均保存归一化向量，每次查询全量遍历计算余弦相似度，不构建 HNSW 索引。
+
+提问流程：结合对话历史拆分子问题 → 每个子问题分别检索专业知识库 → 汇总知识并提炼知识点及学习需求 → 每个学习需求分别检索资源库 → 两库结果、原问题、子问题与内置提示词一并交给 Qwen → 返回解答与资源推荐 → 追加 `RAG.log`。每次完整问答通常调用三次聊天模型。
+
+HTML 无需修改，接口仍返回 `question`、`answer`、`recommendations`。知识库依据通过回答中的 `[knowledge_id]` 标注，完整知识与检索过程可在日志中查看。
 
 ## 1. 创建环境
 
@@ -51,7 +57,7 @@ Copy-Item mycode/config.example.py mycode/config.py
 python mycode/main.py
 ```
 
-首次会自动下载 Embedding 模型并构造资源向量，然后进入交互提问模式。输入 `exit`、`quit` 或 `退出` 结束。首次下载约需 1.2 GB 模型权重，耗时取决于网络；CPU 也可执行向量化。
+首次会下载 Embedding 模型，增补知识语义说明并生成双库向量，然后进入交互提问模式。首次图片/公式预处理会调用配置的百炼 API；逐段缓存支持失败后重新运行继续。已有缓存时不重复调用。输入 `exit`、`quit` 或 `退出` 结束。模型权重约需 1.2 GB，耗时取决于网络；CPU 也可执行向量化。
 
 单次提问：
 
@@ -69,7 +75,7 @@ python mycode/main.py --embed-only --rebuild
 python mycode/main.py --resources mycode/your_resources.json --question "如何用初等行变换求逆矩阵？"
 ```
 
-可选保存最终结果（不包含检索过程）：
+可选另存最终结果（检索过程始终追加至 `mycode/RAG.log`）：
 
 ```powershell
 python mycode/main.py -q "如何求逆矩阵？" --output mycode/answer.local.json
@@ -93,7 +99,7 @@ python mycode/main.py --web
 
 问答接口为 `POST /api/chat`，JSON 请求包含 `question` 和可选 `history`（`role`、`content` 数组），返回现有的 `question`、`answer`、`recommendations`。问题最多 6000 字，每次追问传递最近 20 条有效历史消息（每条最多 6000 字）作为模型参考，检索仍使用本轮新生成的学习需求。回答完成后整段展示，当前不采用流式输出。模型在服务启动时加载一次，多个请求同时到达时会提示忙碌，避免重复占用模型。
 
-会话保存在当前浏览器的 `localStorage`，刷新后可以恢复；更换浏览器、端口或清除网站数据后不会共享历史。服务器不写入对话记录，处理追问时会将本轮问题及上述历史发送给配置的大模型接口。服务仅监听本机 `127.0.0.1`，用于本地开发演示。
+会话保存在当前浏览器的 `localStorage`，刷新后可以恢复；更换浏览器、端口或清除网站数据后不会共享历史。服务器将每次问题、拆分、检索结果及回答写入 `mycode/RAG.log`；处理追问时会将本轮问题及上述历史发送给配置的大模型接口。服务仅监听本机 `127.0.0.1`，用于本地开发演示。
 
 ### 百炼网络排查
 
@@ -116,7 +122,7 @@ teaching_roles, presentation_modes, video_id, vedio_id, segment_id
 
 每个需求独立检索 `top_k` 条，过滤低于 `min_score` 的候选；各需求第一名优先进入上下文，其余按相似度补齐至 `max_candidates`，同一分段只出现一次。模型最终仍会判断资源是否适合，无匹配资源时允许返回空推荐。默认阈值 `0.45` 是启动值，余弦分数不是概率，需要用真实问题验证并调整。
 
-`cache/` 保存资源向量 `.npz` 和人工可读的 `embedding_texts.json`；资源内容、模型标识、版本或嵌入配置变化会生成新缓存。缓存是普通向量矩阵，每次查询都会扫描全部资源。模型文件在 `models/` 下。若手动替换模型权重，请使用 `--rebuild`；生产环境可将 `model_revision` 固定为模型提交哈希。
+`cache/` 保存资源向量 `.npz` 和人工可读的 `embedding_texts.json`；资源内容、模型标识、版本或嵌入配置变化会生成新缓存。查询时全量遍历向量并计算余弦相似度，分别进行 Top-K 和阈值过滤。模型文件在 `models/` 下。若手动替换模型权重，请使用 `--rebuild`（会重新调用图片和公式预处理模型）；生产环境可将 `model_revision` 固定为模型提交哈希。
 
 ## 5. 验证
 
@@ -135,9 +141,35 @@ python -m unittest discover -s mycode/tests -v
 | `embedding.py` | 模型下载、last-token pooling、L2 归一化、向量缓存 |
 | `llm.py` | 百炼兼容接口、超时重试、JSON 校验及修复 |
 | `prompts.py` | 需求分解和最终回答提示词、少样本 |
-| `assistant.py` | 逐需求遍历检索、候选汇总、推荐校验 |
+| `assistant.py` | 子问题拆分、双库检索、候选汇总、推荐校验与日志 |
+| `knowledge_rag.py` | 知识段读取、图片转文字、公式说明和断点向量缓存 |
+| `retrieval.py` | 全量遍历检索与逐查询汇总 |
 | `main.py` | 命令行入口和交互提问 |
 | `index.html` | 原生聊天前端与浏览器会话历史 |
 | `web.py` | 本地网页服务、问答接口与请求校验 |
 
 实现参考：[Qwen Embedding 官方模型说明](https://huggingface.co/Qwen/Qwen3-Embedding-0.6B)、[Qwen3.8-Flash 官方模型说明](https://help.aliyun.com/en/model-studio/qwen3-8-flash)、[百炼 OpenAI 兼容接口](https://help.aliyun.com/zh/model-studio/compatibility-of-openai-with-dashscope)。
+
+## 双库配置与日志
+
+配置项（本地 `config.py` 与 `config.example.py` 均已补充）：
+
+| 配置 | 默认值／含义 |
+| --- | --- |
+| `knowledge_path` | `knowledge_base/knowledge.txt`，也可用 `--knowledge` 覆盖 |
+| `vision_model` | `qwen3.8-flash`，负责图片说明；`chat_model` 负责公式说明和问答 |
+| `knowledge_workers` | 4，预处理并发数，限流时可降为 1 |
+| `knowledge_top_k` / `knowledge_min_score` | 每子问题最多 1 条／最低 0.4 |
+| `max_knowledge_candidates` | 汇总最多 15 段，各子问题第一名优先 |
+| `rag_log_path` | `mycode/RAG.log` |
+
+知识 ID 根据原知识段内容生成，正文不变时保持稳定。图片路径保留在原文与诊断缓存中，嵌入输入只包含图片的文字说明，不包含路径。公式原文保持不变，再附加变量与数学意义的说明。知识查询使用专门的数学知识检索指令。
+
+`cache/knowledge_prepared/` 保存每段预处理结果，缓存键包含正文、图片内容、模型名及提示词；修改任一项会重新处理相关段。`cache/knowledge_embedding_texts.json` 可检查实际嵌入文本。向量缓存键包含嵌入输入与模型配置；超长知识段明确报错，不静默截断。
+
+`RAG.log` 使用 **JSON Lines**：每行一个完整 JSON 对象，每个问题一个单元，多次问答追加保存，不是顶层 JSON 数组。包含 `request_id`、`question`、`sub_questions`、`knowledge_hits`（完整原文、语义说明、分数）、`knowledge_points`、`learning_needs`、`resource_hits`、逐查询命中记录、最终回答和状态。失败记录保留已完成阶段与错误类型，不写 API Key 或请求头。
+
+资源日志的 `knowledge_id` 是同一向量空间内最接近该资源的本轮知识段（`knowledge_link_method=nearest_retrieved_knowledge`），仅用于诊断，不代表经人工确认的关联。无知识命中时为 `null`；`score` 是学习需求对资源的检索分数，`knowledge_match_score` 是资源与知识的关联分数。
+
+
+模型建议：现有 `qwen3.8-flash` 已支持图片理解，可直接用于教材插图转文字；复杂图表可评估 `qwen3.8-max`。这两者负责语义解释，实际向量生成继续使用已下载的 `Qwen/Qwen3-Embedding-0.6B`。参考 [Flash 官方规格](https://help.aliyun.com/zh/model-studio/qwen3-8-flash)、[视觉理解调用说明](https://help.aliyun.com/zh/model-studio/vision)、[Qwen3 Embedding 官方模型卡](https://huggingface.co/Qwen/Qwen3-Embedding-0.6B)。

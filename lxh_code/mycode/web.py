@@ -34,7 +34,7 @@ def create_server(assistant, port=8000):
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, format, *args):
-            # 不持久化学生提问或请求日志。
+            # HTTP 访问日志省略；问答过程由 assistant 写入 RAG.log。
             pass
 
         def reply(self, status, body, content_type="application/json; charset=utf-8"):

@@ -16,6 +16,13 @@ class Settings:
     api_key: str = API_KEY
     base_url: str = BASE_URL
     chat_model: str = CHAT_MODEL
+    knowledge_path: Path = ROOT / "knowledge_base" / "knowledge.txt"
+    rag_log_path: Path = ROOT / "RAG.log"
+    vision_model: str = CHAT_MODEL
+    knowledge_workers: int = 4  # 图片/公式预处理并发数，可设为 1
+    knowledge_top_k: int = 1
+    knowledge_min_score: float = 0.4
+    max_knowledge_candidates: int = 15
     resource_path: Path = ROOT / "published_video.example.json"
     model_id: str = "Qwen/Qwen3-Embedding-0.6B"
     model_revision: str = "main"
@@ -46,6 +53,13 @@ class Settings:
                      "max_recommendations", "max_output_tokens"):
             if getattr(self, name) < 1:
                 raise ValueError(f"config.py 中 {name} 必须大于 0")
+        for name in ("knowledge_workers", "knowledge_top_k", "max_knowledge_candidates"):
+            if getattr(self, name) < 1:
+                raise ValueError(f"{name} 必须大于 0")
+        if self.max_knowledge_candidates < self.max_needs:
+            raise ValueError("max_knowledge_candidates 必须不小于 max_needs")
+        if not -1 <= self.knowledge_min_score <= 1:
+            raise ValueError("knowledge_min_score 必须在 [-1, 1] 内")
         if not -1 <= self.min_score <= 1:
             raise ValueError("min_score 必须在 [-1, 1] 内")
         if self.max_candidates < self.max_needs:
