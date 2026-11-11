@@ -32,6 +32,10 @@ async function selectCourse(id) { courseId.value = id; await loadProfile() }
 
 const participation = computed(() => profile.value?.participation)
 const completion = computed(() => profile.value?.completion)
+const averageDuration = computed(() => profile.value?.averageDurationMs)
+const chapters = computed(() => profile.value?.chapters || [])
+const sections = computed(() => profile.value?.sections || [])
+const chapterTitles = computed(() => Object.fromEntries((profile.value?.chapters || []).map(c => [c.chapterId, c.title])))
 const items = computed(() => profile.value?.items || [])
 const startedCount = computed(() => items.value.filter(i => i.started).length)
 const avgCompleted = computed(() => {
@@ -69,6 +73,12 @@ onMounted(async () => { await loadCourses(); await loadProfile() })
           <small>来源：B 课程名单 + A 学习事件</small>
         </section>
         <section class="panel metric-card">
+          <h3>平均学习时长</h3>
+          <strong>{{ averageDuration.ready ? minutes(averageDuration.value) + ' 分钟' : '—' }}</strong>
+          <p>{{ averageDuration.ready ? `名单学生人均 ${minutes(averageDuration.value)} 分钟` : `不可计算：${averageDuration.reason}` }}</p>
+          <small>名单学生总有效学习时长 / 当前有效成员数。</small>
+        </section>
+        <section class="panel metric-card">
           <h3>平均学习进度</h3>
           <strong>{{ completion.ready ? pct(completion.value) : '—' }}</strong>
           <p>{{ completion.ready ? `人均完成必学项 ${avgCompleted?.toFixed(1) ?? '—'} 项` : `不可计算：${completion.reason}` }}</p>
@@ -81,6 +91,22 @@ onMounted(async () => { await loadCourses(); await loadProfile() })
           <small>主动完成全部有效必学视频的学生占比。</small>
         </section>
       </div>
+
+      <section class="panel detail-panel">
+        <div class="section-heading"><h2>章级明细</h2><span>{{ chapters.length }} 章</span></div>
+        <div class="table-scroll">
+          <table v-if="chapters.length"><thead><tr><th>章</th><th>必学项</th><th>参与率</th><th>平均时长</th><th>平均进度</th></tr></thead><tbody><tr v-for="ch in chapters" :key="ch.chapterId"><td>{{ ch.title }}</td><td>{{ ch.requiredItemCount ?? '—' }}</td><td>{{ ch.participation.ready ? pct(ch.participation.value) : '—' }}</td><td>{{ ch.averageDurationMs.ready ? minutes(ch.averageDurationMs.value) + ' 分钟' : '—' }}</td><td>{{ ch.completion.ready ? pct(ch.completion.value) : '—' }}</td></tr></tbody></table>
+          <p v-else class="sub">暂无章级数据。</p>
+        </div>
+      </section>
+
+      <section class="panel detail-panel">
+        <div class="section-heading"><h2>小节级明细</h2><span>{{ sections.length }} 小节</span></div>
+        <div class="table-scroll">
+          <table v-if="sections.length"><thead><tr><th>章</th><th>小节</th><th>必学项</th><th>参与率</th><th>平均时长</th><th>平均进度</th></tr></thead><tbody><tr v-for="s in sections" :key="s.sectionId"><td>{{ chapterTitles[s.chapterId] || '—' }}</td><td>{{ s.title }}</td><td>{{ s.requiredItemCount ?? '—' }}</td><td>{{ s.participation.ready ? pct(s.participation.value) : '—' }}</td><td>{{ s.averageDurationMs.ready ? minutes(s.averageDurationMs.value) + ' 分钟' : '—' }}</td><td>{{ s.completion.ready ? pct(s.completion.value) : '—' }}</td></tr></tbody></table>
+          <p v-else class="sub">暂无小节级数据。</p>
+        </div>
+      </section>
 
       <section class="panel detail-panel">
         <div class="section-heading"><h2>学生明细</h2><span>{{ items.length }} 名学生</span></div>
@@ -100,7 +126,7 @@ onMounted(async () => { await loadCourses(); await loadProfile() })
 .course-bar { padding: 16px 20px; display: flex; gap: 16px; align-items: flex-end; margin-bottom: 18px; }
 .course-bar label { font-size: 13px; display: grid; gap: 8px; }
 .course-bar select { padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; font: inherit; min-width: 200px; background: white; color: var(--ink); }
-.metric-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.metric-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
 .metric-card { padding: 22px; }
 .metric-card h3 { font-size: 14px; font-weight: 500; color: var(--muted); margin: 0 0 14px; }
 .metric-card strong { font-size: 30px; display: block; }
