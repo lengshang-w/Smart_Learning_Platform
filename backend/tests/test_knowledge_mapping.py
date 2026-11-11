@@ -103,4 +103,4 @@ class KnowledgeMappingTests(unittest.TestCase):
             db.initialize()
             with db.connection() as c:
                 self.assertEqual(c.execute("SELECT knowledge_revision FROM courses WHERE course_id='c'").fetchone()[0],1)
-                self.assertEqual(c.execute('SELECT point_id FROM knowledge_points').fetchone()[0],'stable-id')
+                self.assertEqual(c.execute("SELECT point_id FROM knowledge_points WHERE course_id='c'").fetchone()[0],'stable-id')

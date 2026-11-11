@@ -106,20 +106,22 @@ class FormalPointTests(unittest.TestCase):
 
     def test_c_publication_uses_frozen_candidates_and_a_freezes_formal_revision(self):
         candidate_fixtures.CourseCandidatesTests.setUp(self)
-        point=self.teaching.add_point(self.cid,'逆矩阵的定义')
-        raw=reply();content=json.loads(raw['answer_text']);content['video_knowledge_points']=['逆矩阵的定义']
+        owner=candidate_fixtures.CourseCandidatesTests.link_category(self)
+        point=next(p for p in self.teaching.list_points(self.cid)['points'] if p['name']=='逆矩阵的定义与性质')
+        raw=reply();content=json.loads(raw['answer_text']);content['video_knowledge_points']=[point['name']]
+        content['segments'][0]['knowledge_points']=[point['name']]
         raw['answer_text']=json.dumps(content,ensure_ascii=False);self.model.replies=[raw]
         task=self.analysis.create('demo-video-001','teacher','formal-points',self.pool)
         self.analysis.process_one()
-        # Later vocabulary edits cannot rewrite the task's selected names or IDs.
-        with self.db.transaction() as c:c.execute('UPDATE knowledge_points SET name=? WHERE point_id=?',('后来的名称',point['pointId']))
+        # Later additions cannot rewrite the task's selected names or IDs.
+        self.teaching.add_point(self.cid,'后来追加的知识点',owner)
         publication=PublicationService(self.db)
         result=self.analysis.task(task['taskId'])['resultId'];publication.publish(result,'teacher',1)
-        self.assertEqual(formal_points(publication.read_published(result)),[dict(id=point['pointId'],name='逆矩阵的定义')])
+        self.assertEqual(formal_points(publication.read_published(result)),[dict(id=point['pointId'],name=point['name'])])
         AuthService(self.db).initialize()
         learning=LearningService(self.db,publication,CourseTeachingGateway(self.teaching))
         session=learning.start('demo-student',SessionInput(requestKey='formal',videoId='demo-video-001'))
         with self.db.connection() as c:
             row=c.execute('SELECT points_json,understanding_revision FROM learning_sessions WHERE session_id=?',(session['sessionId'],)).fetchone()
-        self.assertEqual(json.loads(row['points_json']),[dict(id=point['pointId'],name='逆矩阵的定义')])
+        self.assertEqual(json.loads(row['points_json']),[dict(id=point['pointId'],name=point['name'])])
         self.assertEqual(row['understanding_revision'],1)

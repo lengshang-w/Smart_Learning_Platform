@@ -36,7 +36,7 @@ async function refreshAnalysisConfig() {
   try {
     analysisConfig.value = await request('/analysis-config')
     if (!poolInitialized) {
-      selectedPool.value = analysisConfig.value.pools.find(p => p.source === 'course')?.poolId || ''
+      selectedPool.value = analysisConfig.value.pools.find(p => p.source === 'category')?.poolId || ''
       poolInitialized = true
     }
     if (selectedPool.value && !analysisConfig.value.pools.some(p => p.poolId === selectedPool.value)) selectedPool.value = ''

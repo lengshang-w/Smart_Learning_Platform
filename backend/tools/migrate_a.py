@@ -110,9 +110,11 @@ def audit(path):
         # Compare the other pre-existing tables, including B's requests and targets.
         excluded=set(TABLES)|set(TABLES.values())
         for name,rows in raw.items():
-            if name in excluded or name=='section_videos':
+            if name in excluded or name in ('section_videos','knowledge_points'):
                 continue
-            if name=='chapters':
+            if name=='courses':
+                rows=[{k:v for k,v in r.items() if k!='category_id'} for r in rows]
+            elif name=='chapters':
                 name='weeks'
                 rows=[{('week_id' if k=='chapter_id' else k):v for k,v in r.items()} for r in rows]
             elif name=='course_rosters':
@@ -135,11 +137,20 @@ def audit(path):
         if integrity!=['ok'] or foreign_keys:
             raise RuntimeError('Integrity or foreign key check failed; no automatic data deletion is allowed')
         versions=[r[0] for r in c.execute('SELECT version FROM schema_migrations ORDER BY version')]
-        return {'tables':result,'versions':versions,'integrity':'ok','foreignKeyViolations':0}
+        point_records = {
+            row['point_id']: fingerprint([{k: row[k] for k in ('name','sort_order','created_at','updated_at')}])['sha256']
+            for row in raw.get('knowledge_points', [])
+        }
+        result['knowledge_points'] = fingerprint(list(point_records.items()))
+        return {'tables':result,'versions':versions,'integrity':'ok','foreignKeyViolations':0,'pointRecords':point_records}
 
 
 def verify(before,after):
     for name,value in before['tables'].items():
+        if name == 'knowledge_points':
+            if any(after['pointRecords'].get(identifier) != digest for identifier, digest in before['pointRecords'].items()):
+                raise RuntimeError('Migration changed or removed existing knowledge points')
+            continue
         if after['tables'].get(name)!=value:
             raise RuntimeError(f'Migration changed existing data: {name}; inspect the backup and report')
 

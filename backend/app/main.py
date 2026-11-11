@@ -22,6 +22,7 @@ from .modules.resources.analysis import AnalysisService
 from .modules.resources.qwen import QwenClient
 from .modules.resources.publication import PublicationService
 from .modules.resources.playback import PlaybackService
+from .modules.resources.category import assign_test_category_owner
 from .modules.student.router import router as student_router
 from .modules.student.service import LearningService
 from .modules.student.enrollment import EnrollmentService
@@ -41,6 +42,7 @@ def create_app(settings: Settings | None = None, resource_store=None, analysis_c
         app.state.database = database
         app.state.auth_service = AuthService(database, secure=os.getenv('AUTH_SECURE_COOKIE', 'false').lower() == 'true')
         app.state.auth_service.initialize()
+        assign_test_category_owner(database)
         app.state.upload_service = UploadService(database, resource_store or OssStore())
         app.state.analysis_service = AnalysisService(database, app.state.upload_service.store, analysis_client or QwenClient())
         app.state.publication_service = PublicationService(database)

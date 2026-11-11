@@ -112,7 +112,7 @@ def unpublish_course(course_id: str, request: Request, user=Depends(teacher)):
 
 @router.post('/courses/{course_id}/points', status_code=201)
 def add_point(course_id: str, data: PointCreate, request: Request, user=Depends(teacher)):
-    return service(request).add_point(course_id, data.name)
+    return service(request).add_point(course_id, data.name, user['id'])
 
 
 @router.get('/videos/{video_id}/points')

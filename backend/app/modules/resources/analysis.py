@@ -32,11 +32,14 @@ class AnalysisService:
 
     def pools(self):
         with self.db.connection() as connection:
-            rows = connection.execute('SELECT pool_id,source,count(*) AS total FROM resource_knowledge_candidates GROUP BY pool_id,source').fetchall()
-            courses = connection.execute("SELECT c.course_id,c.name,c.knowledge_revision,count(p.point_id) AS total FROM courses c JOIN knowledge_points p USING(course_id) GROUP BY c.course_id ORDER BY c.created_at,c.course_id").fetchall()
-        return ([{'pool_id': 'course:' + r['course_id'], 'source': 'course', 'name': r['name'] + '课程知识点',
-                  'course_id': r['course_id'], 'knowledge_revision': r['knowledge_revision'], 'total': r['total']} for r in courses] +
-                [{**dict(row), 'name': '逆矩阵测试候选池' if row['pool_id'] == 'inverse-matrix-test-v1' else row['pool_id']} for row in rows])
+            rows = connection.execute(
+                'SELECT pool_id,source,count(*) AS total FROM resource_knowledge_candidates GROUP BY pool_id,source').fetchall()
+            categories = connection.execute("""SELECT c.category_id,c.knowledge_set_name,c.knowledge_revision,count(p.point_id) AS total
+                FROM course_categories c JOIN knowledge_points p USING(category_id)
+                GROUP BY c.category_id ORDER BY c.created_at,c.category_id""").fetchall()
+        return ([{**dict(row), 'name': '逆矩阵测试候选池' if row['pool_id'] == 'inverse-matrix-test-v1' else row['pool_id']} for row in rows] +
+                [{'pool_id': 'category:' + row['category_id'], 'source': 'category', 'name': row['knowledge_set_name'],
+                  'category_id': row['category_id'], 'knowledge_revision': row['knowledge_revision'], 'total': row['total']} for row in categories])
 
     def create(self, video_id, user_id, request_key, pool_id=None, confirm_reanalysis=False):
         if not isinstance(request_key, str) or not 1 <= len(request_key) <= 128:
@@ -60,18 +63,26 @@ class AnalysisService:
             has_task = connection.execute('SELECT 1 FROM video_analysis_tasks WHERE video_id=?', (video_id,)).fetchone()
             if has_result:
                 raise UploadError('VIDEO_HAS_UNDERSTANDING', '该视频已有理解草稿，请查看并审核', 409)
-            points, candidate_source, candidate_course_id, knowledge_revision = [], None, None, None
+            points, candidate_source, candidate_category_id, knowledge_revision = [], None, None, None
             if pool_id and pool_id.startswith('course:'):
-                candidate_course_id = pool_id[len('course:'):]
-                course = connection.execute('SELECT name,knowledge_revision FROM courses WHERE course_id=?', (candidate_course_id,)).fetchone()
-                if not course:
-                    raise UploadError('POOL_NOT_FOUND', '课程知识点组不存在', 404)
-                rows = connection.execute('SELECT point_id AS candidate_id,name FROM knowledge_points WHERE course_id=? ORDER BY sort_order,point_id', (candidate_course_id,)).fetchall()
+                course = connection.execute('SELECT category_id FROM courses WHERE course_id=?', (pool_id[len('course:'):],)).fetchone()
+                if not course or not course['category_id']:
+                    raise UploadError('POOL_NOT_FOUND', '课程尚未关联类别知识点集，请刷新候选组', 404)
+                pool_id = 'category:' + course['category_id']
+            if pool_id and pool_id.startswith('category:'):
+                candidate_category_id = pool_id[len('category:'):]
+                if candidate_category_id != video['category_id']:
+                    raise UploadError('CATEGORY_MISMATCH', '知识点集必须属于视频所在类别', 409)
+                category = connection.execute("""SELECT knowledge_revision FROM course_categories
+                    WHERE category_id=?""", (candidate_category_id,)).fetchone()
+                if not category:
+                    raise UploadError('POOL_NOT_FOUND', '类别知识点集不存在', 404)
+                rows = connection.execute('SELECT point_id AS candidate_id,name FROM knowledge_points WHERE category_id=? ORDER BY sort_order,point_id', (candidate_category_id,)).fetchall()
                 if not rows:
-                    raise UploadError('POOL_EMPTY', '该课程尚无知识点，请先新增知识点')
+                    raise UploadError('POOL_EMPTY', '该类别尚无知识点，请先新增知识点')
                 points = [dict(row) for row in rows]
-                candidate_source = 'course'
-                knowledge_revision = course['knowledge_revision']
+                candidate_source = 'category'
+                knowledge_revision = category['knowledge_revision']
             elif pool_id:
                 rows = connection.execute('SELECT candidate_id,name FROM resource_knowledge_candidates WHERE pool_id=? ORDER BY sort_order', (pool_id,)).fetchall()
                 if not rows:
@@ -81,7 +92,7 @@ class AnalysisService:
             labels = load_labels()
             snapshot = {
                 'pool_id': pool_id, 'knowledge_points': [row['name'] for row in points],
-                'knowledge_candidates': points, 'candidate_source': candidate_source, 'candidate_course_id': candidate_course_id, 'candidate_knowledge_revision': knowledge_revision,
+                'knowledge_candidates': points, 'candidate_source': candidate_source, 'candidate_category_id': candidate_category_id, 'candidate_knowledge_revision': knowledge_revision,
                 'teaching_roles': labels['teaching_roles'], 'presentation_modes': labels['presentation_modes'],
                 'labels_version': labels['version'], 'prompt_version': PROMPT_VERSION, 'max_labels_per_field': 2, 'max_video_knowledge_points': 3,
                 'duration_ms': video['duration_ms'], 'category_id': video['category_id'],
