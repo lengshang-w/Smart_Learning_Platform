@@ -47,6 +47,25 @@ class CourseProgressTests(unittest.TestCase):
         self.assertEqual(own['requiredItemCount'],2)
         self.assertEqual(self.learning.home('demo-student')['courses'][0]['completion']['value'],1)
 
+    def test_chapter_section_aggregates_and_average_duration(self):
+        for student in ('demo-student','s2'):
+            for sid in self.sids:self.complete(student,sid)
+        self.complete('s3',self.sids[0])
+        value=self.learning.course_progress(self.cid)
+        self.assertTrue(value['averageDurationMs']['ready'])
+        self.assertEqual(value['averageDurationMs']['value'],0)
+        self.assertEqual(len(value['chapters']),1)
+        chapter=value['chapters'][0]
+        self.assertEqual(chapter['chapterId'],self.wid)
+        self.assertEqual(chapter['requiredItemCount'],2)
+        self.assertEqual(chapter['participation']['value'],.75)
+        self.assertEqual(chapter['completion']['value'],.625)
+        self.assertEqual(len(value['sections']),2)
+        first=value['sections'][0]
+        self.assertEqual(first['sectionId'],self.sids[0])
+        self.assertEqual(first['requiredItemCount'],1)
+        self.assertEqual(first['completion']['value'],.75)
+
     def test_membership_change_preserves_facts_and_filters_invalid_ids(self):
         self.complete('demo-student',self.sids[0])
         from fastapi import HTTPException

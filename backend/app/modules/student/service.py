@@ -379,10 +379,12 @@ class LearningService:
                 f.source_event_id AS completion_event FROM learning_events e JOIN learning_sessions s USING(session_id)
                 LEFT JOIN learning_completions f ON f.source_event_id=e.event_id AND f.student_id=s.student_id
                 WHERE s.course_id=? AND s.source='course' ''',(course_id,))]
-            all_intervals = [dict(r) for r in c.execute('''SELECT s.student_id,i.start_ms,i.end_ms FROM learning_intervals i
+            all_intervals = [dict(r) for r in c.execute('''SELECT s.student_id,s.section_id,i.start_ms,i.end_ms FROM learning_intervals i
                 JOIN learning_events e USING(event_id) JOIN learning_sessions s USING(session_id)
                 WHERE s.course_id=? AND s.source='course' ''',(course_id,))]
             names = {r['id']: r['name'] for r in c.execute("SELECT user_id AS id,name FROM users WHERE role='student'")}
+            chapter_rows = [dict(r) for r in c.execute('SELECT chapter_id,title FROM chapters WHERE course_id=? ORDER BY sort_order,chapter_id',(course_id,))]
+            section_rows = [dict(r) for r in c.execute('SELECT section_id,chapter_id,title FROM sections WHERE course_id=? ORDER BY chapter_id,sort_order,section_id',(course_id,))]
         scope_revision = digest({'course': course_id, 'version': context.get('courseVersion'), 'status': status,
                                  'required': sorted((r['section_id'],r['video_id']) for r in required)})
         items = []
@@ -403,7 +405,51 @@ class LearningService:
                 'quiz': metric(reason='测验本周暂缓')})
         mean = sum(i['completion']['value'] for i in items)/len(items) if supported and items else None
         fully = sum(i['completedRequiredItems']==len(required) for i in items) if supported else None
+        average_duration = sum(i['studyDurationMs'] for i in items)/len(items) if items else None
         missing = reason or ('课程名单未配置' if roster is None else '课程名单为空')
+
+        facts_by_student, started_sections = {}, {}
+        for e in all_events:
+            if e['completion_event']:
+                facts_by_student.setdefault(e['student_id'], set()).add((e['section_id'], e['video_id']))
+            started_sections.setdefault(e['student_id'], set()).add(e['section_id'])
+        section_intervals = {}
+        for r in all_intervals:
+            section_intervals.setdefault(r['student_id'], {}).setdefault(r['section_id'], []).append((r['start_ms'], r['end_ms']))
+
+        def scope(section_ids):
+            section_ids = set(section_ids)
+            if roster is None:
+                return {'participation': metric(None, '课程名单未配置'), 'averageDurationMs': metric(None, '课程名单未配置'),
+                        'completion': metric(None, '课程名单未配置'), 'requiredItemCount': None}
+            if not roster_ids:
+                return {'participation': metric(None, '课程名单为空'), 'averageDurationMs': metric(None, '课程名单为空'),
+                        'completion': metric(None, '课程名单为空'), 'requiredItemCount': None}
+            req = [r for r in required if r['section_id'] in section_ids]
+            starts = sum(1 for sid in roster_ids if started_sections.get(sid, set()) & section_ids)
+            durations = [union_duration([iv for sec in section_ids for iv in section_intervals.get(sid, {}).get(sec, [])]) for sid in roster_ids]
+            if req:
+                comps = []
+                for sid in roster_ids:
+                    facts = facts_by_student.get(sid, set())
+                    done = sum((r['section_id'], r['video_id']) in facts for r in req)
+                    comps.append(done / len(req))
+                completion = metric(sum(comps) / len(comps), '')
+            else:
+                completion = metric(None, '暂无有效必学视频')
+            return {'participation': metric(starts / len(roster_ids), ''),
+                    'averageDurationMs': metric(sum(durations) / len(durations), ''),
+                    'completion': completion, 'requiredItemCount': len(req)}
+
+        chapters = []
+        for row in chapter_rows:
+            sids = [s['section_id'] for s in section_rows if s['chapter_id'] == row['chapter_id']]
+            chapters.append({'chapterId': row['chapter_id'], 'title': row['title'], **scope(sids)})
+        sections = []
+        for row in section_rows:
+            sections.append({'sectionId': row['section_id'], 'chapterId': row['chapter_id'], 'title': row['title'],
+                             **scope([row['section_id']])})
+
         return {'courseId': course_id, 'courseStatus': status, 'courseVersion': context.get('courseVersion'),
                 'scopeRevision': scope_revision, 'computedAt': iso(self.now()), 'ruleVersion': 'required-video-progress-v1',
                 'requiredItemCount': len(required) if raw is not None else None,
@@ -411,6 +457,8 @@ class LearningService:
                 'participation': metric(sum(i['started'] for i in items)/len(items) if items else None, '' if items else missing),
                 'completion': metric(mean,'' if mean is not None else missing),
                 'averageProgress': metric(mean,'' if mean is not None else missing),
+                'averageDurationMs': metric(average_duration, '' if items else missing),
                 'fullyCompletedCount': fully if supported and items else None,
                 'fullyCompletedRate': metric(fully/len(items) if supported and items else None,'' if supported and items else missing),
+                'chapters': chapters, 'sections': sections,
                 'quiz': metric(reason='测验本周暂缓'), 'items': items}
