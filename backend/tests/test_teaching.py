@@ -17,12 +17,16 @@ from backend.app.modules.teaching.router import router as teaching_router
 from backend.app.modules.teaching.service import TeachingService
 
 
-def seed_video(db, video_id, title='正式视频', published=False):
+def seed_video(db, video_id, title='正式视频', published=False, category_id=None):
     """Insert a videos row; optionally a fully trigger-compliant published result."""
     now = utc_now()
     with db.transaction() as c:
-        c.execute('INSERT INTO videos (video_id,title,course_id,oss_bucket,oss_object_key,file_sha256,size_bytes,duration_ms,media_info_json,uploaded_by,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
-                  (video_id, title, None, 'bucket', f'videos/{video_id}.mp4', 'a' * 64, 1024, 60000, '{}', 'teacher-id', now, now))
+        if category_id is None:
+            c.execute('INSERT INTO videos (video_id,title,course_id,oss_bucket,oss_object_key,file_sha256,size_bytes,duration_ms,media_info_json,uploaded_by,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
+                      (video_id, title, None, 'bucket', f'videos/{video_id}.mp4', 'a' * 64, 1024, 60000, '{}', 'teacher-id', now, now))
+        else:
+            c.execute('INSERT INTO videos (video_id,title,course_id,category_id,oss_bucket,oss_object_key,file_sha256,size_bytes,duration_ms,media_info_json,uploaded_by,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                      (video_id, title, None, category_id, 'bucket', f'videos/{video_id}.mp4', 'a' * 64, 1024, 60000, '{}', 'teacher-id', now, now))
         if published:
             task_id, call_id, result_id = f'{video_id}-task', f'{video_id}-call', f'{video_id}-result'
             c.execute('INSERT INTO video_analysis_tasks (task_id,video_id,request_key,requested_by,trigger_type,input_snapshot_json,status,created_at) VALUES (?,?,?,?,?,?,?,?)',

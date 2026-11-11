@@ -80,7 +80,7 @@ class DatabaseTests(unittest.TestCase):
             self.assertEqual(connection.execute("SELECT count(*) FROM videos").fetchone()[0], 1)
             self.assertEqual(connection.execute("SELECT title FROM videos").fetchone()[0], "user edit")
             self.assertEqual(connection.execute("SELECT course_id FROM videos").fetchone()[0], None)
-            self.assertEqual(connection.execute("SELECT count(*) FROM schema_migrations").fetchone()[0], 14)
+            self.assertEqual(connection.execute("SELECT count(*) FROM schema_migrations").fetchone()[0], 15)
         for directory in ("raw", "published", "logs"):
             self.assertTrue((self.settings.resources_path / directory).is_dir())
 
@@ -111,7 +111,7 @@ class DatabaseTests(unittest.TestCase):
             self.db.initialize(migrations)
         with self.db.connection() as connection:
             self.assertIsNone(connection.execute("SELECT name FROM sqlite_master WHERE name='should_rollback'").fetchone())
-            self.assertEqual(connection.execute("SELECT count(*) FROM schema_migrations").fetchone()[0], 14)
+            self.assertEqual(connection.execute("SELECT count(*) FROM schema_migrations").fetchone()[0], 15)
         new.unlink()
         (migrations / first.name).write_text(first.read_text(encoding="utf-8") + "\n-- changed\n", encoding="utf-8")
         with self.assertRaisesRegex(RuntimeError, "Applied migration changed"):

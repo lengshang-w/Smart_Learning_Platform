@@ -375,16 +375,26 @@ class LearningService:
                       '暂无有效必学视频' if not required else '包含暂不支持的必学类型' if not supported else '')
             roster_ids = sorted(set(roster or []))
             selected_ids = [s for s in roster_ids if only_student is None or s == only_student]
-            all_events = [dict(r) for r in c.execute('''SELECT e.event_id,s.student_id,s.video_id,s.section_id,
+            all_events = [dict(r) for r in c.execute('''SELECT e.event_id,s.student_id,s.video_id,s.section_id,s.session_id,s.opened_at,
                 f.source_event_id AS completion_event FROM learning_events e JOIN learning_sessions s USING(session_id)
                 LEFT JOIN learning_completions f ON f.source_event_id=e.event_id AND f.student_id=s.student_id
                 WHERE s.course_id=? AND s.source='course' ''',(course_id,))]
-            all_intervals = [dict(r) for r in c.execute('''SELECT s.student_id,s.section_id,i.start_ms,i.end_ms FROM learning_intervals i
+            all_intervals = [dict(r) for r in c.execute('''SELECT s.student_id,s.section_id,s.opened_at,i.start_ms,i.end_ms FROM learning_intervals i
                 JOIN learning_events e USING(event_id) JOIN learning_sessions s USING(session_id)
                 WHERE s.course_id=? AND s.source='course' ''',(course_id,))]
             names = {r['id']: r['name'] for r in c.execute("SELECT user_id AS id,name FROM users WHERE role='student'")}
             chapter_rows = [dict(r) for r in c.execute('SELECT chapter_id,title FROM chapters WHERE course_id=? ORDER BY sort_order,chapter_id',(course_id,))]
             section_rows = [dict(r) for r in c.execute('SELECT section_id,chapter_id,title FROM sections WHERE course_id=? ORDER BY chapter_id,sort_order,section_id',(course_id,))]
+        from ..quiz.service import QuizService
+        quiz = QuizService(self.db)
+        quiz_metrics = quiz.section_quiz_metrics(course_id, roster)
+        weak_points = quiz.knowledge_weak_points(course_id, roster) if roster else []
+        recent_cutoff = iso(self.now() - 7 * DAY_MS)
+        per_student_quiz = {}
+        for metric_row in quiz_metrics.values():
+            for student_id, attempt in quiz.latest_attempts(metric_row['quizId']).items():
+                if attempt['total_max_score']:
+                    per_student_quiz.setdefault(student_id, []).append(attempt['total_score'] / attempt['total_max_score'])
         scope_revision = digest({'course': course_id, 'version': context.get('courseVersion'), 'status': status,
                                  'required': sorted((r['section_id'],r['video_id']) for r in required)})
         items = []
@@ -398,11 +408,13 @@ class LearningService:
             items.append({'studentId': student_id, 'name': names.get(student_id,student_id), 'started': bool(rows),
                 'videoCount': len({e['video_id'] for e in rows}),
                 'studyDurationMs': union_duration([(r['start_ms'],r['end_ms']) for r in all_intervals if r['student_id']==student_id]),
+                'recent7DurationMs': union_duration([(r['start_ms'],r['end_ms']) for r in all_intervals
+                                                     if r['student_id']==student_id and r.get('opened_at') and r['opened_at'] >= recent_cutoff]),
                 'completion': metric(done/len(required) if supported else None,reason),
                 'completedRequiredItems': done if supported else None, 'requiredItemCount': len(required) if raw is not None else None,
                 'requiredItems': details, 'pendingItems': [d for d in details if not d['completed']],
                 'completedItems': [{'sectionId': s, 'videoId': v} for s,v in sorted(facts)],
-                'quiz': metric(reason='测验本周暂缓')})
+                'quiz': metric(sum(per_student_quiz.get(student_id, [])) / len(per_student_quiz[student_id]) if per_student_quiz.get(student_id) else None, '暂无有效测验成绩' if not per_student_quiz.get(student_id) else '')})
         mean = sum(i['completion']['value'] for i in items)/len(items) if supported and items else None
         fully = sum(i['completedRequiredItems']==len(required) for i in items) if supported else None
         average_duration = sum(i['studyDurationMs'] for i in items)/len(items) if items else None
@@ -416,6 +428,10 @@ class LearningService:
         section_intervals = {}
         for r in all_intervals:
             section_intervals.setdefault(r['student_id'], {}).setdefault(r['section_id'], []).append((r['start_ms'], r['end_ms']))
+        recent_section_intervals = {}
+        for r in all_intervals:
+            if r.get('opened_at') and r['opened_at'] >= recent_cutoff:
+                recent_section_intervals.setdefault(r['student_id'], {}).setdefault(r['section_id'], []).append((r['start_ms'], r['end_ms']))
 
         def scope(section_ids):
             section_ids = set(section_ids)
@@ -428,6 +444,9 @@ class LearningService:
             req = [r for r in required if r['section_id'] in section_ids]
             starts = sum(1 for sid in roster_ids if started_sections.get(sid, set()) & section_ids)
             durations = [union_duration([iv for sec in section_ids for iv in section_intervals.get(sid, {}).get(sec, [])]) for sid in roster_ids]
+            recent = [union_duration([iv for sec in section_ids for iv in recent_section_intervals.get(sid, {}).get(sec, [])]) for sid in roster_ids]
+            quizzes = [quiz_metrics[sid] for sid in section_ids if sid in quiz_metrics]
+            scored = [q['scoreRate'] for q in quizzes if q['scoreRate'] is not None]
             if req:
                 comps = []
                 for sid in roster_ids:
@@ -439,26 +458,62 @@ class LearningService:
                 completion = metric(None, '暂无有效必学视频')
             return {'participation': metric(starts / len(roster_ids), ''),
                     'averageDurationMs': metric(sum(durations) / len(durations), ''),
-                    'completion': completion, 'requiredItemCount': len(req)}
+                    'recent7DurationMs': metric(sum(recent) / len(recent), ''),
+                    'completion': completion, 'requiredItemCount': len(req),
+                    'quizScoreRate': metric(sum(scored) / len(scored) if scored else None, '暂无有效测验成绩' if not scored else ''),
+                    'quizCoverage': metric(len(scored) / len(quizzes) if quizzes else None, '暂无已发布测验' if not quizzes else ''),
+                    'quizPublishedCount': len(quizzes), 'quizScoredCount': len(scored)}
 
         chapters = []
         for row in chapter_rows:
             sids = [s['section_id'] for s in section_rows if s['chapter_id'] == row['chapter_id']]
             chapters.append({'chapterId': row['chapter_id'], 'title': row['title'], **scope(sids)})
+        latest_by_section = {sid: quiz.latest_attempts(m['quizId']) for sid, m in quiz_metrics.items()}
+
+        def section_detail(sid):
+            base = scope([sid])
+            req = [r for r in required if r['section_id'] == sid]
+            rows = [e for e in all_events if e['section_id'] == sid]
+            latest = latest_by_section.get(sid, {})
+            students = []
+            for student_id in roster_ids:
+                evs = [e for e in rows if e['student_id'] == student_id]
+                facts = {(e['section_id'], e['video_id']) for e in evs if e['completion_event']}
+                done = sum((r['section_id'], r['video_id']) in facts for r in req)
+                attempt = latest.get(student_id)
+                quiz_rate = attempt['total_score'] / attempt['total_max_score'] if attempt and attempt['total_max_score'] else None
+                students.append({'studentId': student_id, 'name': names.get(student_id, student_id), 'started': bool(evs),
+                                 'studyDurationMs': union_duration([(r['start_ms'], r['end_ms']) for r in all_intervals
+                                                                    if r['student_id'] == student_id and r['section_id'] == sid]),
+                                 'completion': metric(done / len(req) if req else None, '暂无必学视频'),
+                                 'quizScoreRate': metric(quiz_rate, '暂无有效测验成绩' if quiz_rate is None else '')})
+            dates = {e['opened_at'][:10] for e in rows if e.get('opened_at')}
+            last = max((e['opened_at'] for e in rows if e.get('opened_at')), default=None)
+            sessions = {e['session_id'] for e in rows}
+            return {**base, 'activity': {'activeDays': len(dates), 'lastActiveAt': last, 'sessionCount': len(sessions)}, 'students': students}
+
         sections = []
         for row in section_rows:
             sections.append({'sectionId': row['section_id'], 'chapterId': row['chapter_id'], 'title': row['title'],
-                             **scope([row['section_id']])})
+                             **section_detail(row['section_id'])})
 
+        course_scope = scope([s['section_id'] for s in section_rows]) if section_rows else {}
+        recent7_average = sum(i['recent7DurationMs'] for i in items)/len(items) if items else None
         return {'courseId': course_id, 'courseStatus': status, 'courseVersion': context.get('courseVersion'),
-                'scopeRevision': scope_revision, 'computedAt': iso(self.now()), 'ruleVersion': 'required-video-progress-v1',
+                'scopeRevision': scope_revision, 'computedAt': iso(self.now()), 'ruleVersion': 'required-video-progress-v2',
                 'requiredItemCount': len(required) if raw is not None else None,
                 'excludedRequiredCount': context.get('excludedRequiredCount',0), 'studentCount': len(items),
                 'participation': metric(sum(i['started'] for i in items)/len(items) if items else None, '' if items else missing),
                 'completion': metric(mean,'' if mean is not None else missing),
                 'averageProgress': metric(mean,'' if mean is not None else missing),
                 'averageDurationMs': metric(average_duration, '' if items else missing),
+                'recent7AverageDurationMs': metric(recent7_average, '' if items else missing),
+                'quizScoreRate': course_scope.get('quizScoreRate', metric(None, '暂无已发布测验')),
+                'quizCoverage': course_scope.get('quizCoverage', metric(None, '暂无已发布测验')),
+                'quizPublishedCount': course_scope.get('quizPublishedCount', 0),
+                'quizScoredCount': course_scope.get('quizScoredCount', 0),
+                'knowledgeWeakPoints': weak_points,
                 'fullyCompletedCount': fully if supported and items else None,
                 'fullyCompletedRate': metric(fully/len(items) if supported and items else None,'' if supported and items else missing),
                 'chapters': chapters, 'sections': sections,
-                'quiz': metric(reason='测验本周暂缓'), 'items': items}
+                'quiz': course_scope.get('quizScoreRate', metric(None, '暂无已发布测验')), 'items': items}

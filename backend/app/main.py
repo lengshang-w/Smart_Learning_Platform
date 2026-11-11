@@ -31,6 +31,8 @@ from .modules.teaching.router import router as teaching_router
 from .modules.teaching.service import TeachingService
 from .modules.teaching.gateway import CourseTeachingGateway
 from .modules.teaching.errors import TeachingError
+from .modules.quiz.router import router as quiz_router
+from .modules.quiz.service import QuizService
 
 
 def create_app(settings: Settings | None = None, resource_store=None, analysis_client=None, start_worker=True, teaching_gateway=None, portrait_gateway=None) -> FastAPI:
@@ -53,6 +55,7 @@ def create_app(settings: Settings | None = None, resource_store=None, analysis_c
             raise ValueError('STUDY_TARGET_MINUTES must be positive and at most 1440, or blank')
         teaching_service = TeachingService(database)
         app.state.teaching_service = teaching_service
+        app.state.quiz_service = QuizService(database)
         app.state.enrollment_service = EnrollmentService(database, teaching_service)
         app.state.learning_plan_service = LearningPlanService(database)
         gateway = teaching_gateway or CourseTeachingGateway(teaching_service)
@@ -73,6 +76,7 @@ def create_app(settings: Settings | None = None, resource_store=None, analysis_c
     app.include_router(playback_router)
     app.include_router(student_router)
     app.include_router(teaching_router)
+    app.include_router(quiz_router)
 
     @app.middleware('http')
     async def api_policy(request: Request, call_next):
