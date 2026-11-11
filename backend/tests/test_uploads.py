@@ -67,7 +67,7 @@ class UploadTests(unittest.TestCase):
             row = connection.execute('SELECT * FROM videos').fetchone()
             self.assertEqual(row['uploaded_by'], 'teacher-id')
             self.assertIsNone(row['course_id'])
-            self.assertEqual(connection.execute('SELECT count(*) FROM analysis_tasks').fetchone()[0], 0)
+            self.assertEqual(connection.execute('SELECT count(*) FROM video_analysis_tasks').fetchone()[0], 0)
         with self.assertRaises(UploadError) as caught:
             self.upload()
         self.assertEqual(caught.exception.code, 'DUPLICATE_FILE')

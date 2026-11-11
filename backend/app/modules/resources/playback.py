@@ -11,7 +11,7 @@ class PlaybackService:
             raise UploadError('INVALID_RESOURCE_ID', '请指定一个视频 ID 或片段 ID')
         with self.db.connection() as connection:
             query = '''SELECT r.result_id,v.video_id,v.oss_bucket,v.oss_object_key
-                FROM video_results r JOIN videos v USING(video_id) WHERE r.review_status='published' '''
+                FROM video_understandings r JOIN videos v USING(video_id) WHERE r.review_status='published' '''
             rows = connection.execute(query + ('AND v.video_id=?' if video_id is not None else 'ORDER BY r.result_id'),
                                       (video_id,) if video_id is not None else ()).fetchall()
         segment = None

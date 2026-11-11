@@ -21,7 +21,7 @@ class DatabaseTests(unittest.TestCase):
         seed_demo(self.db)
 
     def task(self, connection, task="t1", video="demo-video-001", key=None):
-        connection.execute("""INSERT INTO analysis_tasks
+        connection.execute("""INSERT INTO video_analysis_tasks
             (task_id, video_id, request_key, requested_by, trigger_type,
              input_snapshot_json, created_at) VALUES (?, ?, ?, 'teacher', 'initial', '{}', ?)""",
             (task, video, key or task, utc_now()))
@@ -34,8 +34,8 @@ class DatabaseTests(unittest.TestCase):
 
     def result(self, connection, result="r1", task="t1", call="c1", video="demo-video-001"):
         now = utc_now()
-        connection.execute("""INSERT INTO video_results
-            (result_id, video_id, task_id, source_call_id, content_json, updated_by,
+        connection.execute("""INSERT INTO video_understandings
+            (result_id, video_id, source_task_id, source_call_id, content_json, updated_by,
              created_at, updated_at) VALUES (?, ?, ?, ?, '{"segments": []}', 'teacher', ?, ?)""",
             (result, video, task, call, now, now))
 
@@ -43,11 +43,11 @@ class DatabaseTests(unittest.TestCase):
         self.task(connection)
         self.call(connection)
         self.result(connection)
-        connection.execute("UPDATE analysis_tasks SET status='succeeded' WHERE task_id='t1'")
+        connection.execute("UPDATE video_analysis_tasks SET status='succeeded' WHERE task_id='t1'")
 
     def publish(self, connection):
-        connection.execute("UPDATE video_results SET review_status='publishing' WHERE result_id='r1'")
-        connection.execute("""UPDATE video_results SET review_status='published',
+        connection.execute("UPDATE video_understandings SET review_status='publishing' WHERE result_id='r1'")
+        connection.execute("""UPDATE video_understandings SET review_status='published',
             published_json_path='.runtime/resources/published/demo/r1.json',
             published_sha256=?, published_revision=revision, published_by='teacher',
             published_at=? WHERE result_id='r1'""", ("a" * 64, utc_now()))
@@ -80,7 +80,7 @@ class DatabaseTests(unittest.TestCase):
             self.assertEqual(connection.execute("SELECT count(*) FROM videos").fetchone()[0], 1)
             self.assertEqual(connection.execute("SELECT title FROM videos").fetchone()[0], "user edit")
             self.assertEqual(connection.execute("SELECT course_id FROM videos").fetchone()[0], None)
-            self.assertEqual(connection.execute("SELECT count(*) FROM schema_migrations").fetchone()[0], 10)
+            self.assertEqual(connection.execute("SELECT count(*) FROM schema_migrations").fetchone()[0], 11)
         for directory in ("raw", "published", "logs"):
             self.assertTrue((self.settings.resources_path / directory).is_dir())
 
@@ -111,7 +111,7 @@ class DatabaseTests(unittest.TestCase):
             self.db.initialize(migrations)
         with self.db.connection() as connection:
             self.assertIsNone(connection.execute("SELECT name FROM sqlite_master WHERE name='should_rollback'").fetchone())
-            self.assertEqual(connection.execute("SELECT count(*) FROM schema_migrations").fetchone()[0], 10)
+            self.assertEqual(connection.execute("SELECT count(*) FROM schema_migrations").fetchone()[0], 11)
         new.unlink()
         (migrations / first.name).write_text(first.read_text(encoding="utf-8") + "\n-- changed\n", encoding="utf-8")
         with self.assertRaisesRegex(RuntimeError, "Applied migration changed"):
@@ -123,12 +123,12 @@ class DatabaseTests(unittest.TestCase):
             self.call(connection)
             self.call(connection, "c2", number=2)
             self.result(connection, call="c2")
-            connection.execute("UPDATE analysis_tasks SET status='succeeded' WHERE task_id='t1'")
+            connection.execute("UPDATE video_analysis_tasks SET status='succeeded' WHERE task_id='t1'")
             self.task(connection, "t2")
-            connection.execute("UPDATE analysis_tasks SET trigger_type='reanalyze' WHERE task_id='t2'")
-            self.assertIsNone(connection.execute("SELECT previous_task_id FROM analysis_tasks WHERE task_id='t2'").fetchone()[0])
+            connection.execute("UPDATE video_analysis_tasks SET trigger_type='reanalyze' WHERE task_id='t2'")
+            self.assertIsNone(connection.execute("SELECT previous_task_id FROM video_analysis_tasks WHERE task_id='t2'").fetchone()[0])
             self.assertEqual(connection.execute("SELECT count(*) FROM model_calls").fetchone()[0], 2)
-            self.assertEqual(connection.execute("SELECT count(*) FROM video_results").fetchone()[0], 1)
+            self.assertEqual(connection.execute("SELECT count(*) FROM video_understandings").fetchone()[0], 1)
             with self.assertRaises(sqlite3.IntegrityError):
                 self.task(connection, "t3")
             with self.assertRaises(sqlite3.IntegrityError):
@@ -144,9 +144,9 @@ class DatabaseTests(unittest.TestCase):
                 with self.assertRaises(sqlite3.IntegrityError):
                     connection.execute(f"UPDATE videos SET {column}=?", (value,))
             with self.assertRaises(sqlite3.IntegrityError):
-                connection.execute("UPDATE analysis_tasks SET status='unknown'")
+                connection.execute("UPDATE video_analysis_tasks SET status='unknown'")
             with self.assertRaises(sqlite3.IntegrityError):
-                connection.execute("UPDATE analysis_tasks SET status='succeeded'")
+                connection.execute("UPDATE video_analysis_tasks SET status='succeeded'")
             with self.assertRaises(sqlite3.IntegrityError):
                 self.call(connection, task="missing")
 
@@ -160,23 +160,23 @@ class DatabaseTests(unittest.TestCase):
             with self.assertRaises(sqlite3.IntegrityError):
                 self.result(connection, "r3", "t2", "c2", video="missing")
             with self.assertRaises(sqlite3.IntegrityError):
-                connection.execute("UPDATE video_results SET source_call_id='c2'")
+                connection.execute("UPDATE video_understandings SET source_call_id='c2'")
 
     def test_publication_freezes_content_and_requires_complete_metadata(self):
         with self.db.transaction() as connection:
             self.completed_draft(connection)
             with self.assertRaises(sqlite3.IntegrityError):
-                connection.execute("UPDATE video_results SET content_json='{}'")
-            connection.execute("UPDATE video_results SET content_json='{}', revision=2")
-            connection.execute("UPDATE video_results SET review_status='publishing'")
+                connection.execute("UPDATE video_understandings SET content_json='{}'")
+            connection.execute("UPDATE video_understandings SET content_json='{}', revision=2")
+            connection.execute("UPDATE video_understandings SET review_status='publishing'")
             with self.assertRaises(sqlite3.IntegrityError):
-                connection.execute("UPDATE video_results SET content_json='{\"changed\":true}', revision=3")
+                connection.execute("UPDATE video_understandings SET content_json='{\"changed\":true}', revision=3")
             with self.assertRaises(sqlite3.IntegrityError):
-                connection.execute("UPDATE video_results SET review_status='published'")
+                connection.execute("UPDATE video_understandings SET review_status='published'")
             self.publish(connection)
-            self.assertEqual(connection.execute("SELECT published_revision=revision FROM video_results").fetchone()[0], 1)
-            for statement in ("UPDATE video_results SET revision=3", "DELETE FROM video_results",
-                              "UPDATE videos SET title='changed'", "UPDATE analysis_tasks SET status='queued'"):
+            self.assertEqual(connection.execute("SELECT published_revision=revision FROM video_understandings").fetchone()[0], 1)
+            for statement in ("UPDATE video_understandings SET revision=3", "DELETE FROM video_understandings",
+                              "UPDATE videos SET title='changed'", "UPDATE video_analysis_tasks SET status='queued'"):
                 with self.assertRaises(sqlite3.IntegrityError):
                     connection.execute(statement)
             with self.assertRaises(sqlite3.IntegrityError):
@@ -187,7 +187,7 @@ class DatabaseTests(unittest.TestCase):
             self.completed_draft(connection)
             self.task(connection, "t2")
             with self.assertRaises(sqlite3.IntegrityError):
-                connection.execute("UPDATE video_results SET review_status='publishing'")
+                connection.execute("UPDATE video_understandings SET review_status='publishing'")
 
 
 if __name__ == "__main__":

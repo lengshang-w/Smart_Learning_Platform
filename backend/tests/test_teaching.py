@@ -25,15 +25,15 @@ def seed_video(db, video_id, title='正式视频', published=False):
                   (video_id, title, None, 'bucket', f'videos/{video_id}.mp4', 'a' * 64, 1024, 60000, '{}', 'teacher-id', now, now))
         if published:
             task_id, call_id, result_id = f'{video_id}-task', f'{video_id}-call', f'{video_id}-result'
-            c.execute('INSERT INTO analysis_tasks (task_id,video_id,request_key,requested_by,trigger_type,input_snapshot_json,status,created_at) VALUES (?,?,?,?,?,?,?,?)',
+            c.execute('INSERT INTO video_analysis_tasks (task_id,video_id,request_key,requested_by,trigger_type,input_snapshot_json,status,created_at) VALUES (?,?,?,?,?,?,?,?)',
                       (task_id, video_id, f'{video_id}-rk', 'teacher-id', 'initial', '{}', 'queued', now))
             c.execute('INSERT INTO model_calls (call_id,task_id,call_no,model,prompt_version,request_snapshot_json,status,started_at) VALUES (?,?,?,?,?,?,?,?)',
                       (call_id, task_id, 1, 'fake', 'v1', '{}', 'succeeded', now))
-            c.execute('INSERT INTO video_results (result_id,video_id,task_id,source_call_id,schema_version,content_json,revision,review_status,updated_by,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
-                      (result_id, video_id, task_id, call_id, 1, '{}', 1, 'draft', 'teacher-id', now, now))
-            c.execute("UPDATE analysis_tasks SET status='succeeded',finished_at=? WHERE task_id=?", (now, task_id))
-            c.execute("UPDATE video_results SET review_status='publishing',publish_error=NULL WHERE result_id=?", (result_id,))
-            c.execute("UPDATE video_results SET review_status='published',published_json_path=?,published_sha256=?,published_revision=?,published_by=?,published_at=?,publish_error=NULL WHERE result_id=?",
+            c.execute('INSERT INTO video_understandings (result_id,video_id,source_task_id,source_call_id,schema_version,content_json,revision,review_status,updated_by,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
+                (result_id, video_id, task_id, call_id, 1, '{}', 1, 'draft', 'teacher-id', now, now))
+            c.execute("UPDATE video_analysis_tasks SET status='succeeded',finished_at=? WHERE task_id=?", (now, task_id))
+            c.execute("UPDATE video_understandings SET review_status='publishing',publish_error=NULL WHERE result_id=?", (result_id,))
+            c.execute("UPDATE video_understandings SET review_status='published',published_json_path=?,published_sha256=?,published_revision=?,published_by=?,published_at=?,publish_error=NULL WHERE result_id=?",
                       (f'.runtime/resources/published/{result_id}.json', 'b' * 64, 1, 'teacher-id', now, result_id))
 
 

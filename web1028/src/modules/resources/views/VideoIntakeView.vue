@@ -93,12 +93,12 @@ async function refreshTasks() {
   tasks.value = list.items; taskTotal.value = list.total
 }
 async function analyze(video) {
-  if (!window.confirm('分析会调用模型，可能产生费用；当前未配置费用估算，实际以服务商账单为准。已有草稿将保留，新结果不自动发布。继续？')) return
+  if (!window.confirm('分析会调用模型，可能产生费用；当前未配置费用估算，实际以服务商账单为准。分析成功后生成待审核草稿。继续？')) return
   analysisBusy.value = true
   if (!requestKeys.has(video.videoId)) requestKeys.set(video.videoId, crypto.randomUUID())
   try {
     await request(`/videos/${video.videoId}/analysis-tasks`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ requestKey: requestKeys.get(video.videoId), poolId: selectedPool.value || null, confirmReanalysis: true }) })
+      body: JSON.stringify({ requestKey: requestKeys.get(video.videoId), poolId: selectedPool.value || null }) })
     requestKeys.delete(video.videoId); taskPage.value = 1
     message.value = '分析任务已创建，关闭页面不影响后台执行。'; await refreshTasks()
   } catch (error) { message.value = error.message }

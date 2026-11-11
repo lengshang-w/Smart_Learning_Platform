@@ -86,7 +86,28 @@ def audit(path):
                     if new:row.pop('rule_version')
                 values.append(row)
             result[target]=fingerprint(values)
-        # Every other pre-existing table, including B/C, requests and targets, is unchanged.
+        # Compare C's logical records across the table rename and one-result selection.
+        if 'video_understandings' in raw:
+            raw['analysis_tasks'] = raw.pop('video_analysis_tasks')
+            raw['video_results'] = [
+                {('task_id' if key == 'source_task_id' else key): value for key, value in row.items()}
+                for row in raw.pop('video_understandings')
+            ]
+        elif 'video_results' in raw:
+            raw['video_results'] = [dict(row) for row in c.execute("""
+                SELECT result.* FROM video_results result JOIN (
+                    SELECT result_id, row_number() OVER (
+                        PARTITION BY video_id
+                        ORDER BY CASE review_status WHEN 'published' THEN 0 WHEN 'publishing' THEN 1 ELSE 2 END,
+                                 updated_at DESC, created_at DESC, result_id DESC
+                    ) AS priority FROM video_results
+                ) ranked USING (result_id) WHERE ranked.priority = 1
+            """)]
+        for row in raw.get('videos', []):
+            row.pop('category_id', None)
+            if row.get('original_filename') is None:
+                row.pop('original_filename', None)
+        # Compare the other pre-existing tables, including B's requests and targets.
         excluded=set(TABLES)|set(TABLES.values())
         for name,rows in raw.items():
             if name in excluded or name=='section_videos':

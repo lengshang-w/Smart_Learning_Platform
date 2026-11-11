@@ -37,16 +37,39 @@ class AMigrationTests(unittest.TestCase):
         self.db = Database(Settings(self.root, self.root / 'platform.sqlite3'))
         self.db.initialize(legacy)
         seed_demo(self.db)
-        seed_test_candidates(self.db)
         self.store = FakeStore()
-        analysis = AnalysisService(self.db, self.store, FakeModel())
+        # Generate a real publication in a separate current-schema DB, then
+        # insert its records through the old schema's state transitions.
+        fixture = Database(Settings(self.root, self.root / 'resource-fixture.sqlite3'))
+        fixture.initialize()
+        seed_demo(fixture)
+        seed_test_candidates(fixture)
+        analysis = AnalysisService(fixture, self.store, FakeModel())
         task = analysis.create('demo-video-001', 'teacher', 'legacy', 'inverse-matrix-test-v1')
         analysis.process_one()
         result_id=analysis.task(task['taskId'])['resultId']
-        with self.db.transaction() as c:
-            c.execute("UPDATE video_results SET revision=2,content_json=json_set(content_json,'$.segments[0].summary','迁移测试修订后的摘要') WHERE result_id=?",(result_id,))
+        with fixture.transaction() as c:
+            c.execute("UPDATE video_understandings SET revision=2,content_json=json_set(content_json,'$.segments[0].summary','迁移测试修订后的摘要') WHERE result_id=?",(result_id,))
+        PublicationService(fixture).publish(result_id, 'teacher', 2)
+        with fixture.connection() as source, self.db.transaction() as target:
+            task_row = dict(source.execute('SELECT * FROM video_analysis_tasks').fetchone())
+            call_row = dict(source.execute('SELECT * FROM model_calls').fetchone())
+            result_row = dict(source.execute('SELECT * FROM video_understandings').fetchone())
+            result_row['task_id'] = result_row.pop('source_task_id')
+            publication = {key: value for key, value in result_row.items() if key.startswith('published_')}
+            for table, row in (
+                ('analysis_tasks', {**task_row, 'status': 'running'}),
+                ('model_calls', call_row),
+                ('video_results', {**result_row, **dict.fromkeys(publication), 'review_status': 'draft'}),
+            ):
+                columns = ','.join(row)
+                placeholders = ','.join('?' for _ in row)
+                target.execute(f'INSERT INTO {table} ({columns}) VALUES ({placeholders})', tuple(row.values()))
+            target.execute("UPDATE analysis_tasks SET status='succeeded'")
+            target.execute("UPDATE video_results SET review_status='publishing'")
+            fields = ','.join(f'{key}=?' for key in publication)
+            target.execute(f"UPDATE video_results SET review_status='published',{fields}", tuple(publication.values()))
         self.publication = PublicationService(self.db)
-        self.publication.publish(result_id, 'teacher', 2)
         self.teaching = TeachingService(self.db)
         self.cid = self.teaching.create_course(NS(name='迁移课程', teacher='教师'), 'teacher')['courseId']
         # Construct genuine pre-upgrade B rows without using today's B schema/service.

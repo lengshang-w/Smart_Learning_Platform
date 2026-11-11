@@ -19,7 +19,7 @@ class ApplicationTests(unittest.TestCase):
                     response = client.get("/api/health")
                     self.assertEqual(response.status_code, 200)
                     self.assertEqual(response.json(), {
-                        "status": "ok", "database": "sqlite", "migrations": ["0001_resources", "0002_test_knowledge_candidates", "0003_auth_users", "0004_student_learning", "0005_teaching", "0006_knowledge_revision", "0007_student_enrollment", "0008_a_target_tables", "0009_chapters_section_videos", "0010_course_memberships"],
+                        "status": "ok", "database": "sqlite", "migrations": ["0001_resources", "0002_test_knowledge_candidates", "0003_auth_users", "0004_student_learning", "0005_teaching", "0006_knowledge_revision", "0007_student_enrollment", "0008_a_target_tables", "0009_chapters_section_videos", "0010_course_memberships", "0011_c_video_understandings"],
                     })
                     self.assertNotIn(str(root), response.text)
                     with app.state.database.connection() as connection:

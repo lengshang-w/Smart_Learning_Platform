@@ -88,6 +88,7 @@ class PublicationService:
                              'knowledge_point_ids': point_ids(segment['knowledge_points']),
                              'content_version': 1, 'published_at': now})
         return {'schema_version': 1, 'result_id': row['result_id'], 'video_id': row['video_id'],
+                'category_id': row['category_id'],
                 'video_title': row['title'], 'course_id': row['course_id'], 'duration_ms': row['duration_ms'],
                 'content_version': 1, 'published_by': user_id, 'published_at': now,
                 'video_knowledge_points': video_points, 'video_knowledge_point_ids': point_ids(video_points),
@@ -105,8 +106,8 @@ class PublicationService:
 
     def _publish(self, result_id, user_id, revision, journal_path, output_path):
         with self.db.transaction() as connection:
-            row = connection.execute('''SELECT r.*,v.title,v.course_id,v.duration_ms,t.status AS task_status,t.input_snapshot_json
-                FROM video_results r JOIN videos v USING(video_id) JOIN analysis_tasks t ON t.task_id=r.task_id
+            row = connection.execute('''SELECT r.*,v.title,v.course_id,v.category_id,v.duration_ms,t.status AS task_status,t.input_snapshot_json
+                FROM video_understandings r JOIN videos v USING(video_id) JOIN video_analysis_tasks t ON t.task_id=r.source_task_id
                 WHERE result_id=?''', (result_id,)).fetchone()
             if not row:
                 raise UploadError('RESULT_NOT_FOUND', '分析结果不存在', 404)
@@ -116,11 +117,8 @@ class PublicationService:
                 return self.receipt(row)
             if row['task_status'] != 'succeeded':
                 raise UploadError('TASK_NOT_SUCCEEDED', '仅分析成功的草稿可发布', 409)
-            if connection.execute("SELECT 1 FROM analysis_tasks WHERE video_id=? AND status IN ('queued','running')", (row['video_id'],)).fetchone():
+            if connection.execute("SELECT 1 FROM video_analysis_tasks WHERE video_id=? AND status IN ('queued','running')", (row['video_id'],)).fetchone():
                 raise UploadError('TASK_ACTIVE', '该视频仍有分析任务，请等待完成后审核', 409)
-            if connection.execute("SELECT 1 FROM video_results WHERE video_id=? AND result_id!=? AND review_status IN ('publishing','published')",
-                                  (row['video_id'], result_id)).fetchone():
-                raise UploadError('VIDEO_FROZEN', '该视频已有其他发布中或已发布结果', 409)
             if row['review_status'] == 'draft':
                 content = self.validated_content(row)
                 journal = {'result_id': result_id, 'revision': revision, 'payload': self.payload(row, content, user_id)}
@@ -129,12 +127,14 @@ class PublicationService:
                     self.atomic_write(journal_path, self.encode(journal))
                 except OSError as error:
                     raise UploadError('PUBLICATION_STORAGE_ERROR', '无法保存发布恢复信息，仍保留为草稿，请检查磁盘后重试', 503) from error
-                connection.execute("UPDATE video_results SET review_status='publishing',publish_error=NULL WHERE result_id=?", (result_id,))
+                connection.execute("UPDATE video_understandings SET review_status='publishing',publish_error=NULL WHERE result_id=?", (result_id,))
         try:
             journal = json.loads(journal_path.read_text(encoding='utf-8'))
             if journal['result_id'] != result_id or journal['revision'] != revision:
                 raise ValueError('Publication journal mismatch')
             expected = self.payload(row, self.validated_content(row), journal['payload']['published_by'], journal['payload']['published_at'])
+            if 'category_id' not in journal['payload']:
+                expected.pop('category_id')
             if 'video_knowledge_point_ids' not in journal['payload']:
                 # Resume a journal frozen by the previous publisher without upgrading its contents.
                 for field in ('video_knowledge_points','video_knowledge_point_ids','knowledge_point_source','understanding_revision'):
@@ -157,10 +157,10 @@ class PublicationService:
             self.register(result_id, revision, journal['payload'], output_path, digest)
         except Exception as error:
             with self.db.transaction() as connection:
-                connection.execute("UPDATE video_results SET publish_error='发布未完成，请恢复发布；已有文件不会自动进入正式资源' WHERE result_id=? AND review_status='publishing'", (result_id,))
+                connection.execute("UPDATE video_understandings SET publish_error='发布未完成，请恢复发布；已有文件不会自动进入正式资源' WHERE result_id=? AND review_status='publishing'", (result_id,))
             raise UploadError('PUBLICATION_INCOMPLETE', '发布尚未完成，已保留恢复信息，请点击恢复发布', 503) from error
         with self.db.connection() as connection:
-            return self.receipt(connection.execute('SELECT * FROM video_results WHERE result_id=?', (result_id,)).fetchone())
+            return self.receipt(connection.execute('SELECT * FROM video_understandings WHERE result_id=?', (result_id,)).fetchone())
 
     def register(self, result_id, revision, payload, output_path, digest):
         with self.db.transaction() as connection:
@@ -177,7 +177,7 @@ class PublicationService:
             data = self.encode(finalized)
             self.atomic_write(output_path, data)
             digest = hashlib.sha256(data).hexdigest()
-            connection.execute('''UPDATE video_results SET review_status='published',published_json_path=?,published_sha256=?,
+            connection.execute('''UPDATE video_understandings SET review_status='published',published_json_path=?,published_sha256=?,
                 published_revision=?,published_by=?,published_at=?,publish_error=NULL
                 WHERE result_id=? AND review_status='publishing' AND revision=?''',
                 (self.db.settings.relative_resource_path(output_path), digest, revision, payload['published_by'], now, result_id, revision))
@@ -193,7 +193,7 @@ class PublicationService:
     def read_published(self, result_id):
         _, path = self.paths(result_id)
         with self.db.connection() as connection:
-            row = connection.execute("SELECT published_sha256 FROM video_results WHERE result_id=? AND review_status='published'", (result_id,)).fetchone()
+            row = connection.execute("SELECT published_sha256 FROM video_understandings WHERE result_id=? AND review_status='published'", (result_id,)).fetchone()
         if not row:
             raise UploadError('PUBLICATION_NOT_FOUND', '正式资源不存在或尚未发布', 404)
         try:

@@ -90,7 +90,7 @@ class AnalysisTests(unittest.TestCase):
         task_id = self.create()
         with self.db.transaction() as c:
             c.execute("UPDATE resource_knowledge_candidates SET name='变更后的候选' WHERE sort_order=1")
-            snap = json.loads(c.execute('SELECT input_snapshot_json FROM analysis_tasks WHERE task_id=?', (task_id,)).fetchone()[0])
+            snap = json.loads(c.execute('SELECT input_snapshot_json FROM video_analysis_tasks WHERE task_id=?', (task_id,)).fetchone()[0])
             self.assertIn('逆矩阵的定义', snap['knowledge_points'])
             self.assertIn('逆矩阵的定义', snap['prompt'])
 
@@ -109,23 +109,24 @@ class AnalysisTests(unittest.TestCase):
         with self.db.connection() as c:
             request = c.execute('SELECT request_snapshot_json FROM model_calls').fetchone()[0]
             self.assertNotIn('https://', request.split('prompt')[0])
-            self.assertEqual(c.execute('SELECT previous_task_id FROM analysis_tasks').fetchone()[0], None)
+            self.assertEqual(c.execute('SELECT previous_task_id FROM video_analysis_tasks').fetchone()[0], None)
 
-    def test_idempotency_active_task_and_reanalysis_confirmation(self):
+    def test_idempotency_and_existing_understanding_prevent_new_tasks(self):
         task_id = self.create()
         self.assertEqual(self.create(), task_id)
         with self.assertRaises(UploadError): self.create('different')
         self.service.process_one()
         with self.assertRaises(UploadError): self.create('new')
-        second = self.create('new-confirmed', confirm_reanalysis=True)
-        self.assertNotEqual(second, task_id)
+        with self.assertRaises(UploadError) as error:
+            self.create('new-confirmed', confirm_reanalysis=True)
+        self.assertEqual(error.exception.code, 'VIDEO_HAS_UNDERSTANDING')
         with self.db.connection() as c:
-            self.assertEqual(c.execute('SELECT count(*) FROM video_results').fetchone()[0], 1)
+            self.assertEqual(c.execute('SELECT count(*) FROM video_understandings').fetchone()[0], 1)
 
     def test_no_pool_means_empty_candidates(self):
         self.create(pool=None)
         with self.db.connection() as c:
-            snap = json.loads(c.execute('SELECT input_snapshot_json FROM analysis_tasks').fetchone()[0])
+            snap = json.loads(c.execute('SELECT input_snapshot_json FROM video_analysis_tasks').fetchone()[0])
             self.assertEqual(snap['knowledge_points'], [])
 
     def test_invalid_output_and_partial_are_not_successful_drafts(self):
@@ -160,7 +161,7 @@ class AnalysisTests(unittest.TestCase):
     def test_restart_marks_running_interrupted_without_reissuing(self):
         task_id = self.create()
         with self.db.transaction() as c:
-            c.execute("UPDATE analysis_tasks SET status='running' WHERE task_id=?", (task_id,))
+            c.execute("UPDATE video_analysis_tasks SET status='running' WHERE task_id=?", (task_id,))
         self.service.recover_interrupted()
         self.assertEqual(self.service.task(task_id)['status'], 'interrupted')
         self.assertEqual(self.client.calls, 0)
@@ -184,11 +185,11 @@ class AnalysisTests(unittest.TestCase):
         task_id = self.create(pool=None)
         # This historical response predates the per-field label limit.
         with self.db.transaction() as c:
-            snapshot = json.loads(c.execute('SELECT input_snapshot_json FROM analysis_tasks WHERE task_id=?', (task_id,)).fetchone()[0])
+            snapshot = json.loads(c.execute('SELECT input_snapshot_json FROM video_analysis_tasks WHERE task_id=?', (task_id,)).fetchone()[0])
             snapshot.pop('max_labels_per_field', None)
             snapshot.pop('max_video_knowledge_points', None)
             snapshot['prompt_version'] = 'video-segmentation-v2'
-            c.execute('UPDATE analysis_tasks SET input_snapshot_json=? WHERE task_id=?', (json.dumps(snapshot, ensure_ascii=False), task_id))
+            c.execute('UPDATE video_analysis_tasks SET input_snapshot_json=? WHERE task_id=?', (json.dumps(snapshot, ensure_ascii=False), task_id))
         # Reproduce the previous validator's rejection, then use the new parser.
         with patch('backend.app.modules.resources.analysis_schema.time_ms', side_effect=ValueError('old format restriction')):
             self.service.process_one()
@@ -204,7 +205,7 @@ class AnalysisTests(unittest.TestCase):
         self.assertEqual(len(task['calls']), 1)
         with self.assertRaises(UploadError): self.service.reparse(task_id)
         with self.db.connection() as c:
-            self.assertEqual(c.execute('SELECT count(*) FROM video_results').fetchone()[0], 1)
+            self.assertEqual(c.execute('SELECT count(*) FROM video_understandings').fetchone()[0], 1)
 
     def test_reparse_incomplete_response_does_not_mark_call_successful(self):
         self.client.replies = [AnalysisFailure('MODEL_HTTP_401', '鉴权失败', raw={

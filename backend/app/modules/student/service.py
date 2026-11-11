@@ -87,7 +87,7 @@ class LearningService:
 
     def formal_video(self, video_id, segment_id=None):
         with self.db.connection() as c:
-            row = c.execute("SELECT result_id,published_revision FROM video_results WHERE video_id=? AND review_status='published'", (video_id,)).fetchone()
+            row = c.execute("SELECT result_id,published_revision FROM video_understandings WHERE video_id=? AND review_status='published'", (video_id,)).fetchone()
         if not row:
             raise HTTPException(404, '正式视频不存在或尚未发布')
         payload = self.publication.read_published(row['result_id'])

@@ -130,8 +130,8 @@ def analysis_tasks(request: Request, user=Depends(teacher_user), page: int = 1, 
     if page < 1 or not 1 <= pageSize <= 100:
         raise UploadError('INVALID_PAGE', '分页参数不合法')
     with request.app.state.database.connection() as connection:
-        total = connection.execute('SELECT count(*) FROM analysis_tasks').fetchone()[0]
-        rows = connection.execute('''SELECT t.task_id,v.title FROM analysis_tasks t JOIN videos v USING(video_id)
+        total = connection.execute('SELECT count(*) FROM video_analysis_tasks').fetchone()[0]
+        rows = connection.execute('''SELECT t.task_id,v.title FROM video_analysis_tasks t JOIN videos v USING(video_id)
             ORDER BY t.created_at DESC,t.task_id LIMIT ? OFFSET ?''', (pageSize, (page - 1) * pageSize)).fetchall()
     return {'page': page, 'pageSize': pageSize, 'total': total,
             'items': [{**request.app.state.analysis_service.task(row['task_id']), 'title': row['title']} for row in rows]}
@@ -184,7 +184,7 @@ def published_videos(request: Request, user=Depends(teacher_user), page: int = 1
     if page < 1 or not 1 <= pageSize <= 100 or len(keyword) > 200:
         raise UploadError('INVALID_QUERY', '分页或检索参数不合法')
     with request.app.state.database.connection() as connection:
-        query = "FROM videos v JOIN video_results r USING(video_id) WHERE r.review_status='published' AND v.title LIKE ?"
+        query = "FROM videos v JOIN video_understandings r USING(video_id) WHERE r.review_status='published' AND v.title LIKE ?"
         params = ('%' + keyword.strip() + '%',)
         total = connection.execute('SELECT count(*) ' + query, params).fetchone()[0]
         rows = connection.execute('SELECT v.video_id,v.title,v.duration_ms,v.course_id,r.result_id,r.published_at,r.review_status,r.content_json ' + query +

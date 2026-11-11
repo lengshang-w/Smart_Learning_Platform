@@ -75,9 +75,9 @@ class UploadService:
             if other:
                 raise UploadError('REGISTRATION_CONFLICT', '相同文件已由其他视频登记，保留待登记信息供核查', 409)
             names = ('video_id', 'title', 'course_id', 'oss_bucket', 'oss_object_key', 'file_sha256', 'size_bytes',
-                     'duration_ms', 'media_info_json', 'uploaded_by', 'created_at', 'updated_at')
+                     'duration_ms', 'media_info_json', 'uploaded_by', 'created_at', 'updated_at', 'original_filename')
             connection.execute(f"INSERT INTO videos ({','.join(names)}) VALUES ({','.join('?' for _ in names)})",
-                               tuple(data[name] for name in names))
+                               tuple(data.get(name) for name in names))
 
     def register(self, data):
         for attempt in range(self.registration_attempts):
@@ -144,6 +144,7 @@ class UploadService:
                 data = dict(upload_id=upload_id, video_id=str(uuid4()), title=title, course_id=None,
                             oss_bucket=self.store.bucket, oss_object_key=f'{self.store.prefix}{upload_id}.mp4',
                             file_sha256=sha, size_bytes=size, duration_ms=media['duration_ms'],
+                            original_filename=Path(filename.replace('\\', '/')).name,
                             media_info_json=json.dumps(media['media_info'], ensure_ascii=False), uploaded_by=user_id,
                             created_at=now, updated_at=now, state='uploading', error_code=None)
                 self.save(data)  # Durable intent exists BEFORE any OSS side effect.

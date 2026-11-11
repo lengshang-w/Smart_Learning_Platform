@@ -74,14 +74,18 @@ class PlaybackTests(unittest.TestCase):
                 self.service.get(**arguments)
             self.assertEqual(error.exception.status, 404)
         with self.db.transaction() as c:
-            c.execute('''INSERT INTO videos SELECT 'draft-video',title,course_id,oss_bucket,'videos/draft.mp4',
+            c.execute('''INSERT INTO videos (video_id,title,course_id,oss_bucket,oss_object_key,
+                file_sha256,size_bytes,duration_ms,media_info_json,uploaded_by,created_at,updated_at)
+                SELECT 'draft-video',title,course_id,oss_bucket,'videos/draft.mp4',
                 file_sha256,size_bytes,duration_ms,media_info_json,uploaded_by,created_at,updated_at FROM videos LIMIT 1''')
         with self.assertRaises(UploadError): self.service.get(video_id='draft-video')
         self.assertEqual(self.store.signs, 0)
 
     def test_publishing_is_not_visible(self):
         with self.db.transaction() as c:
-            c.execute('''INSERT INTO videos SELECT 'publishing-video',title,course_id,oss_bucket,'videos/publishing.mp4',
+            c.execute('''INSERT INTO videos (video_id,title,course_id,oss_bucket,oss_object_key,
+                file_sha256,size_bytes,duration_ms,media_info_json,uploaded_by,created_at,updated_at)
+                SELECT 'publishing-video',title,course_id,oss_bucket,'videos/publishing.mp4',
                 file_sha256,size_bytes,duration_ms,media_info_json,uploaded_by,created_at,updated_at FROM videos LIMIT 1''')
         self.model.replies = [reply()]
         analysis = AnalysisService(self.db, self.store, self.model)

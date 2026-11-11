@@ -47,12 +47,12 @@ class PublicationTests(unittest.TestCase):
         self.assertEqual(first['publishedBy'], 'reviewer-1')
         self.assertEqual(payload, self.publisher.read_published(self.result_id))
         with self.db.connection() as c:
-            row = c.execute('SELECT * FROM video_results WHERE result_id=?', (self.result_id,)).fetchone()
+            row = c.execute('SELECT * FROM video_understandings WHERE result_id=?', (self.result_id,)).fetchone()
             self.assertEqual(row['published_revision'], row['revision'])
-            snapshot = json.loads(c.execute('SELECT input_snapshot_json FROM analysis_tasks').fetchone()[0])
+            snapshot = json.loads(c.execute('SELECT input_snapshot_json FROM video_analysis_tasks').fetchone()[0])
             self.assertEqual(len(snapshot['knowledge_points']), 18)
         with self.assertRaises(sqlite3.IntegrityError), self.db.transaction() as c:
-            c.execute("UPDATE video_results SET content_json='{}' WHERE result_id=?", (self.result_id,))
+            c.execute("UPDATE video_understandings SET content_json='{}' WHERE result_id=?", (self.result_id,))
         with self.assertRaises(UploadError):
             self.analysis.create('demo-video-001', 'teacher-id', 'again', confirm_reanalysis=True)
         self.assertEqual(self.model.calls, 1)
@@ -96,7 +96,7 @@ class PublicationTests(unittest.TestCase):
             with self.assertRaises(UploadError):self.publisher.publish(self.result_id,'reviewer',1)
         journal,_=self.publisher.paths(self.result_id)
         data=json.loads(journal.read_text(encoding='utf-8'))
-        for field in ('video_knowledge_points','video_knowledge_point_ids','knowledge_point_source','understanding_revision'):
+        for field in ('category_id','video_knowledge_points','video_knowledge_point_ids','knowledge_point_source','understanding_revision'):
             data['payload'].pop(field)
         for segment in data['payload']['segments']:segment.pop('knowledge_point_ids')
         journal.write_text(json.dumps(data),encoding='utf-8')
@@ -109,13 +109,13 @@ class PublicationTests(unittest.TestCase):
         content = self.analysis.result(self.result_id)['content']
         content['segments'][0]['summary'] += ' 经教师核对。'
         with self.db.transaction() as c:
-            c.execute('UPDATE video_results SET content_json=?,revision=2 WHERE result_id=?', (json.dumps(content), self.result_id))
+            c.execute('UPDATE video_understandings SET content_json=?,revision=2 WHERE result_id=?', (json.dumps(content), self.result_id))
         self.publisher.publish(self.result_id, 'reviewer-1', 2)
         content = self.publisher.read_published(self.result_id)
         self.assertEqual(content['content_version'], 1)
         self.assertEqual(content['segments'][0]['content_version'], 1)
         with self.db.connection() as c:
-            self.assertEqual(c.execute('SELECT published_revision FROM video_results WHERE result_id=?', (self.result_id,)).fetchone()[0], 2)
+            self.assertEqual(c.execute('SELECT published_revision FROM video_understandings WHERE result_id=?', (self.result_id,)).fetchone()[0], 2)
 
     def test_registration_time_matches_file_and_database_after_timestamp_write_failure(self):
         original = self.publisher.atomic_write
@@ -161,21 +161,27 @@ class PublicationTests(unittest.TestCase):
         content = self.analysis.result(self.result_id)['content']
         content['segments'][0]['knowledge_points'] = ['候选池外知识点']
         with self.db.transaction() as c:
-            c.execute('UPDATE video_results SET content_json=?,revision=revision+1 WHERE result_id=?', (json.dumps(content), self.result_id))
+            c.execute('UPDATE video_understandings SET content_json=?,revision=revision+1 WHERE result_id=?', (json.dumps(content), self.result_id))
         with self.assertRaises(UploadError) as error: self.publisher.publish(self.result_id, 'reviewer-1', 2)
         self.assertEqual(error.exception.code, 'INVALID_DRAFT')
         self.assertEqual(self.status(), 'draft')
         self.assertEqual(list((self.db.settings.resources_path / 'published').glob('*.json')), [])
 
-    def test_active_task_blocks_publication_and_other_result_cannot_publish(self):
-        second = self.analysis.create('demo-video-001', 'teacher-id', 'second', 'inverse-matrix-test-v1', True)
+    def test_legacy_queued_replacement_stops_before_calling_model(self):
+        with self.db.transaction() as connection:
+            connection.execute("""INSERT INTO video_analysis_tasks
+                (task_id,video_id,request_key,requested_by,trigger_type,input_snapshot_json,created_at)
+                SELECT 'legacy-queued',video_id,'legacy-queued',requested_by,'reanalyze',
+                       input_snapshot_json,created_at FROM video_analysis_tasks LIMIT 1""")
         with self.assertRaises(UploadError) as error: self.publisher.publish(self.result_id, 'reviewer-1', 1)
         self.assertEqual(error.exception.code, 'TASK_ACTIVE')
-        self.model.replies = [reply()]; self.analysis.process_one()
-        second_result = self.analysis.task(second['taskId'])['resultId']
+        calls = self.model.calls
+        self.assertTrue(self.analysis.process_one())
+        self.assertEqual(self.model.calls, calls)
+        task = self.analysis.task('legacy-queued')
+        self.assertEqual(task['status'], 'interrupted')
+        self.assertIsNone(task['resultId'])
         self.publisher.publish(self.result_id, 'reviewer-1', 1)
-        with self.assertRaises(UploadError) as error: self.publisher.publish(second_result, 'reviewer-1', 1)
-        self.assertEqual(error.exception.code, 'VIDEO_FROZEN')
 
     def test_published_file_corruption_is_detected(self):
         self.publisher.publish(self.result_id, 'reviewer-1', 1)

@@ -66,7 +66,7 @@ class TeachingService:
         if tree is None:
             raise TeachingError('COURSE_NOT_FOUND', '课程不存在或尚未发布', 404)
         with self.db.connection() as c:
-            videos = {r['video_id']: r for r in c.execute("SELECT v.video_id,v.title,v.duration_ms FROM videos v JOIN video_results r USING(video_id) WHERE r.review_status='published'")}
+            videos = {r['video_id']: r for r in c.execute("SELECT v.video_id,v.title,v.duration_ms FROM videos v JOIN video_understandings r USING(video_id) WHERE r.review_status='published'")}
         for week in tree['chapters']:
             for section in week['sections']:
                 section['videos'] = [{'videoId': vid, 'title': videos[vid]['title'],
@@ -430,7 +430,7 @@ class TeachingService:
         meta = dict(roster=ids, courseStatus=course['status'], courseVersion=course['published_version'], excludedRequiredCount=0)
         if course['status'] != 'published':
             return dict(meta, required=None)
-        videos = {r['video_id']: r['title'] for r in c.execute("SELECT v.video_id,v.title FROM videos v JOIN video_results r USING(video_id) WHERE r.review_status='published'")}
+        videos = {r['video_id']: r['title'] for r in c.execute("SELECT v.video_id,v.title FROM videos v JOIN video_understandings r USING(video_id) WHERE r.review_status='published'")}
         items, excluded = {}, set()
         for row in c.execute("SELECT * FROM teaching_sections WHERE course_id=? AND status='published' ORDER BY chapter_id,sort_order,section_id", (course_id,)):
             bindings = set(json.loads(row['video_ids_json']))
@@ -493,7 +493,7 @@ class TeachingService:
         if missing:
             raise TeachingError('RESOURCE_NOT_FOUND', '视频不存在', 404)
         published = {r['video_id'] for r in connection.execute(
-            f"SELECT v.video_id FROM videos v JOIN video_results r USING(video_id) WHERE r.review_status='published' AND v.video_id IN ({placeholders})", video_ids)}
+            f"SELECT v.video_id FROM videos v JOIN video_understandings r USING(video_id) WHERE r.review_status='published' AND v.video_id IN ({placeholders})", video_ids)}
         unpublished = [v for v in video_ids if v not in published]
         if unpublished:
             raise TeachingError('RESOURCE_NOT_PUBLISHED', '视频尚未正式发布，不能绑定或发布', 409)

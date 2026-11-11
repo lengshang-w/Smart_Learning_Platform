@@ -42,7 +42,7 @@ class AnalysisService:
         if not isinstance(request_key, str) or not 1 <= len(request_key) <= 128:
             raise UploadError('INVALID_REQUEST_KEY', '缺少有效的分析请求幂等键')
         with self.db.transaction() as connection:
-            old = connection.execute('SELECT * FROM analysis_tasks WHERE request_key=?', (request_key,)).fetchone()
+            old = connection.execute('SELECT * FROM video_analysis_tasks WHERE request_key=?', (request_key,)).fetchone()
             if old:
                 if old['video_id'] != video_id or old['requested_by'] != user_id:
                     raise UploadError('REQUEST_KEY_CONFLICT', '幂等键与其他请求冲突', 409)
@@ -52,14 +52,14 @@ class AnalysisService:
             video = connection.execute('SELECT * FROM videos WHERE video_id=?', (video_id,)).fetchone()
             if not video:
                 raise UploadError('VIDEO_NOT_FOUND', '视频不存在', 404)
-            if connection.execute("SELECT 1 FROM video_results WHERE video_id=? AND review_status IN ('publishing','published')", (video_id,)).fetchone():
+            if connection.execute("SELECT 1 FROM video_understandings WHERE video_id=? AND review_status IN ('publishing','published')", (video_id,)).fetchone():
                 raise UploadError('VIDEO_FROZEN', '视频正在发布或已发布，不能重新分析', 409)
-            if connection.execute("SELECT 1 FROM analysis_tasks WHERE video_id=? AND status IN ('queued','running')", (video_id,)).fetchone():
+            if connection.execute("SELECT 1 FROM video_analysis_tasks WHERE video_id=? AND status IN ('queued','running')", (video_id,)).fetchone():
                 raise UploadError('TASK_ACTIVE', '该视频已有待处理或正在执行的分析任务', 409)
-            has_result = connection.execute('SELECT 1 FROM video_results WHERE video_id=?', (video_id,)).fetchone()
-            has_task = connection.execute('SELECT 1 FROM analysis_tasks WHERE video_id=?', (video_id,)).fetchone()
-            if has_result and not confirm_reanalysis:
-                raise UploadError('REANALYSIS_CONFIRM_REQUIRED', '已有草稿；重新分析会创建新任务，保留旧草稿，请明确确认', 409)
+            has_result = connection.execute('SELECT 1 FROM video_understandings WHERE video_id=?', (video_id,)).fetchone()
+            has_task = connection.execute('SELECT 1 FROM video_analysis_tasks WHERE video_id=?', (video_id,)).fetchone()
+            if has_result:
+                raise UploadError('VIDEO_HAS_UNDERSTANDING', '该视频已有理解草稿，请查看并审核', 409)
             points, candidate_source, candidate_course_id, knowledge_revision = [], None, None, None
             if pool_id and pool_id.startswith('course:'):
                 candidate_course_id = pool_id[len('course:'):]
@@ -84,7 +84,7 @@ class AnalysisService:
                 'knowledge_candidates': points, 'candidate_source': candidate_source, 'candidate_course_id': candidate_course_id, 'candidate_knowledge_revision': knowledge_revision,
                 'teaching_roles': labels['teaching_roles'], 'presentation_modes': labels['presentation_modes'],
                 'labels_version': labels['version'], 'prompt_version': PROMPT_VERSION, 'max_labels_per_field': 2, 'max_video_knowledge_points': 3,
-                'duration_ms': video['duration_ms'],
+                'duration_ms': video['duration_ms'], 'category_id': video['category_id'],
                 'model': os.getenv('QWEN_MODEL', 'qwen3.8-omni-flash'),
                 'base_url': os.getenv('DASHSCOPE_BASE_URL', ''),
                 'timeout_ms': int(os.getenv('MODEL_TIMEOUT_SECONDS', '600')) * 1000,
@@ -95,7 +95,7 @@ class AnalysisService:
                 raise UploadError('MODEL_CONFIG_INVALID', '模型超时、输出上限或重试配置超出支持范围')
             snapshot['prompt'] = build_prompt(snapshot)
             task_id = str(uuid4())
-            connection.execute('''INSERT INTO analysis_tasks
+            connection.execute('''INSERT INTO video_analysis_tasks
                 (task_id,video_id,request_key,requested_by,trigger_type,input_snapshot_json,status,created_at)
                 VALUES (?,?,?,?,?,?,'queued',?)''',
                 (task_id, video_id, request_key, user_id, 'reanalyze' if has_task else 'initial', json.dumps(snapshot, ensure_ascii=False), utc_now()))
@@ -103,12 +103,12 @@ class AnalysisService:
 
     def task(self, task_id):
         with self.db.connection() as connection:
-            row = connection.execute('SELECT * FROM analysis_tasks WHERE task_id=?', (task_id,)).fetchone()
+            row = connection.execute('SELECT * FROM video_analysis_tasks WHERE task_id=?', (task_id,)).fetchone()
             if not row:
                 raise UploadError('TASK_NOT_FOUND', '分析任务不存在', 404)
             calls = connection.execute('''SELECT call_id,call_no,status,elapsed_ms,error_code,usage_json
                 FROM model_calls WHERE task_id=? ORDER BY call_no''', (task_id,)).fetchall()
-            result = connection.execute('SELECT result_id FROM video_results WHERE task_id=?', (task_id,)).fetchone()
+            result = connection.execute('SELECT result_id FROM video_understandings WHERE source_task_id=?', (task_id,)).fetchone()
         return {'taskId': task_id, 'videoId': row['video_id'], 'status': row['status'], 'createdAt': row['created_at'],
                 'startedAt': row['started_at'], 'finishedAt': row['finished_at'], 'errorCode': row['error_code'],
                 'errorMessage': row['error_message'], 'resultId': result['result_id'] if result else None,
@@ -121,30 +121,30 @@ class AnalysisService:
             raise UploadError('MODEL_NOT_CONFIGURED', '请先填写模型配置并重启后端', 503)
         with self.db.transaction() as connection:
             self.check_restart(connection, task_id, 'retry')
-            connection.execute("UPDATE analysis_tasks SET status='queued',finished_at=NULL,error_code=NULL,error_message=NULL WHERE task_id=?", (task_id,))
+            connection.execute("UPDATE video_analysis_tasks SET status='queued',finished_at=NULL,error_code=NULL,error_message=NULL WHERE task_id=?", (task_id,))
         return self.task(task_id)
 
     def check_restart(self, connection, task_id, action):
-        row = connection.execute('SELECT * FROM analysis_tasks WHERE task_id=?', (task_id,)).fetchone()
+        row = connection.execute('SELECT * FROM video_analysis_tasks WHERE task_id=?', (task_id,)).fetchone()
         if not row:
             raise UploadError('TASK_NOT_FOUND', '分析任务不存在', 404)
         if row['status'] not in ('failed', 'interrupted'):
             code = 'TASK_NOT_RETRYABLE' if action == 'retry' else 'TASK_NOT_REPARSABLE'
             raise UploadError(code, '仅失败或中断任务允许重新请求或重新解析', 409)
-        if connection.execute("SELECT 1 FROM analysis_tasks WHERE video_id=? AND task_id!=? AND status IN ('queued','running')",
+        if connection.execute("SELECT 1 FROM video_analysis_tasks WHERE video_id=? AND task_id!=? AND status IN ('queued','running')",
                               (row['video_id'], task_id)).fetchone():
             raise UploadError('TASK_ACTIVE', '该视频已有其他待处理或正在执行的分析任务，请等待完成', 409)
-        if connection.execute("SELECT 1 FROM video_results WHERE video_id=? AND review_status IN ('publishing','published')",
+        if connection.execute("SELECT 1 FROM video_understandings WHERE video_id=?",
                               (row['video_id'],)).fetchone():
-            raise UploadError('VIDEO_FROZEN', '视频正在发布或已发布，不能重启分析任务', 409)
+            raise UploadError('VIDEO_HAS_UNDERSTANDING', '该视频已有理解内容，不能重启分析任务', 409)
         return row
 
     def result(self, result_id):
         with self.db.connection() as connection:
-            row = connection.execute('SELECT r.*,v.title FROM video_results r JOIN videos v USING(video_id) WHERE result_id=?', (result_id,)).fetchone()
+            row = connection.execute('SELECT r.*,v.title FROM video_understandings r JOIN videos v USING(video_id) WHERE result_id=?', (result_id,)).fetchone()
         if not row:
             raise UploadError('RESULT_NOT_FOUND', '分析结果不存在', 404)
-        return {'resultId': result_id, 'videoId': row['video_id'], 'taskId': row['task_id'],
+        return {'resultId': result_id, 'videoId': row['video_id'], 'taskId': row['source_task_id'],
                 'reviewStatus': row['review_status'], 'revision': row['revision'], 'title': row['title'],
                 'publishError': row['publish_error'], 'publishedAt': row['published_at'],
                 'publishedBy': row['published_by'], 'content': json.loads(row['content_json'])}
@@ -153,7 +153,7 @@ class AnalysisService:
         with self.db.transaction() as connection:
             now = utc_now()
             connection.execute("UPDATE model_calls SET status='interrupted',finished_at=?,error_code='PROCESS_INTERRUPTED',error_message='服务中断，供应商执行与费用状态可能未知' WHERE status='running'", (now,))
-            connection.execute("UPDATE analysis_tasks SET status='interrupted',finished_at=?,error_code='PROCESS_INTERRUPTED',error_message='服务中断，请检查已有调用和原始响应后手动重试或重新解析' WHERE status='running'", (now,))
+            connection.execute("UPDATE video_analysis_tasks SET status='interrupted',finished_at=?,error_code='PROCESS_INTERRUPTED',error_message='服务中断，请检查已有调用和原始响应后手动重试或重新解析' WHERE status='running'", (now,))
 
     def raw_path(self, call_id):
         return self.db.settings.resources_path / 'raw' / f'{call_id}.json'
@@ -179,26 +179,36 @@ class AnalysisService:
         with self.db.transaction() as connection:
             # An atomic result insert + task success prevents false success.
             now = utc_now()
-            connection.execute('''INSERT INTO video_results
-                (result_id,video_id,task_id,source_call_id,content_json,updated_by,created_at,updated_at)
+            connection.execute('''INSERT INTO video_understandings
+                (result_id,video_id,source_task_id,source_call_id,content_json,updated_by,created_at,updated_at)
                 VALUES (?,?,?,?,?,?,?,?)''', (str(uuid4()), task['video_id'], task['task_id'], call_id,
                                           json.dumps(normalized, ensure_ascii=False), task['requested_by'], now, now))
-            connection.execute("UPDATE analysis_tasks SET status='succeeded',finished_at=?,error_code=NULL,error_message=NULL WHERE task_id=?", (now, task['task_id']))
+            connection.execute("UPDATE video_analysis_tasks SET status='succeeded',finished_at=?,error_code=NULL,error_message=NULL WHERE task_id=?", (now, task['task_id']))
 
     def fail_task(self, task_id, error, retry=False):
         with self.db.transaction() as connection:
-            connection.execute('UPDATE analysis_tasks SET status=?,finished_at=?,error_code=?,error_message=? WHERE task_id=?',
+            connection.execute('UPDATE video_analysis_tasks SET status=?,finished_at=?,error_code=?,error_message=? WHERE task_id=?',
                                ('queued' if retry else ('interrupted' if error.interrupted else 'failed'),
                                 None if retry else utc_now(), error.code, error.message, task_id))
 
     def process_one(self):
         """Caller must own worker_lock; tests may invoke in an isolated database."""
         with self.db.transaction() as connection:
-            row = connection.execute("SELECT t.*,v.duration_ms,v.oss_bucket,v.oss_object_key FROM analysis_tasks t JOIN videos v USING(video_id) WHERE t.status='queued' ORDER BY t.created_at,t.task_id LIMIT 1").fetchone()
+            row = connection.execute("""SELECT t.*,v.duration_ms,v.oss_bucket,v.oss_object_key,
+                EXISTS(SELECT 1 FROM video_understandings u WHERE u.video_id=t.video_id) AS has_understanding
+                FROM video_analysis_tasks t JOIN videos v USING(video_id)
+                WHERE t.status='queued' ORDER BY t.created_at,t.task_id LIMIT 1""").fetchone()
             if not row:
                 return False
+            if row['has_understanding']:
+                # A queued replacement from the old schema must not call the model.
+                connection.execute("""UPDATE video_analysis_tasks
+                    SET status='interrupted',finished_at=?,error_code='VIDEO_HAS_UNDERSTANDING',
+                        error_message='视频已有当前理解，旧任务已停止'
+                    WHERE task_id=?""", (utc_now(), row['task_id']))
+                return True
             task = dict(row)
-            connection.execute("UPDATE analysis_tasks SET status='running',started_at=COALESCE(started_at,?),finished_at=NULL WHERE task_id=?", (utc_now(), task['task_id']))
+            connection.execute("UPDATE video_analysis_tasks SET status='running',started_at=COALESCE(started_at,?),finished_at=NULL WHERE task_id=?", (utc_now(), task['task_id']))
             call_no = connection.execute('SELECT COALESCE(max(call_no),0)+1 FROM model_calls WHERE task_id=?', (task['task_id'],)).fetchone()[0]
         snapshot = json.loads(task['input_snapshot_json'])
         call_id, started = str(uuid4()), time.monotonic()
@@ -240,11 +250,11 @@ class AnalysisService:
     def reparse(self, task_id):
         with self.db.transaction() as connection:
             self.check_restart(connection, task_id, 'reparse')
-            row = connection.execute('SELECT t.*,v.duration_ms FROM analysis_tasks t JOIN videos v USING(video_id) WHERE task_id=?', (task_id,)).fetchone()
+            row = connection.execute('SELECT t.*,v.duration_ms FROM video_analysis_tasks t JOIN videos v USING(video_id) WHERE task_id=?', (task_id,)).fetchone()
             call = connection.execute('SELECT call_id FROM model_calls WHERE task_id=? ORDER BY call_no DESC LIMIT 1', (task_id,)).fetchone()
             if not call or not self.raw_path(call['call_id']).exists():
                 raise UploadError('RAW_NOT_FOUND', '没有可重新解析的原始响应', 409)
-            connection.execute("UPDATE analysis_tasks SET status='running',finished_at=NULL WHERE task_id=?", (task_id,))
+            connection.execute("UPDATE video_analysis_tasks SET status='running',finished_at=NULL WHERE task_id=?", (task_id,))
         try:
             raw = json.loads(self.raw_path(call['call_id']).read_text(encoding='utf-8'))
             self.persist_reply(dict(row), call['call_id'], raw, raw.get('elapsed_ms', 0))
