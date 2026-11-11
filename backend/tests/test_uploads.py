@@ -181,13 +181,47 @@ class UploadTests(unittest.TestCase):
             self.assertEqual(client.get('/api/resources/videos').status_code, 401)
             app.dependency_overrides[teacher_user] = lambda: {'id': 'verified-teacher', 'role': 'teacher'}
             app.state.upload_service.inspector = valid_media
-            response = client.post('/api/resources/uploads', files={'file': ('video.mp4', b'test bytes', 'video/mp4')}, data={'title': '测试视频'})
+            files = {'file': ('video.mp4', b'test bytes', 'video/mp4')}
+            data = {'title': '测试视频', 'categoryId': 'linear-algebra-test'}
+            self.assertEqual(client.post('/api/resources/uploads', files=files).status_code, 422)
+            response = client.post('/api/resources/uploads', files=files, data=data)
             self.assertEqual(response.status_code, 201, response.text)
             self.assertEqual(client.get('/api/resources/videos?page=1&pageSize=10').json()['total'], 1)
             self.assertEqual(client.get('/api/resources/videos?page=0').status_code, 400)
-            self.assertEqual(client.post('/api/resources/uploads', files={'file': ('video.mp4', b'test bytes', 'video/mp4')}).status_code, 409)
+            self.assertEqual(client.post('/api/resources/uploads', files=files, data=data).status_code, 409)
             with self.db.connection() as connection:
                 self.assertEqual(connection.execute('SELECT uploaded_by FROM videos').fetchone()[0], 'verified-teacher')
+
+    def test_category_journal_recovery_and_cross_category_duplicate(self):
+        app = create_app(self.db.settings, resource_store=self.store, start_worker=False)
+        with TestClient(app) as client:
+            actor = {'id': 'uploader', 'role': 'teacher'}
+            app.dependency_overrides[teacher_user] = lambda: actor
+            app.state.upload_service.inspector = valid_media
+            with self.db.transaction() as c:
+                c.execute("""INSERT INTO course_categories
+                    (category_id,name,knowledge_set_name,owner_teacher_id,created_at)
+                    VALUES ('other','概率论','概率论','demo-teacher','now')""")
+            files = {'file': ('video.mp4', b'category sample', 'video/mp4')}
+            with patch.object(app.state.upload_service, 'register_once', side_effect=sqlite3.OperationalError('unavailable')):
+                pending = client.post('/api/resources/uploads', files=files, data={'categoryId': 'other'})
+            self.assertEqual(pending.status_code, 503)
+            upload_id = pending.json()['uploadId']
+            recover = f'/api/resources/uploads/{upload_id}/recover'
+            self.assertEqual(client.get('/api/resources/uploads/pending?categoryId=linear-algebra-test').json()['items'], [])
+            self.assertEqual(client.post(recover + '?categoryId=linear-algebra-test').status_code, 404)
+            actor['id'] = 'unrelated-teacher'
+            self.assertEqual(client.post(recover + '?categoryId=other').status_code, 403)
+            actor['id'] = 'demo-teacher'
+            registered = client.post(recover + '?categoryId=other')
+            self.assertEqual(registered.status_code, 200, registered.text)
+            self.assertEqual(registered.json()['categoryId'], 'other')
+            self.assertEqual(client.get('/api/resources/videos?categoryId=other').json()['total'], 1)
+            self.assertEqual(client.get('/api/resources/videos?categoryId=linear-algebra-test').json()['total'], 0)
+            duplicate = client.post('/api/resources/uploads', files=files, data={'categoryId': 'linear-algebra-test'})
+            self.assertEqual(duplicate.status_code, 409)
+            self.assertEqual(duplicate.json()['categoryName'], '概率论')
+            self.assertEqual(self.store.puts, 1)
 
 
 if __name__ == '__main__':

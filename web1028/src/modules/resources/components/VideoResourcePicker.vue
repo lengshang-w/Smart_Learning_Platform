@@ -1,7 +1,7 @@
 <script setup>
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
-const props = defineProps({ modelValue: { type: Boolean, default: false } })
+const props = defineProps({ modelValue: { type: Boolean, default: false }, categoryId: { type: String, default: '' } })
 const emit = defineEmits(['update:modelValue', 'confirm'])
 const dialog = ref(null), keyword = ref(''), page = ref(1), total = ref(0)
 const items = ref([]), selected = ref(null), loading = ref(false), error = ref('')
@@ -20,6 +20,7 @@ async function load() {
   loading.value = true; error.value = ''; items.value = []
   try {
     const query = new URLSearchParams({ page: String(page.value), pageSize: String(pageSize), keyword: keyword.value.trim() })
+    if (props.categoryId) query.set('categoryId', props.categoryId)
     const response = await fetch(`/api/resources/published-videos?${query}`, { credentials: 'same-origin', signal: controller.signal })
     let data
     try { data = await response.json() }
@@ -56,6 +57,7 @@ function confirm() {
   close()
 }
 watch(() => props.modelValue, syncVisibility)
+watch(() => props.categoryId, () => { if (props.modelValue) syncVisibility(true) })
 onMounted(() => { if (props.modelValue) syncVisibility(true) })
 onBeforeUnmount(() => { cancelRequest(); if (dialog.value?.open) dialog.value.close() })
 </script>

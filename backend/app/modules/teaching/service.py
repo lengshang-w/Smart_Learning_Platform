@@ -42,7 +42,7 @@ class TeachingService:
             if not sections:
                 raise TeachingError('COURSE_EMPTY', '请先建立至少一个小节', 409)
             for section in sections:
-                self._validate_videos(c, json.loads(section['video_ids_json']), json.loads(section['required_video_ids_json']))
+                self._validate_videos(c, json.loads(section['video_ids_json']), json.loads(section['required_video_ids_json']), course_id)
             now = utc_now()
             changed = course['status'] != 'published' or any(s['status'] != 'published' for s in sections)
             c.execute("UPDATE sections SET status='published',published_version=MAX(published_version,1),updated_at=? WHERE course_id=? AND status!='published'", (now, course_id))
@@ -115,6 +115,7 @@ class TeachingService:
             by_week.setdefault(section['chapter_id'], []).append(section)
         return self._tree_aliases({
             'courseId': course['course_id'], 'name': course['name'], 'teacher': course['teacher'],
+            'categoryId': course['category_id'],
             'status': course['status'], 'publishedVersion': course['published_version'],
             'chapters': [{
                 'chapterId': week['chapter_id'], 'title': week['title'], 'sortOrder': week['sort_order'],
@@ -193,7 +194,7 @@ class TeachingService:
             if not section:
                 raise TeachingError('SECTION_NOT_FOUND', '小节不存在', 404)
             self._editable(c, section['course_id'])
-            self._validate_videos(c, video_ids, required_video_ids)
+            self._validate_videos(c, video_ids, required_video_ids, section['course_id'])
             video_ids = list(dict.fromkeys(video_ids))
             published_version = section['published_version']
             changed = video_ids != json.loads(section['video_ids_json']) or set(required_video_ids) != set(json.loads(section['required_video_ids_json']))
@@ -237,7 +238,7 @@ class TeachingService:
                 raise TeachingError('SECTION_NOT_FOUND', '小节不存在', 404)
             video_ids = json.loads(section['video_ids_json'])
             required_video_ids = json.loads(section['required_video_ids_json'])
-            self._validate_videos(c, video_ids, required_video_ids)
+            self._validate_videos(c, video_ids, required_video_ids, section['course_id'])
             if section['status'] == 'published':
                 return self._publish_receipt(section)
             published_version = max(section['published_version'], 1)
@@ -582,7 +583,7 @@ class TeachingService:
 
     # -- helpers -----------------------------------------------------------
 
-    def _validate_videos(self, connection, video_ids, required_video_ids):
+    def _validate_videos(self, connection, video_ids, required_video_ids, course_id):
         if len(video_ids) != len(set(video_ids)):
             raise TeachingError('DUPLICATE_RESOURCE_IN_SECTION', '同一小节内不能重复绑定同一视频', 409)
         extra = [v for v in required_video_ids if v not in video_ids]
@@ -591,10 +592,14 @@ class TeachingService:
         if not video_ids:
             return
         placeholders = ','.join('?' * len(video_ids))
-        found = {r['video_id'] for r in connection.execute(f'SELECT video_id FROM videos WHERE video_id IN ({placeholders})', video_ids)}
+        found = {r['video_id']: r['category_id'] for r in connection.execute(
+            f'SELECT video_id,category_id FROM videos WHERE video_id IN ({placeholders})', video_ids)}
         missing = [v for v in video_ids if v not in found]
         if missing:
             raise TeachingError('RESOURCE_NOT_FOUND', '视频不存在', 404)
+        category_id = connection.execute('SELECT category_id FROM courses WHERE course_id=?', (course_id,)).fetchone()[0]
+        if category_id and any(value != category_id for value in found.values()):
+            raise TeachingError('RESOURCE_CATEGORY_MISMATCH', '视频与课程必须属于同一类别', 409)
         published = {r['video_id'] for r in connection.execute(
             f"SELECT v.video_id FROM videos v JOIN video_understandings r USING(video_id) WHERE r.review_status='published' AND v.video_id IN ({placeholders})", video_ids)}
         unpublished = [v for v in video_ids if v not in published]

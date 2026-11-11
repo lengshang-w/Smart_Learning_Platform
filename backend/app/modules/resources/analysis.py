@@ -30,14 +30,15 @@ class AnalysisService:
         self.worker_lock = FileLock(str(database.settings.resources_path / 'analysis-worker.lock'), timeout=0, thread_local=False)
         self.thread = None
 
-    def pools(self):
+    def pools(self, *, category_id=None):
         with self.db.connection() as connection:
-            rows = connection.execute(
+            rows = [] if category_id is not None else connection.execute(
                 'SELECT pool_id,source,count(*) AS total FROM resource_knowledge_candidates GROUP BY pool_id,source').fetchall()
             categories = connection.execute("""SELECT c.category_id,c.knowledge_set_name,c.knowledge_revision,count(p.point_id) AS total
                 FROM course_categories c JOIN knowledge_points p USING(category_id)
                 WHERE c.knowledge_set_created_at IS NOT NULL
-                GROUP BY c.category_id ORDER BY c.created_at,c.category_id""").fetchall()
+                AND (? IS NULL OR c.category_id=?)
+                GROUP BY c.category_id ORDER BY c.created_at,c.category_id""", (category_id, category_id)).fetchall()
         return ([{**dict(row), 'name': '逆矩阵测试候选池' if row['pool_id'] == 'inverse-matrix-test-v1' else row['pool_id']} for row in rows] +
                 [{'pool_id': 'category:' + row['category_id'], 'source': 'category', 'name': row['knowledge_set_name'],
                   'category_id': row['category_id'], 'knowledge_revision': row['knowledge_revision'], 'total': row['total']} for row in categories])

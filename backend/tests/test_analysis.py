@@ -275,17 +275,40 @@ class AnalysisTests(unittest.TestCase):
                 validate_answer(json.dumps(answer), 'v1', 60000, snapshot)
 
     def test_api_creation_and_draft_time_fields(self):
+        raw = reply()
+        answer = json.loads(raw['answer_text'])
+        answer['segments'][0]['knowledge_points'] = ['逆矩阵的定义与性质']
+        raw['answer_text'] = json.dumps(answer, ensure_ascii=False)
+        self.client.replies = [raw]
         app = create_app(self.db.settings, resource_store=FakeStore(), analysis_client=self.client, start_worker=False)
         with TestClient(app) as client:
-            app.dependency_overrides[teacher_user] = lambda: {'id': 'teacher-id', 'role': 'teacher'}
-            response = client.post('/api/resources/videos/demo-video-001/analysis-tasks', json={'requestKey': 'api', 'poolId': 'inverse-matrix-test-v1'})
+            actor = {'id': 'demo-teacher', 'role': 'teacher'}
+            app.dependency_overrides[teacher_user] = lambda: actor
+            category = 'linear-algebra-test'
+            path = '/api/resources/videos/demo-video-001/analysis-tasks'
+            with self.db.transaction() as c:
+                c.execute("""INSERT INTO course_categories (category_id,name,knowledge_set_name,created_at)
+                    VALUES ('other','概率论','概率论','now')""")
+            self.assertEqual(client.get('/api/resources/analysis-config?categoryId=other').json()['pools'], [])
+            pools = client.get(f'/api/resources/analysis-config?categoryId={category}').json()['pools']
+            self.assertEqual([p['source'] for p in pools], ['category'])
+            self.assertEqual(client.post(path, json={'requestKey': 'api', 'categoryId': 'other'}).status_code, 404)
+            actor['id'] = 'unrelated-teacher'
+            self.assertEqual(client.post(path, json={'requestKey': 'api', 'categoryId': category}).status_code, 403)
+            actor['id'] = 'demo-teacher'
+            response = client.post(path, json={'requestKey': 'api', 'categoryId': category})
             self.assertEqual(response.status_code, 202, response.text)
             app.state.analysis_service.process_one()
-            task = client.get('/api/resources/analysis-tasks').json()['items'][0]
+            task = client.get('/api/resources/analysis-tasks', params={'categoryId': category}).json()['items'][0]
             self.assertEqual(task['status'], 'succeeded')
             result = client.get('/api/resources/analysis-results/' + task['resultId']).json()
             self.assertEqual(result['content']['segments'][0]['endMs'], 60000)
             self.assertNotIn('end_ms', result['content']['segments'][0])
+            self.assertEqual(client.get('/api/resources/analysis-tasks?categoryId=other').json()['total'], 0)
+            actor['id'] = 'unrelated-teacher'
+            self.assertEqual(client.get(f"/api/resources/analysis-results/{task['resultId']}").status_code, 403)
+            self.assertEqual(client.post(f"/api/resources/analysis-results/{task['resultId']}/publish",
+                                         json={'confirmed': True, 'revision': 1}).status_code, 403)
 
 
 if __name__ == '__main__': unittest.main()

@@ -192,7 +192,7 @@ class PublicationTests(unittest.TestCase):
     def test_api_requires_confirmation_and_lists_only_published(self):
         app = create_app(self.db.settings, resource_store=FakeStore(), analysis_client=self.model, start_worker=False)
         with TestClient(app) as client:
-            app.dependency_overrides[teacher_user] = lambda: {'id': 'reviewer-1', 'role': 'teacher'}
+            app.dependency_overrides[teacher_user] = lambda: {'id': 'demo-teacher', 'role': 'teacher'}
             url = f'/api/resources/analysis-results/{self.result_id}/publish'
             self.assertEqual(client.get('/api/resources/published-videos').json()['total'], 0)
             self.assertEqual(client.post(url, json={'revision': 1}).status_code, 409)

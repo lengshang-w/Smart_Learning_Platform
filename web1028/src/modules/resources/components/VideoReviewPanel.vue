@@ -1,6 +1,6 @@
 <script setup>
 import { onMounted, ref } from 'vue'
-const props = defineProps({ resultId: { type: String, required: true } })
+const props = defineProps({ resultId: { type: String, required: true }, categoryId: { type: String, default: '' } })
 const emit = defineEmits(['changed'])
 const detail = ref(null), player = ref(null), playback = ref(null), notice = ref('')
 const loadingUrl = ref(false), publishing = ref(false), confirmed = ref(false), selected = ref(null)
@@ -8,7 +8,8 @@ const pendingSeekMs = ref(null), formal = ref(null)
 const formatTime = ms => `${String(Math.floor(ms / 60000)).padStart(2, '0')}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`
 const formatWarning = text => text.replace(/(\d+)—(\d+) ms/g, (_, start, end) => `${formatTime(Number(start))}—${formatTime(Number(end))}`)
 async function request(path, options = {}) {
-  const response = await fetch(`/api/resources${path}`, { credentials: 'same-origin', ...options })
+  const query = props.categoryId ? `?categoryId=${encodeURIComponent(props.categoryId)}` : ''
+  const response = await fetch(`/api/resources${path}${query}`, { credentials: 'same-origin', ...options })
   const data = await response.json().catch(() => ({}))
   if (!response.ok) throw new Error(data.message || data.detail || '请求失败，请稍后重试')
   return data

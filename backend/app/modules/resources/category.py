@@ -3,6 +3,10 @@
 TEST_CATEGORY_ID = 'linear-algebra-test'
 
 
+def can_manage_resource(user_id, uploader_id, owner_id):
+    return bool(user_id) and user_id in (uploader_id, owner_id)
+
+
 def assign_test_category_owner(database):
     """Fresh databases register demo users after SQL migrations."""
     with database.transaction() as connection:

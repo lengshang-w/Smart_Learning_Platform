@@ -317,7 +317,7 @@ onMounted(async () => { await loadPublished(); await loadCourses() })
         <div class="actions"><button class="secondary-button" :disabled="mappingEditor.saving" @click="closeMapping">关闭</button><button v-if="editable" class="primary-button" :disabled="mappingEditor.loading || mappingEditor.saving || !!mappingEditor.error" @click="saveMapping">{{ mappingEditor.saving ? '正在保存…' : '保存映射' }}</button></div>
       </template>
     </dialog>
-    <VideoResourcePicker v-model="pickerOpen" @confirm="receiveVideo" />
+    <VideoResourcePicker v-model="pickerOpen" :category-id="tree?.categoryId || ''" @confirm="receiveVideo" />
   </div>
 </template>
 
