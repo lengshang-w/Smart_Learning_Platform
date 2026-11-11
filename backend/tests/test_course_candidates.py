@@ -90,3 +90,52 @@ class CourseCandidatesTests(unittest.TestCase):
             self.assertEqual(group['name'],'线性代数类知识点集')
             self.assertEqual(group['source'],'category');self.assertEqual(group['total'],93)
             self.assertEqual(client.post('/api/teacher/courses/missing/points',json={'name':'点'}).status_code,404)
+
+    def test_category_page_api_enforces_owner_and_knowledge_set_lifecycle(self):
+        AuthService(self.db).initialize()
+        with self.db.transaction() as c:
+            c.execute("""INSERT INTO users
+                (user_id,username,role,name,password_salt,password_hash,created_at_source,created_at,updated_at)
+                SELECT 'other-teacher','other','teacher','其他教师',password_salt,password_hash,
+                       created_at_source,created_at,updated_at FROM users WHERE username='teacher'""")
+        app = create_app(self.db.settings, resource_store=FakeStore(), analysis_client=self.model, start_worker=False)
+        categories = '/api/teacher/course-categories'
+        with TestClient(app) as client:
+            def login(username, role):
+                password = 'Teacher123!' if role == 'teacher' else 'Student123!'
+                self.assertEqual(client.post('/api/auth/login', json={
+                    'username': username, 'password': password, 'role': role,
+                }).status_code, 200)
+
+            self.assertEqual(client.get(categories).status_code, 401)
+            login('student', 'student')
+            self.assertEqual(client.get(categories).status_code, 403)
+            login('other', 'teacher')
+            existing = client.get(categories).json()['items'][0]
+            self.assertFalse(existing['canManage'])
+            self.assertEqual(len(client.get(f"{categories}/{existing['categoryId']}").json()['knowledgeSet']['points']), 92)
+            created = client.post(categories, json={'name': '概率论'})
+            self.assertEqual(created.status_code, 201)
+            self.assertTrue(created.json()['canManage'])
+            self.assertIsNone(created.json()['knowledgeSetName'])
+            self.assertEqual(client.post(categories, json={'name': ' 概率论 '}).status_code, 409)
+            path = f"{categories}/{created.json()['categoryId']}/knowledge-set"
+            self.assertEqual(client.post(path + '/points', json={'name': '条件概率'}).status_code, 409)
+            login('teacher', 'teacher')
+            self.assertEqual(client.post(path, json={'name': '概率论知识点集'}).status_code, 403)
+            login('other', 'teacher')
+            empty = client.post(path, json={'name': '概率论知识点集'})
+            self.assertEqual(empty.status_code, 201)
+            self.assertEqual(empty.json()['knowledgeSet']['revision'], 0)
+            self.assertNotIn('概率论知识点集', [pool['name'] for pool in self.analysis.pools()])
+            self.assertEqual(client.post(path, json={'name': '重复创建'}).status_code, 409)
+            login('teacher', 'teacher')
+            self.assertEqual(client.post(path + '/points', json={'name': '条件概率'}).status_code, 403)
+            login('other', 'teacher')
+            added = client.post(path + '/points', json={'name': '条件概率'})
+            self.assertEqual(added.status_code, 201)
+            knowledge_set = added.json()['knowledgeSet']
+            self.assertEqual(knowledge_set['revision'], 1)
+            self.assertEqual(set(knowledge_set['points'][0]), {'pointId', 'name', 'createdAt'})
+            self.assertEqual(client.post(path + '/points', json={'name': ' 条件概率 '}).status_code, 409)
+            self.assertIn('概率论知识点集', [pool['name'] for pool in self.analysis.pools()])

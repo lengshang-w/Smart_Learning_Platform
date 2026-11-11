@@ -114,6 +114,8 @@ def audit(path):
                 continue
             if name=='courses':
                 rows=[{k:v for k,v in r.items() if k!='category_id'} for r in rows]
+            elif name=='course_categories':
+                rows=[{k:v for k,v in r.items() if k!='knowledge_set_created_at'} for r in rows]
             elif name=='chapters':
                 name='weeks'
                 rows=[{('week_id' if k=='chapter_id' else k):v for k,v in r.items()} for r in rows]

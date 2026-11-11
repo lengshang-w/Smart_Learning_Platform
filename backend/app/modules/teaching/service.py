@@ -293,12 +293,88 @@ class TeachingService:
     # -- knowledge points --------------------------------------------------
 
     @staticmethod
+    def _category(c, category_id):
+        row = c.execute("""SELECT category.*, owner.name AS owner_name
+            FROM course_categories category LEFT JOIN users owner ON owner.user_id=category.owner_teacher_id
+            WHERE category.category_id=?""", (category_id,)).fetchone()
+        if not row:
+            raise TeachingError('CATEGORY_NOT_FOUND', '课程类别不存在', 404)
+        return row
+
+    @staticmethod
+    def _category_summary(row, user_id):
+        has_set = row['knowledge_set_created_at'] is not None
+        return {'categoryId': row['category_id'], 'name': row['name'], 'ownerName': row['owner_name'],
+                'canManage': row['owner_teacher_id'] == user_id,
+                'knowledgeSetName': row['knowledge_set_name'] if has_set else None}
+
+    @staticmethod
     def _require_category_owner(category, user_id):
         if not user_id or user_id != category['owner_teacher_id']:
             raise TeachingError('CATEGORY_OWNER_REQUIRED', '仅类别负责人可维护知识点集', 403)
 
+    @staticmethod
+    def _valid_name(name, label):
+        name = normalize('NFC', name.strip())
+        if not 1 <= len(name) <= 128:
+            raise TeachingError('INVALID_NAME', f'{label}须为 1–128 个字符', 422)
+        return name
+
+    def list_categories(self, user_id):
+        with self.db.connection() as c:
+            rows = c.execute("""SELECT category.*, owner.name AS owner_name
+                FROM course_categories category LEFT JOIN users owner ON owner.user_id=category.owner_teacher_id
+                ORDER BY category.created_at,category.category_id""").fetchall()
+        return [self._category_summary(row, user_id) for row in rows]
+
+    def create_category(self, name, user_id):
+        name = self._valid_name(name, '类别名称')
+        category_id, now = str(uuid.uuid4()), utc_now()
+        with self.db.transaction() as c:
+            if c.execute('SELECT 1 FROM course_categories WHERE name=?', (name,)).fetchone():
+                raise TeachingError('CATEGORY_NAME_DUPLICATE', '已存在同名课程类别', 409)
+            c.execute("""INSERT INTO course_categories
+                (category_id,name,knowledge_set_name,owner_teacher_id,created_at) VALUES (?,?,?,?,?)""",
+                (category_id, name, name, user_id, now))
+            return self._category_summary(self._category(c, category_id), user_id)
+
+    def category_detail(self, category_id, user_id):
+        with self.db.connection() as c:
+            c.execute('BEGIN')
+            category = self._category(c, category_id)
+            detail = self._category_summary(category, user_id)
+            detail['knowledgeSet'] = None
+            if category['knowledge_set_created_at'] is not None:
+                rows = c.execute("""SELECT point_id,name,created_at FROM knowledge_points
+                    WHERE category_id=? ORDER BY sort_order,point_id""", (category_id,))
+                detail['knowledgeSet'] = {
+                    'name': category['knowledge_set_name'], 'revision': category['knowledge_revision'],
+                    'points': [{'pointId': row['point_id'], 'name': row['name'], 'createdAt': row['created_at']} for row in rows],
+                }
+        return detail
+
+    def create_knowledge_set(self, category_id, name, user_id):
+        name = self._valid_name(name, '知识点集名称')
+        with self.db.transaction() as c:
+            category = self._category(c, category_id)
+            self._require_category_owner(category, user_id)
+            if category['knowledge_set_created_at'] is not None:
+                raise TeachingError('KNOWLEDGE_SET_EXISTS', '该类别已有知识点集', 409)
+            c.execute("""UPDATE course_categories SET knowledge_set_name=?,knowledge_set_created_at=?
+                WHERE category_id=?""", (name, utc_now(), category_id))
+        return self.category_detail(category_id, user_id)
+
+    def add_category_point(self, category_id, name, user_id):
+        name = self._valid_name(name, '知识点名称')
+        with self.db.transaction() as c:
+            category = self._category(c, category_id)
+            self._append_category_point(c, category, name, user_id)
+        return self.category_detail(category_id, user_id)
+
     def _append_category_point(self, c, category, name, user_id):
         self._require_category_owner(category, user_id)
+        if category['knowledge_set_created_at'] is None:
+            raise TeachingError('KNOWLEDGE_SET_MISSING', '请先创建知识点集', 409)
         return self._insert_point(c, 'category_id', category['category_id'], name, user_id)
 
     @staticmethod

@@ -3,7 +3,8 @@ from fastapi import APIRouter, Depends, Request, Query
 
 from ...core.auth import require_roles
 from .models import (CourseInput, CoursePatch, WeekInput, WeekPatch, SectionInput, SectionPatch,
-                     VideoBindingInput, RequiredItemsInput, RosterInput, PointsInput, VideoPointsInput, PointCreate)
+                     VideoBindingInput, RequiredItemsInput, RosterInput, PointsInput, VideoPointsInput, PointCreate,
+                     CategoryCreate, KnowledgeSetCreate)
 
 router = APIRouter(prefix='/api/teacher', tags=['teaching'])
 teacher = require_roles('teacher')
@@ -11,6 +12,31 @@ teacher = require_roles('teacher')
 
 def service(request: Request):
     return request.app.state.teaching_service
+
+
+@router.get('/course-categories')
+def list_categories(request: Request, user=Depends(teacher)):
+    return {'items': service(request).list_categories(user['id'])}
+
+
+@router.post('/course-categories', status_code=201)
+def create_category(data: CategoryCreate, request: Request, user=Depends(teacher)):
+    return service(request).create_category(data.name, user['id'])
+
+
+@router.get('/course-categories/{category_id}')
+def category_detail(category_id: str, request: Request, user=Depends(teacher)):
+    return service(request).category_detail(category_id, user['id'])
+
+
+@router.post('/course-categories/{category_id}/knowledge-set', status_code=201)
+def create_knowledge_set(category_id: str, data: KnowledgeSetCreate, request: Request, user=Depends(teacher)):
+    return service(request).create_knowledge_set(category_id, data.name, user['id'])
+
+
+@router.post('/course-categories/{category_id}/knowledge-set/points', status_code=201)
+def append_category_point(category_id: str, data: PointCreate, request: Request, user=Depends(teacher)):
+    return service(request).add_category_point(category_id, data.name, user['id'])
 
 
 @router.get('/courses')

@@ -1,5 +1,6 @@
 // B: Teacher/admin business views. Shared login: src/auth + backend/app/core/auth.py.
 export const teachingViews = {
+  '/teacher/course-categories': () => import('./views/CourseCategoriesView.vue'),
   '/teacher/courses': () => import('./views/CoursesView.vue'),
   '/teacher/results': () => import('./views/StudentResultsView.vue'),
   '/teacher/portraits': () => import('./views/CourseProfileView.vue'),

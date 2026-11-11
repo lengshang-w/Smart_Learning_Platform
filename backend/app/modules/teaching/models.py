@@ -74,3 +74,11 @@ class VideoPointsInput(Input):
 
 class PointCreate(Input):
     name: str = Field(min_length=1, max_length=128)
+
+
+class CategoryCreate(Input):
+    name: str = Field(min_length=1, max_length=128)
+
+
+class KnowledgeSetCreate(Input):
+    name: str = Field(min_length=1, max_length=128)

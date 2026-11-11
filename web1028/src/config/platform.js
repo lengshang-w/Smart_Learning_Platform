@@ -21,6 +21,7 @@ export const pages = [
   page('teacher', 'results', '教学查看', 'list', '教学工作', 'B', '从学生列表进入学生画像，查看画像中的学习证据；测验结果本周暂缓。', ['课程与班级筛选', '学生列表与查看画像入口', '学习记录摘要'], { tabs: ['学生学情', '测验结果'], deferredTabs: ['测验结果'], portraitEntry: true }),
   page('teacher', 'students/:studentId/portrait', '学生画像详情', 'chart', '教学工作', 'B', '教师侧查看目标学生画像及证据，复用 A 的展示组件；数据范围权限校验本周暂缓。', ['能力概览与数值表', '学习趋势', '证据与解释'], { contextual: true, studentPortrait: true, tabs: ['画像概览', '学习证据'], returnTo: '/teacher/results', returnLabel: '返回学生列表' }),
   page('teacher', 'portraits', '课程画像', 'chart', '教学工作', 'B', '聚合课程学习情况；原指标保留，缺少测验等输入时显示缺失状态。班级画像本阶段暂缓。', ['学习参与率', '课程学习进度', '测验表现（本周缺少测验数据时不可计算）'], { tabs: ['课程画像'] }),
+  page('teacher', 'course-categories', '课程类别', 'book', '资源制作', 'B', '创建课程类别，查看和维护类别知识点集。', ['课程类别', '知识点集']),
   page('teacher', 'video-intake', '视频理解', 'video', '资源制作', 'C', '上传视频、查看分析任务，在草稿审核中播放原视频并核对片段起止时间和标注。', ['视频上传与费用估算', '后台分析任务', '播放器、片段信息与审核确认'], { tabs: ['视频上传', '分析任务', '草稿审核'], action: '上传视频' }),
   page('teacher', 'questions', '题库管理', 'edit', '资源制作', 'C', '题库本周暂缓，保留后续模块接入位置。', [], { deferred: true }),
   page('teacher', 'resources', '正式资源库', 'library', '资源制作', 'C', '查询已审核视频与片段；视频检索组件同时供课程资源绑定弹窗使用，配套预览接口暂缓。', ['资源筛选', '正式视频与片段列表', '资源元信息'], { tabs: ['视频与片段', '题目'], deferredTabs: ['题目'] }),

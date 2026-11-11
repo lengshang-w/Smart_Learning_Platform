@@ -36,6 +36,7 @@ class AnalysisService:
                 'SELECT pool_id,source,count(*) AS total FROM resource_knowledge_candidates GROUP BY pool_id,source').fetchall()
             categories = connection.execute("""SELECT c.category_id,c.knowledge_set_name,c.knowledge_revision,count(p.point_id) AS total
                 FROM course_categories c JOIN knowledge_points p USING(category_id)
+                WHERE c.knowledge_set_created_at IS NOT NULL
                 GROUP BY c.category_id ORDER BY c.created_at,c.category_id""").fetchall()
         return ([{**dict(row), 'name': '逆矩阵测试候选池' if row['pool_id'] == 'inverse-matrix-test-v1' else row['pool_id']} for row in rows] +
                 [{'pool_id': 'category:' + row['category_id'], 'source': 'category', 'name': row['knowledge_set_name'],
@@ -74,7 +75,7 @@ class AnalysisService:
                 if candidate_category_id != video['category_id']:
                     raise UploadError('CATEGORY_MISMATCH', '知识点集必须属于视频所在类别', 409)
                 category = connection.execute("""SELECT knowledge_revision FROM course_categories
-                    WHERE category_id=?""", (candidate_category_id,)).fetchone()
+                    WHERE category_id=? AND knowledge_set_created_at IS NOT NULL""", (candidate_category_id,)).fetchone()
                 if not category:
                     raise UploadError('POOL_NOT_FOUND', '类别知识点集不存在', 404)
                 rows = connection.execute('SELECT point_id AS candidate_id,name FROM knowledge_points WHERE category_id=? ORDER BY sort_order,point_id', (candidate_category_id,)).fetchall()
