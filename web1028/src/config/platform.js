@@ -7,7 +7,7 @@ export const roles = [
 const page = (role, slug, title, icon, group, owner, description, areas, extra = {}) => ({ role, path: `/${role}/${slug}`, title, icon, group, owner, description, areas, ...extra })
 export const pages = [
   page('student', 'home', '今日学习', 'home', '我的学习', 'A', '学习安排、最近进度与常用入口。', ['今日安排', '继续学习', '学习概览'], { home: true }),
-  page('student', 'course-content', '课程内容', 'book', '我的学习', 'A', '按照课程—周—小节目录进入视频学习；小节测验本周暂缓。', ['课程目录', '学习内容', '笔记与学习支持'], { tabs: ['视频学习', '小节测验', '学习笔记'], deferredTabs: ['小节测验'], layout: 'split', action: '进入学习', related: '/student/player' }),
+  page('student', 'course-content', '课程内容', 'book', '我的学习', 'A', '按照课程—章—小节目录进入视频学习；小节测验本周暂缓。', ['课程目录', '学习内容', '笔记与学习支持'], { tabs: ['视频学习', '小节测验', '学习笔记'], deferredTabs: ['小节测验'], layout: 'split', action: '进入学习', related: '/student/player' }),
   page('student', 'learning', '个性化路径', 'path', '我的学习', 'A', '按课程顺序查看学习节点与下一步安排。', ['课程学习路径', '节点详情与学习依据'], { action: '重新规划' }),
   page('student', 'resources', '资源中心', 'library', '我的学习', 'A', '查找已发布的学习资源，并进入对应片段。', ['资源筛选', '学习资源列表', '资源详情'], { tabs: ['全部资源', '推荐资源'], related: '/student/player' }),
   page('student', 'student-twin', '学生画像', 'chart', '我的学习', 'A', '查看学习表现、变化趋势与对应的学习证据。', ['能力概览与数值表', '学习趋势', '证据与解释'], { tabs: ['画像概览', '学习证据'] }),
@@ -17,7 +17,7 @@ export const pages = [
   page('student', 'interaction', '班级互动', 'users', '后续扩展', 'A', '本阶段只保留入口，后续确认互动功能。', [], { deferred: true }),
   page('student', 'profile', '个人中心', 'user', '后续扩展', 'A', '统一登录已提供，个人资料与账号维护后续接入。', [], { deferred: true }),
   page('teacher', 'home', '教学工作台', 'home', '教学工作', 'B', '课程组织、教学查看与资源制作的统一入口。', ['课程内容动态', '最近学习结果', '教学概览'], { home: true }),
-  page('teacher', 'courses', '课程组织', 'book', '教学工作', 'B', '查看完整课程树，选择周、小节后绑定正式视频并发布；班级与学生在本页维护。', ['完整课程树（课程—周—小节）', '所选小节资源绑定与选择弹窗', '发布配置'], { tabs: ['课程资源绑定', '班级与学生', '知识点与必学项'], tabAreas: { '班级与学生': ['班级维护', '班级学生名单', '课程学生名单'], '知识点与必学项': ['课程知识点', '必学项配置'] }, layout: 'split', action: '发布课程内容' }),
+  page('teacher', 'courses', '课程组织', 'book', '教学工作', 'B', '查看完整课程树，选择章、小节后绑定正式视频并发布；班级与学生在本页维护。', ['完整课程树（课程—章—小节）', '所选小节资源绑定与选择弹窗', '发布配置'], { tabs: ['课程资源绑定', '班级与学生', '知识点与必学项'], tabAreas: { '班级与学生': ['班级维护', '班级学生名单', '课程学生名单'], '知识点与必学项': ['课程知识点', '必学项配置'] }, layout: 'split', action: '发布课程内容' }),
   page('teacher', 'results', '教学查看', 'list', '教学工作', 'B', '从学生列表进入学生画像，查看画像中的学习证据；测验结果本周暂缓。', ['课程与班级筛选', '学生列表与查看画像入口', '学习记录摘要'], { tabs: ['学生学情', '测验结果'], deferredTabs: ['测验结果'], portraitEntry: true }),
   page('teacher', 'students/:studentId/portrait', '学生画像详情', 'chart', '教学工作', 'B', '教师侧查看目标学生画像及证据，复用 A 的展示组件；数据范围权限校验本周暂缓。', ['能力概览与数值表', '学习趋势', '证据与解释'], { contextual: true, studentPortrait: true, tabs: ['画像概览', '学习证据'], returnTo: '/teacher/results', returnLabel: '返回学生列表' }),
   page('teacher', 'portraits', '课程画像', 'chart', '教学工作', 'B', '聚合课程学习情况；原指标保留，缺少测验等输入时显示缺失状态。班级画像本阶段暂缓。', ['学习参与率', '课程学习进度', '测验表现（本周缺少测验数据时不可计算）'], { tabs: ['课程画像'] }),

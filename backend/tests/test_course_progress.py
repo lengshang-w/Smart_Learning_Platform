@@ -17,10 +17,10 @@ class CourseProgressTests(unittest.TestCase):
                 c.execute("INSERT INTO users SELECT ?,?,?,role,status,password_hash,password_salt,created_at_source,created_at,updated_at FROM users WHERE user_id='demo-student'",(student,student,student))
         self.teaching=TeachingService(self.db)
         self.cid=self.teaching.create_course(NS(name='进度课程',teacher='演示教师'),'demo-teacher')['courseId']
-        self.wid=self.teaching.create_week(self.cid,NS(title='第一周',sort_order=1))['weekId']
+        self.wid=self.teaching.create_chapter(self.cid,NS(title='第一周',sort_order=1))['chapterId']
         self.sids=[]
         for i in (1,2):
-            sid=self.teaching.create_section(self.cid,NS(week_id=self.wid,title=f'小节{i}',sort_order=i))['sectionId']
+            sid=self.teaching.create_section(self.cid,NS(chapter_id=self.wid,title=f'小节{i}',sort_order=i))['sectionId']
             self.sids.append(sid)
             self.teaching.bind_videos(sid,['demo-video-001'],['demo-video-001'])
         self.teaching.publish_course(self.cid,'demo-teacher')
@@ -28,7 +28,7 @@ class CourseProgressTests(unittest.TestCase):
         self.learning=LearningService(self.db,self.publication,CourseTeachingGateway(self.teaching))
 
     def complete(self, student, sid, key='done'):
-        session=self.learning.start(student,SessionInput(requestKey=f'{key}-{sid}',videoId='demo-video-001',source='course',courseId=self.cid,weekId=self.wid,sectionId=sid))
+        session=self.learning.start(student,SessionInput(requestKey=f'{key}-{sid}',videoId='demo-video-001',source='course',courseId=self.cid,chapterId=self.wid,sectionId=sid))
         event=EvidenceInput(eventId=f'{student}-{sid}-{key}',sessionId=session['sessionId'],sequence=1,kind='complete',positionMs=0,offsetMs=0,activeRanges=[])
         self.learning.record(student,event)
         self.learning.record(student,event)

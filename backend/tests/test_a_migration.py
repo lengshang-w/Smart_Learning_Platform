@@ -146,7 +146,7 @@ class AMigrationTests(unittest.TestCase):
                 self.assertEqual(c.execute(f'SELECT count(*) FROM {t}').fetchone()[0],1)
             self.assertEqual({r[0] for r in c.execute('SELECT scope_key FROM learning_completions')}, {'direct',encode([self.cid,self.sids[0]])})
         self.assertEqual(self.learning.progress('s1','demo-video-001')['positionMs'],1000)
-        self.assertEqual(self.learning.progress('s1','demo-video-001')['weekId'],self.wid)
+        self.assertEqual(self.learning.progress('s1','demo-video-001')['chapterId'],self.wid)
         portrait=self.learning.portrait('s1')
         self.assertEqual(portrait['version'],2)
         self.assertEqual(portrait['stats']['studyDurationMs'],1000)  # overlapping sessions aren't summed

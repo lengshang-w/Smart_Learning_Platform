@@ -94,7 +94,7 @@ class ChapterMigrationTests(unittest.TestCase):
         with self.assertRaises(HTTPException):learning.start('demo-student',data.model_copy(update={'request_key':'bad','chapter_id':chapter}))
         tree=service.student_tree('c')
         self.assertEqual(tree['chapters'][0]['sections'][0]['videoIds'],['formal'])
-        self.assertEqual(tree['weeks'],tree['chapters'])
+        self.assertNotIn('weeks', tree)
 
 
 class FormalPointTests(unittest.TestCase):

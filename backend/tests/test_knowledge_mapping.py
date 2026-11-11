@@ -35,9 +35,9 @@ class KnowledgeMappingTests(unittest.TestCase):
         a=self.service.add_point(self.cid,'知识甲');b=self.service.add_point(other,'知识乙')
         self.service.set_video_points('formal',[b['pointId']],other)
         self.service.publish_course(self.cid,'teacher');self.service.unpublish_course(self.cid)
-        before=self.service.get_course_tree(self.cid)['weeks'][0]['sections'][0]['publishedVersion']
+        before=self.service.get_course_tree(self.cid)['chapters'][0]['sections'][0]['publishedVersion']
         self.service.set_video_points('formal',[a['pointId']],self.cid)
-        def version():return self.service.get_course_tree(self.cid)['weeks'][0]['sections'][0]['publishedVersion']
+        def version():return self.service.get_course_tree(self.cid)['chapters'][0]['sections'][0]['publishedVersion']
         self.assertEqual(version(),before+1)
         self.service.set_video_points('formal',[a['pointId']],self.cid)
         self.assertEqual(version(),before+1)
@@ -61,7 +61,7 @@ class KnowledgeMappingTests(unittest.TestCase):
         class Publication:
             def read_published(self,result_id):return {'video_title':'视频','duration_ms':60000,'segments':[], 'video_knowledge_points':['C正式知识点'], 'video_knowledge_point_ids':['formal-point']}
         learning=LearningService(self.db,Publication(),CourseTeachingGateway(self.service))
-        data=SessionInput(requestKey='scope-test',videoId='formal',source='course',courseId=self.cid,weekId=self.week['weekId'],sectionId=self.section['sectionId'])
+        data=SessionInput(requestKey='scope-test',videoId='formal',source='course',courseId=self.cid,chapterId=self.week['chapterId'],sectionId=self.section['sectionId'])
         AuthService(self.db).initialize()
         self.service.set_roster(self.cid,['demo-student'],'demo-teacher')
         session=learning.start('demo-student',data)

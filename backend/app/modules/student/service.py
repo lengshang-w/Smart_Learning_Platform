@@ -230,7 +230,7 @@ class LearningService:
         row = playback_fields(row)
         return {'videoId': video_id, 'positionMs': row['position_ms'], 'updatedAt': row['observed_at'],
                 'title': row['title'], 'videoDurationMs': row['duration_ms'], 'source': row['source'],
-                'courseId': row['course_id'], 'chapterId': row['week_id'], 'weekId': row['week_id'], 'sectionId': row['section_id'],
+                'courseId': row['course_id'], 'chapterId': row['week_id'], 'sectionId': row['section_id'],
                 'completed': bool(done), 'evidenceRef': row['source_event_id']}
 
     def evidence(self, student_id, page=1, page_size=20, event_id=None):
@@ -389,7 +389,7 @@ class LearningService:
         for student_id in selected_ids:
             rows = [e for e in all_events if e['student_id'] == student_id]
             facts = {(e['section_id'],e['video_id']) for e in rows if e['completion_event']}
-            details = [{'sectionId': r['section_id'], 'videoId': r['video_id'], 'chapterId': r.get('chapter_id',r.get('week_id')), 'weekId': r.get('chapter_id',r.get('week_id')),
+            details = [{'sectionId': r['section_id'], 'videoId': r['video_id'], 'chapterId': r.get('chapter_id',r.get('week_id')),
                         'title': r.get('title',r['video_id']), 'sectionTitle': r.get('section_title',r['section_id']),
                         'completed': (r['section_id'],r['video_id']) in facts} for r in required]
             done = sum(d['completed'] for d in details)

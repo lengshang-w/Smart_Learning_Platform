@@ -66,20 +66,20 @@ class TeachingTests(unittest.TestCase):
 
     def test_course_week_section_tree(self):
         course = self.create_course()
-        w1 = self.service.create_week(course['courseId'], type('W', (), {'title': '第 1 周', 'sort_order': 1})())
-        w2 = self.service.create_week(course['courseId'], type('W', (), {'title': '第 2 周', 'sort_order': 2})())
-        s1 = self.service.create_section(course['courseId'], type('S', (), {'week_id': w1['weekId'], 'title': '小节 A', 'sort_order': 1})())
-        s2 = self.service.create_section(course['courseId'], type('S', (), {'week_id': w1['weekId'], 'title': '小节 B', 'sort_order': 2})())
+        w1 = self.service.create_chapter(course['courseId'], type('W', (), {'title': '第 1 周', 'sort_order': 1})())
+        w2 = self.service.create_chapter(course['courseId'], type('W', (), {'title': '第 2 周', 'sort_order': 2})())
+        s1 = self.service.create_section(course['courseId'], type('S', (), {'chapter_id': w1['chapterId'], 'title': '小节 A', 'sort_order': 1})())
+        s2 = self.service.create_section(course['courseId'], type('S', (), {'chapter_id': w1['chapterId'], 'title': '小节 B', 'sort_order': 2})())
         tree = self.service.get_course_tree(course['courseId'])
         self.assertEqual(tree['courseId'], course['courseId'])
-        self.assertEqual([w['title'] for w in tree['weeks']], ['第 1 周', '第 2 周'])
-        self.assertEqual([s['sectionId'] for s in tree['weeks'][0]['sections']], [s1['sectionId'], s2['sectionId']])
+        self.assertEqual([w['title'] for w in tree['chapters']], ['第 1 周', '第 2 周'])
+        self.assertEqual([s['sectionId'] for s in tree['chapters'][0]['sections']], [s1['sectionId'], s2['sectionId']])
 
     def test_sort_order_conflict(self):
         course = self.create_course()
-        self.service.create_week(course['courseId'], type('W', (), {'title': '周', 'sort_order': 1})())
+        self.service.create_chapter(course['courseId'], type('W', (), {'title': '周', 'sort_order': 1})())
         with self.assertRaises(TeachingError) as error:
-            self.service.create_week(course['courseId'], type('W', (), {'title': '重复顺序', 'sort_order': 1})())
+            self.service.create_chapter(course['courseId'], type('W', (), {'title': '重复顺序', 'sort_order': 1})())
         self.assertEqual(error.exception.code, 'SORT_ORDER_CONFLICT')
 
     def test_missing_course_and_week(self):
@@ -88,13 +88,13 @@ class TeachingTests(unittest.TestCase):
         self.assertEqual(error.exception.code, 'COURSE_NOT_FOUND')
         course = self.create_course()
         with self.assertRaises(TeachingError) as error:
-            self.service.create_section(course['courseId'], type('S', (), {'week_id': 'nope', 'title': 'x', 'sort_order': 1})())
-        self.assertEqual(error.exception.code, 'WEEK_NOT_FOUND')
+            self.service.create_section(course['courseId'], type('S', (), {'chapter_id': 'nope', 'title': 'x', 'sort_order': 1})())
+        self.assertEqual(error.exception.code, 'CHAPTER_NOT_FOUND')
 
     def test_bind_rejects_unknown_unpublished_duplicate_and_required(self):
         course = self.create_course()
-        week = self.service.create_week(course['courseId'], type('W', (), {'title': '周', 'sort_order': 1})())
-        section = self.service.create_section(course['courseId'], type('S', (), {'week_id': week['weekId'], 'title': '小节', 'sort_order': 1})())
+        week = self.service.create_chapter(course['courseId'], type('W', (), {'title': '周', 'sort_order': 1})())
+        section = self.service.create_section(course['courseId'], type('S', (), {'chapter_id': week['chapterId'], 'title': '小节', 'sort_order': 1})())
         with self.assertRaises(TeachingError) as error:
             self.service.bind_videos(section['sectionId'], ['unknown'], [])
         self.assertEqual(error.exception.code, 'RESOURCE_NOT_FOUND')
@@ -112,28 +112,28 @@ class TeachingTests(unittest.TestCase):
 
     def test_bind_publish_binding_and_tree(self):
         course = self.create_course()
-        week = self.service.create_week(course['courseId'], type('W', (), {'title': '第 1 周', 'sort_order': 1})())
-        section = self.service.create_section(course['courseId'], type('S', (), {'week_id': week['weekId'], 'title': '小节', 'sort_order': 1})())
+        week = self.service.create_chapter(course['courseId'], type('W', (), {'title': '第 1 周', 'sort_order': 1})())
+        section = self.service.create_section(course['courseId'], type('S', (), {'chapter_id': week['chapterId'], 'title': '小节', 'sort_order': 1})())
         seed_video(self.db, 'v-1', published=True)
         bound = self.service.bind_videos(section['sectionId'], ['v-1'], ['v-1'])
         self.assertEqual(bound['videoIds'], ['v-1'])
-        self.assertIsNone(self.gateway.get_binding(course['courseId'], week['weekId'], section['sectionId'], 'v-1'))
+        self.assertIsNone(self.gateway.get_binding(course['courseId'], week['chapterId'], section['sectionId'], 'v-1'))
         receipt = self.service.publish(section['sectionId'], 'teacher-id')
         self.assertEqual(receipt['publishedVersion'], 1)
         self.assertEqual(receipt['videoCount'], 1)
-        binding = self.gateway.get_binding(course['courseId'], week['weekId'], section['sectionId'], 'v-1')
+        binding = self.gateway.get_binding(course['courseId'], week['chapterId'], section['sectionId'], 'v-1')
         self.assertEqual(binding['course_id'], course['courseId'])
         self.assertEqual(binding['chapter_id'], week['chapterId'])
         self.assertEqual(binding['section_id'], section['sectionId'])
         tree = self.service.published_tree(course['courseId'])
-        self.assertEqual(tree['weeks'][0]['sections'][0]['videoIds'], ['v-1'])
+        self.assertEqual(tree['chapters'][0]['sections'][0]['videoIds'], ['v-1'])
         # republish is idempotent
         self.assertEqual(self.service.publish(section['sectionId'], 'teacher-id')['publishedVersion'], 1)
 
     def test_edit_published_bumps_version_and_unpublish_hides(self):
         course = self.create_course()
-        week = self.service.create_week(course['courseId'], type('W', (), {'title': '周', 'sort_order': 1})())
-        section = self.service.create_section(course['courseId'], type('S', (), {'week_id': week['weekId'], 'title': '小节', 'sort_order': 1})())
+        week = self.service.create_chapter(course['courseId'], type('W', (), {'title': '周', 'sort_order': 1})())
+        section = self.service.create_section(course['courseId'], type('S', (), {'chapter_id': week['chapterId'], 'title': '小节', 'sort_order': 1})())
         seed_video(self.db, 'v-1', published=True); seed_video(self.db, 'v-2', published=True)
         self.service.bind_videos(section['sectionId'], ['v-1'], [])
         self.service.publish(section['sectionId'], 'teacher-id')
@@ -142,7 +142,7 @@ class TeachingTests(unittest.TestCase):
         self.assertEqual(edited['publishedVersion'], 2)
         self.service.publish(section['sectionId'], 'teacher-id')
         self.service.unpublish(section['sectionId'])
-        self.assertIsNone(self.gateway.get_binding(course['courseId'], week['weekId'], section['sectionId'], 'v-1'))
+        self.assertIsNone(self.gateway.get_binding(course['courseId'], week['chapterId'], section['sectionId'], 'v-1'))
 
     def test_roster_none_empty_and_list(self):
         course = self.create_course()
@@ -157,8 +157,8 @@ class TeachingTests(unittest.TestCase):
 
     def test_required_items_only_from_published_sections(self):
         course = self.create_course()
-        week = self.service.create_week(course['courseId'], type('W', (), {'title': '周', 'sort_order': 1})())
-        section = self.service.create_section(course['courseId'], type('S', (), {'week_id': week['weekId'], 'title': '小节', 'sort_order': 1})())
+        week = self.service.create_chapter(course['courseId'], type('W', (), {'title': '周', 'sort_order': 1})())
+        section = self.service.create_section(course['courseId'], type('S', (), {'chapter_id': week['chapterId'], 'title': '小节', 'sort_order': 1})())
         seed_video(self.db, 'v-1', published=True)
         self.service.bind_videos(section['sectionId'], ['v-1'], ['v-1'])
         self.assertEqual(self.gateway.get_required_items(course['courseId']), [])
