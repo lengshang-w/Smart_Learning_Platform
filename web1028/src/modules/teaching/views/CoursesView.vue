@@ -24,8 +24,8 @@ const editable = computed(() => tree.value && tree.value.status !== 'published')
 
 // create forms
 const newName = ref(''), newTeacher = ref('')
-const newWeekTitle = ref(''), newSectionTitle = ref(''), sectionWeekId = ref('')
-const showNewWeek = ref(false), showNewSection = ref(false)
+const newChapterTitle = ref(''), newSectionTitle = ref(''), sectionChapterId = ref('')
+const showNewChapter = ref(false), showNewSection = ref(false)
 
 // roster tab
 const rosterKey = ref(0)
@@ -35,7 +35,7 @@ const points = ref([]), pointsText = ref(''), newPointName = ref(''), pointNotic
 
 const selectedSection = computed(() => {
   if (!tree.value || !sectionId.value) return null
-  for (const week of tree.value.chapters) for (const section of week.sections) if (section.sectionId === sectionId.value) return section
+  for (const chapter of tree.value.chapters) for (const section of chapter.sections) if (section.sectionId === sectionId.value) return section
   return null
 })
 const videoMeta = id => published.value.find(v => v.videoId === id)
@@ -77,24 +77,24 @@ async function createCourse() {
     await selectCourse(course.courseId)
   } catch (e) { actionError.value = e.message } finally { actionBusy.value = false }
 }
-async function createWeek() {
-  const title = newWeekTitle.value.trim()
+async function createChapter() {
+  const title = newChapterTitle.value.trim()
   if (!title) return
   actionBusy.value = true; actionError.value = ''
   try {
-    const week = await teachingRequest(`/api/teacher/courses/${courseId.value}/chapters`, { method: 'POST', body: { title, sortOrder: Math.max(0, ...(tree.value?.chapters || []).map(w => w.sortOrder)) + 1 } })
-    newWeekTitle.value = ''; showNewWeek.value = false
+    const chapter = await teachingRequest(`/api/teacher/courses/${courseId.value}/chapters`, { method: 'POST', body: { title, sortOrder: Math.max(0, ...(tree.value?.chapters || []).map(w => w.sortOrder)) + 1 } })
+    newChapterTitle.value = ''; showNewChapter.value = false
     await loadTree()
   } catch (e) { actionError.value = e.message } finally { actionBusy.value = false }
 }
 async function createSection() {
   const title = newSectionTitle.value.trim()
-  if (!title || !sectionWeekId.value) return
+  if (!title || !sectionChapterId.value) return
   actionBusy.value = true; actionError.value = ''
   try {
-    const week = tree.value.chapters.find(w => w.chapterId === sectionWeekId.value)
-    const sortOrder = Math.max(0, ...(week?.sections || []).map(s => s.sortOrder)) + 1
-    await teachingRequest(`/api/teacher/courses/${courseId.value}/sections`, { method: 'POST', body: { chapterId: sectionWeekId.value, title, sortOrder } })
+    const chapter = tree.value.chapters.find(w => w.chapterId === sectionChapterId.value)
+    const sortOrder = Math.max(0, ...(chapter?.sections || []).map(s => s.sortOrder)) + 1
+    await teachingRequest(`/api/teacher/courses/${courseId.value}/sections`, { method: 'POST', body: { chapterId: sectionChapterId.value, title, sortOrder } })
     newSectionTitle.value = ''; showNewSection.value = false
     await loadTree()
   } catch (e) { actionError.value = e.message } finally { actionBusy.value = false }
@@ -195,7 +195,7 @@ function closeMapping(event) {
 }
 
 function editItem(kind, item) {
-  editor.value = { kind, id: kind === 'course' ? item.courseId : kind === 'week' ? item.chapterId : item.sectionId,
+  editor.value = { kind, id: kind === 'course' ? item.courseId : kind === 'chapter' ? item.chapterId : item.sectionId,
     title: item.name || item.title, sortOrder: item.sortOrder }
 }
 async function saveEdit() {
@@ -203,7 +203,7 @@ async function saveEdit() {
   if (!e?.title.trim()) return
   actionBusy.value = true; actionError.value = ''
   try {
-    const path = e.kind === 'course' ? `courses/${e.id}` : `${e.kind === 'week' ? 'chapters' : 'sections'}/${e.id}`
+    const path = e.kind === 'course' ? `courses/${e.id}` : `${e.kind === 'chapter' ? 'chapters' : 'sections'}/${e.id}`
     const body = e.kind === 'course' ? { name: e.title.trim() } : { title: e.title.trim(), sortOrder: Number(e.sortOrder) }
     await teachingRequest(`/api/teacher/${path}`, { method: 'PATCH', body })
     editor.value = null
@@ -255,15 +255,15 @@ onMounted(async () => { await loadPublished(); await loadCourses() })
     <!-- 课程资源绑定 -->
     <div v-if="tab === '课程资源绑定'" class="binding-layout">
       <section class="panel tree-panel">
-        <div class="section-heading"><h2>课程目录</h2><button v-if="editable" class="text-link" @click="showNewWeek = !showNewWeek">+ 添加章</button></div>
-        <div v-if="editable && showNewWeek" class="inline-add"><input v-model="newWeekTitle" placeholder="章标题，如：第 1 章" maxlength="128" @keyup.enter="createWeek" /><button class="secondary-button" :disabled="!newWeekTitle.trim() || actionBusy" @click="createWeek">添加</button></div>
+        <div class="section-heading"><h2>课程目录</h2><button v-if="editable" class="text-link" @click="showNewChapter = !showNewChapter">+ 添加章</button></div>
+        <div v-if="editable && showNewChapter" class="inline-add"><input v-model="newChapterTitle" placeholder="章标题，如：第 1 章" maxlength="128" @keyup.enter="createChapter" /><button class="secondary-button" :disabled="!newChapterTitle.trim() || actionBusy" @click="createChapter">添加</button></div>
         <p v-if="!tree" class="empty-hint">请选择或新建课程。</p>
         <ul v-else class="tree">
-          <li v-for="week in tree.chapters" :key="week.chapterId" class="week">
-            <div class="week-head"><AppIcon name="layers" :size="16" /><strong>{{ week.title }}</strong><button v-if="editable" class="text-link" @click="editItem('week', week)">编辑</button><button v-if="editable" class="text-link" @click="sectionWeekId = week.chapterId; showNewSection = !showNewSection">+ 小节</button></div>
-            <div v-if="editable && showNewSection && sectionWeekId === week.chapterId" class="inline-add"><input v-model="newSectionTitle" placeholder="小节标题" maxlength="128" @keyup.enter="createSection" /><button class="secondary-button" :disabled="!newSectionTitle.trim() || actionBusy" @click="createSection">添加</button></div>
+          <li v-for="chapter in tree.chapters" :key="chapter.chapterId" class="chapter">
+            <div class="chapter-head"><AppIcon name="layers" :size="16" /><strong>{{ chapter.title }}</strong><button v-if="editable" class="text-link" @click="editItem('chapter', chapter)">编辑</button><button v-if="editable" class="text-link" @click="sectionChapterId = chapter.chapterId; showNewSection = !showNewSection">+ 小节</button></div>
+            <div v-if="editable && showNewSection && sectionChapterId === chapter.chapterId" class="inline-add"><input v-model="newSectionTitle" placeholder="小节标题" maxlength="128" @keyup.enter="createSection" /><button class="secondary-button" :disabled="!newSectionTitle.trim() || actionBusy" @click="createSection">添加</button></div>
             <ul>
-              <li v-for="section in week.sections" :key="section.sectionId">
+              <li v-for="section in chapter.sections" :key="section.sectionId">
                 <button class="section-row" :class="{ selected: sectionId === section.sectionId }" @click="selectSection(section.sectionId)">
                   <AppIcon name="book" :size="15" /><span>{{ section.title }}</span>
                   <small class="badge" :class="section.status">{{ statusLabel[section.status] }}</small>
@@ -344,9 +344,9 @@ onMounted(async () => { await loadPublished(); await loadCourses() })
 .sub { font-size: 12px; color: var(--muted); margin-top: 6px; }
 .empty-hint { font-size: 13px; color: var(--muted); padding: 18px 0; }
 .tree { list-style: none; margin: 10px 0 0; padding: 0; }
-.week { margin-top: 12px; }
-.week-head { display: flex; align-items: center; gap: 8px; font-size: 14px; padding: 6px 4px; }
-.week-head .text-link { margin-left: auto; }
+.chapter { margin-top: 12px; }
+.chapter-head { display: flex; align-items: center; gap: 8px; font-size: 14px; padding: 6px 4px; }
+.chapter-head .text-link { margin-left: auto; }
 .tree ul { list-style: none; padding: 0 0 0 12px; margin: 4px 0; }
 .section-row { width: 100%; display: flex; align-items: center; gap: 8px; text-align: left; border: 1px solid transparent; background: transparent; border-radius: 7px; padding: 9px 10px; font: inherit; font-size: 13px; color: var(--ink); cursor: pointer; }
 .section-row:hover { background: #f6f6fc; }

@@ -120,8 +120,8 @@ class TeachingService:
             raise TeachingError('COURSE_NOT_FOUND', '课程不存在或尚未发布', 404)
         with self.db.connection() as c:
             videos = {r['video_id']: r for r in c.execute("SELECT v.video_id,v.title,v.duration_ms FROM videos v JOIN video_understandings r USING(video_id) WHERE r.review_status='published'")}
-        for week in tree['chapters']:
-            for section in week['sections']:
+        for chapter in tree['chapters']:
+            for section in chapter['sections']:
                 section['videos'] = [{'videoId': vid, 'title': videos[vid]['title'],
                     'durationMs': videos[vid]['duration_ms'], 'required': vid in section['requiredVideoIds']}
                     for vid in section['videoIds'] if vid in videos]
@@ -170,23 +170,23 @@ class TeachingService:
                 raise TeachingError('COURSE_NOT_FOUND', '课程不存在', 404)
             chapters = c.execute('SELECT * FROM chapters WHERE course_id=? ORDER BY sort_order, chapter_id', (course_id,)).fetchall()
             sections = c.execute('SELECT * FROM teaching_sections WHERE course_id=? ORDER BY chapter_id, sort_order, section_id', (course_id,)).fetchall()
-        by_week = {}
+        by_chapter = {}
         for section in sections:
-            by_week.setdefault(section['chapter_id'], []).append(section)
-        return self._tree_aliases({
+            by_chapter.setdefault(section['chapter_id'], []).append(section)
+        return {
             'courseId': course['course_id'], 'name': course['name'], 'teacher': course['teacher_name'],
             'teacherId': course['teacher_id'],
             'categoryId': course['category_id'],
             'status': course['status'], 'publishedVersion': course['published_version'],
             'chapters': [{
-                'chapterId': week['chapter_id'], 'title': week['title'], 'sortOrder': week['sort_order'],
-                'sections': [self._section_summary(s) for s in by_week.get(week['chapter_id'], [])],
-            } for week in chapters],
-        })
+                'chapterId': chapter['chapter_id'], 'title': chapter['title'], 'sortOrder': chapter['sort_order'],
+                'sections': [self._section_summary(s) for s in by_chapter.get(chapter['chapter_id'], [])],
+            } for chapter in chapters],
+        }
 
     # -- chapters -------------------------------------------------------------
 
-    def create_week(self, course_id, data):
+    def create_chapter(self, course_id, data):
         chapter_id = str(uuid.uuid4())
         now = utc_now()
         with self.db.transaction() as c:
@@ -198,32 +198,32 @@ class TeachingService:
             c.execute('INSERT INTO chapters (chapter_id,course_id,title,sort_order,created_at,updated_at) VALUES (?,?,?,?,?,?)',
                       (chapter_id, course_id, data.title.strip(), data.sort_order, now, now))
             row = c.execute('SELECT * FROM chapters WHERE chapter_id=?', (chapter_id,)).fetchone()
-        return self._week_summary(row)
+        return self._chapter_summary(row)
 
-    def update_week(self, chapter_id, data):
+    def update_chapter(self, chapter_id, data):
         with self.db.transaction() as c:
             row = c.execute('SELECT * FROM chapters WHERE chapter_id=?', (chapter_id,)).fetchone()
             if not row:
-                raise TeachingError('WEEK_NOT_FOUND', '章不存在', 404)
+                raise TeachingError('CHAPTER_NOT_FOUND', '章不存在', 404)
             self._editable(c, row['course_id'])
             title = data.title.strip() if data.title is not None else row['title']
             sort_order = data.sort_order if data.sort_order is not None else row['sort_order']
             self._swap_order(c, 'chapters', 'chapter_id', 'course_id', row, sort_order)
             c.execute('UPDATE chapters SET title=?,sort_order=?,updated_at=? WHERE chapter_id=?', (title, sort_order, utc_now(), chapter_id))
             row = c.execute('SELECT * FROM chapters WHERE chapter_id=?', (chapter_id,)).fetchone()
-        return self._week_summary(row)
+        return self._chapter_summary(row)
 
     # -- sections ----------------------------------------------------------
 
     def create_section(self, course_id, data):
         section_id = str(uuid.uuid4())
         now = utc_now()
-        chapter_id = getattr(data, 'chapter_id', None) or getattr(data, 'week_id', None)
+        chapter_id = data.chapter_id
         with self.db.transaction() as c:
             self._editable(c, course_id)
-            week = c.execute('SELECT * FROM chapters WHERE chapter_id=? AND course_id=?', (chapter_id, course_id)).fetchone()
-            if not week:
-                raise TeachingError('WEEK_NOT_FOUND', '章不存在或不属于该课程', 404)
+            chapter = c.execute('SELECT * FROM chapters WHERE chapter_id=? AND course_id=?', (chapter_id, course_id)).fetchone()
+            if not chapter:
+                raise TeachingError('CHAPTER_NOT_FOUND', '章不存在或不属于该课程', 404)
             if c.execute('SELECT 1 FROM teaching_sections WHERE chapter_id=? AND sort_order=?', (chapter_id, data.sort_order)).fetchone():
                 raise TeachingError('SORT_ORDER_CONFLICT', '该章下已存在相同顺序的小节', 409)
             c.execute('''INSERT INTO sections (section_id,course_id,chapter_id,title,sort_order,revision,created_at,updated_at)
@@ -602,21 +602,14 @@ class TeachingService:
                 return None
             chapters = c.execute('SELECT * FROM chapters WHERE course_id=? ORDER BY sort_order, chapter_id', (course_id,)).fetchall()
             sections = c.execute("SELECT * FROM teaching_sections WHERE course_id=? AND course_status='published' ORDER BY chapter_id, sort_order, section_id", (course_id,)).fetchall()
-        by_week = {}
+        by_chapter = {}
         for section in sections:
-            by_week.setdefault(section['chapter_id'], []).append(section)
-        return self._tree_aliases({'courseId': course['course_id'], 'name': course['name'], 'teacher': course['teacher_name'],
-                'chapters': [{'chapterId': w['chapter_id'], 'title': w['title'], 'sections': [
+            by_chapter.setdefault(section['chapter_id'], []).append(section)
+        return {'courseId': course['course_id'], 'name': course['name'], 'teacher': course['teacher_name'],
+                'chapters': [{'chapterId': chapter['chapter_id'], 'title': chapter['title'], 'sections': [
                     {'sectionId': s['section_id'], 'title': s['title'], 'videoIds': json.loads(s['video_ids_json']),
                      'requiredVideoIds': json.loads(s['required_video_ids_json']), 'publishedVersion': s['revision']}
-                    for s in by_week.get(w['chapter_id'], [])]} for w in chapters]})
-
-    @staticmethod
-    def _tree_aliases(tree):
-        tree['weeks'] = tree['chapters']
-        for chapter in tree['chapters']:
-            chapter['weekId'] = chapter['chapterId']
-        return tree
+                    for s in by_chapter.get(chapter['chapter_id'], [])]} for chapter in chapters]}
 
     # -- helpers -----------------------------------------------------------
 
@@ -650,13 +643,13 @@ class TeachingService:
                 'status': row['status'], 'publishedVersion': row['published_version']}
 
     @staticmethod
-    def _week_summary(row):
-        return {'chapterId': row['chapter_id'], 'weekId': row['chapter_id'], 'courseId': row['course_id'], 'title': row['title'], 'sortOrder': row['sort_order']}
+    def _chapter_summary(row):
+        return {'chapterId': row['chapter_id'], 'courseId': row['course_id'], 'title': row['title'], 'sortOrder': row['sort_order']}
 
     @staticmethod
     def _section_summary(row):
         status = 'published' if row['course_status'] == 'published' else 'draft'
-        return {'sectionId': row['section_id'], 'courseId': row['course_id'], 'chapterId': row['chapter_id'], 'weekId': row['chapter_id'],
+        return {'sectionId': row['section_id'], 'courseId': row['course_id'], 'chapterId': row['chapter_id'],
                 'title': row['title'], 'sortOrder': row['sort_order'],
                 'videoIds': json.loads(row['video_ids_json']), 'requiredVideoIds': json.loads(row['required_video_ids_json']),
                 'status': status, 'publishedVersion': row['revision']}

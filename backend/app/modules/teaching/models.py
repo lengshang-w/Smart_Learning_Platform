@@ -18,26 +18,18 @@ class CoursePatch(Input):
     teacher: str | None = Field(default=None, max_length=128)  # legacy display name, ignored
 
 
-class WeekInput(Input):
+class ChapterInput(Input):
     title: str = Field(min_length=1, max_length=128)
     sort_order: int = Field(alias='sortOrder', strict=True, ge=1)
 
 
-class WeekPatch(Input):
+class ChapterPatch(Input):
     title: str | None = Field(default=None, min_length=1, max_length=128)
     sort_order: int | None = Field(default=None, alias='sortOrder', strict=True, ge=1)
 
 
 class SectionInput(Input):
-    chapter_id: str | None = Field(None, alias='chapterId', min_length=1, max_length=128)
-    week_id: str | None = Field(None, alias='weekId', min_length=1, max_length=128)
-
-    @model_validator(mode='after')
-    def chapter_context(self):
-        if not (self.chapter_id or self.week_id) or (self.chapter_id and self.week_id and self.chapter_id != self.week_id):
-            raise ValueError('需要一致的章编号')
-        return self
-
+    chapter_id: str = Field(alias='chapterId', min_length=1, max_length=128)
     title: str = Field(min_length=1, max_length=128)
     sort_order: int = Field(alias='sortOrder', strict=True, ge=1)
 

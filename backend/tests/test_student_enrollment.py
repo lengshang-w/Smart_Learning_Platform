@@ -14,8 +14,8 @@ class EnrollmentTests(unittest.TestCase):
         fixtures.PlaybackTests.setUp(self)
         self.teaching=TeachingService(self.db)
         self.cid=self.teaching.create_course(NS(name='加入测试课程',teacher='教师'),'demo-teacher')['courseId']
-        self.week=self.teaching.create_week(self.cid,NS(title='第一周',sort_order=1))['weekId']
-        self.sid=self.teaching.create_section(self.cid,NS(week_id=self.week,title='第一节',sort_order=1))['sectionId']
+        self.week=self.teaching.create_chapter(self.cid,NS(title='第一周',sort_order=1))['chapterId']
+        self.sid=self.teaching.create_section(self.cid,NS(chapter_id=self.week,title='第一节',sort_order=1))['sectionId']
         self.teaching.bind_videos(self.sid,['demo-video-001'],['demo-video-001'])
         self.teaching.publish_course(self.cid,'demo-teacher')
         self.app=create_app(self.db.settings,resource_store=self.store,analysis_client=self.model,start_worker=False)
@@ -29,7 +29,7 @@ class EnrollmentTests(unittest.TestCase):
             self.assertEqual(c.get('/api/student/courses').json()['items'],[])
             self.assertEqual(len(c.get('/api/student/course-catalog').json()['items']),1)
             self.assertEqual(c.get(f'/api/student/courses/{self.cid}/tree').status_code,403)
-            payload={'requestKey':'course-session','videoId':'demo-video-001','source':'course','courseId':self.cid,'weekId':self.week,'sectionId':self.sid}
+            payload={'requestKey':'course-session','videoId':'demo-video-001','source':'course','courseId':self.cid,'chapterId':self.week,'sectionId':self.sid}
             self.assertEqual(c.post('/api/student/learning-sessions',json=payload).status_code,403)
 
             route=f'/api/student/courses/{self.cid}/join-requests'

@@ -14,8 +14,8 @@ from backend.app.modules.student.contracts import TeachingGateway
 
 class BoundTeaching(TeachingGateway):
     enabled = True
-    def get_binding(self, course, week, section, video):
-        return {'course_id': course, 'week_id': week, 'section_id': section} if course == 'course-1' and section in ('s1', 's2') else None
+    def get_binding(self, course, chapter, section, video):
+        return {'course_id': course, 'chapter_id': chapter, 'section_id': section} if course == 'course-1' and section in ('s1', 's2') else None
     def get_roster(self, course):
         return ['demo-student'] if course == 'course-1' else None
     def get_required_items(self, course):
@@ -105,14 +105,14 @@ class LearningTests(unittest.TestCase):
 
     def test_completion_is_manual_deduplicated_by_video_section_and_shared_resume(self):
         self.learning.teaching = BoundTeaching()
-        a = self.start('a', source='course', courseId='course-1', weekId='w1', sectionId='s1')
+        a = self.start('a', source='course', courseId='course-1', chapterId='w1', sectionId='s1')
         self.clock += 1000
         self.learning.record('demo-student', self.event(a))
         self.assertEqual(self.learning.course_progress('course-1')['completion']['value'], 0)
         for seq in (2, 3):
             self.learning.record('demo-student', self.event(a, f'complete-{seq}', sequence=seq, kind='complete', ranges=[]))
         self.assertEqual(self.learning.course_progress('course-1')['completion']['value'], .5)
-        b = self.start('b', source='course', courseId='course-1', weekId='w1', sectionId='s2')
+        b = self.start('b', source='course', courseId='course-1', chapterId='w1', sectionId='s2')
         self.assertEqual(b['progress']['positionMs'], 1000)
         self.assertFalse(b['completed'])
         self.learning.record('demo-student', self.event(b, 'complete-b', offset=0, position=1000, kind='complete', ranges=[]))

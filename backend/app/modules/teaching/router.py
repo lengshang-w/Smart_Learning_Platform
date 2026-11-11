@@ -2,7 +2,7 @@
 from fastapi import APIRouter, Depends, Request, Query
 
 from ...core.auth import require_roles
-from .models import (CourseInput, CoursePatch, WeekInput, WeekPatch, SectionInput, SectionPatch,
+from .models import (CourseInput, CoursePatch, ChapterInput, ChapterPatch, SectionInput, SectionPatch,
                      VideoBindingInput, RequiredItemsInput, RosterInput, PointsInput, VideoPointsInput, PointCreate,
                      CategoryCreate, KnowledgeSetCreate)
 
@@ -60,15 +60,13 @@ def update_course(course_id: str, data: CoursePatch, request: Request, user=Depe
 
 
 @router.post('/courses/{course_id}/chapters', status_code=201)
-@router.post('/courses/{course_id}/weeks', status_code=201, deprecated=True)
-def create_week(course_id: str, data: WeekInput, request: Request, user=Depends(teacher)):
-    return service(request).create_week(course_id, data)
+def create_chapter(course_id: str, data: ChapterInput, request: Request, user=Depends(teacher)):
+    return service(request).create_chapter(course_id, data)
 
 
-@router.patch('/chapters/{week_id}')
-@router.patch('/weeks/{week_id}', deprecated=True)
-def update_week(week_id: str, data: WeekPatch, request: Request, user=Depends(teacher)):
-    return service(request).update_week(week_id, data)
+@router.patch('/chapters/{chapter_id}')
+def update_chapter(chapter_id: str, data: ChapterPatch, request: Request, user=Depends(teacher)):
+    return service(request).update_chapter(chapter_id, data)
 
 
 @router.post('/courses/{course_id}/sections', status_code=201)
