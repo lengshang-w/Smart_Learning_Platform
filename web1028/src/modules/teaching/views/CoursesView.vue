@@ -23,7 +23,7 @@ const editor = ref(null)
 const editable = computed(() => tree.value && tree.value.status !== 'published')
 
 // create forms
-const newName = ref(''), newTeacher = ref('')
+const newName = ref(''), newCategoryId = ref(''), categories = ref([])
 const newChapterTitle = ref(''), newSectionTitle = ref(''), sectionChapterId = ref('')
 const showNewChapter = ref(false), showNewSection = ref(false)
 
@@ -57,6 +57,10 @@ async function loadPublished() {
   try { const data = await teachingRequest('/api/resources/published-videos?page=1&pageSize=100&keyword='); published.value = data.items || [] }
   catch { published.value = [] }
 }
+async function loadCategories() {
+  try { const data = await teachingRequest('/api/teacher/course-categories'); categories.value = data.items || [] }
+  catch { categories.value = [] }
+}
 async function loadTree() {
   if (!courseId.value) { tree.value = null; return }
   try { tree.value = await teachingRequest(`/api/teacher/courses/${courseId.value}/tree`) } catch (e) { error.value = e.message }
@@ -71,8 +75,8 @@ async function createCourse() {
   if (!newName.value.trim()) return
   actionBusy.value = true; actionError.value = ''
   try {
-    const course = await teachingRequest('/api/teacher/courses', { method: 'POST', body: { name: newName.value.trim(), teacher: newTeacher.value.trim() || null } })
-    newName.value = ''; newTeacher.value = ''
+    const course = await teachingRequest('/api/teacher/courses', { method: 'POST', body: { name: newName.value.trim(), categoryId: newCategoryId.value || null } })
+    newName.value = ''; newCategoryId.value = ''
     await loadCourses()
     await selectCourse(course.courseId)
   } catch (e) { actionError.value = e.message } finally { actionBusy.value = false }
@@ -218,7 +222,7 @@ async function changeCoursePublication() {
   } catch (e) { actionError.value = e.message } finally { actionBusy.value = false }
 }
 
-onMounted(async () => { await loadPublished(); await loadCourses() })
+onMounted(async () => { await loadPublished(); await loadCategories(); await loadCourses() })
 </script>
 
 <template>
@@ -234,8 +238,8 @@ onMounted(async () => { await loadPublished(); await loadCourses() })
       </label>
       <div class="new-course">
         <input v-model="newName" placeholder="课程名称" maxlength="128" />
-        <input v-model="newTeacher" placeholder="授课教师（可选）" maxlength="128" />
-        <button class="secondary-button" :disabled="!newName.trim() || actionBusy" @click="createCourse">新建课程</button>
+        <select v-model="newCategoryId"><option value="">选择课程类别</option><option v-for="c in categories" :key="c.categoryId" :value="c.categoryId">{{ c.name }}</option></select>
+        <button class="secondary-button" :disabled="!newName.trim() || !newCategoryId || actionBusy" @click="createCourse">新建课程</button>
       </div>
     </section>
 

@@ -16,12 +16,23 @@ class TeachingService:
     def __init__(self, database):
         self.db = database
 
-    def _editable(self, connection, course_id):
+    def _editable(self, connection, course_id, user_id=None):
         course = connection.execute('SELECT * FROM courses WHERE course_id=?', (course_id,)).fetchone()
         if not course:
             raise TeachingError('COURSE_NOT_FOUND', '课程不存在', 404)
+        self._require_owner(connection, course_id, user_id, course)
         if course['status'] == 'published':
             raise TeachingError('COURSE_PUBLISHED', '请先下架课程，再编辑课程内容', 409)
+
+    @staticmethod
+    def _require_owner(connection, course_id, user_id, course=None):
+        if user_id is None:
+            return
+        course = course or connection.execute('SELECT teacher_id FROM courses WHERE course_id=?', (course_id,)).fetchone()
+        if not course:
+            raise TeachingError('COURSE_NOT_FOUND', '课程不存在', 404)
+        if course['teacher_id'] and course['teacher_id'] != user_id:
+            raise TeachingError('COURSE_FORBIDDEN', '仅课程创建教师可操作', 403)
 
     def _swap_order(self, c, table, key, parent, row, order):
         other = c.execute(f'SELECT * FROM {table} WHERE {parent}=? AND sort_order=? AND {key}!=?',
@@ -55,6 +66,7 @@ class TeachingService:
             course = c.execute('SELECT * FROM courses WHERE course_id=?', (course_id,)).fetchone()
             if not course:
                 raise TeachingError('COURSE_NOT_FOUND', '课程不存在', 404)
+            self._require_owner(c, course_id, user_id, course)
             sections = c.execute('SELECT * FROM teaching_sections WHERE course_id=?', (course_id,)).fetchall()
             if not sections:
                 raise TeachingError('COURSE_EMPTY', '请先建立至少一个小节', 409)
@@ -73,10 +85,12 @@ class TeachingService:
                 LEFT JOIN users t ON t.user_id=c.teacher_id WHERE c.course_id=?''', (course_id,)).fetchone()
         return {**self._course_summary(row, row['teacher_name']), 'sectionCount': len(sections)}
 
-    def unpublish_course(self, course_id):
+    def unpublish_course(self, course_id, user_id=None):
         with self.db.transaction() as c:
-            if not c.execute('SELECT 1 FROM courses WHERE course_id=?', (course_id,)).fetchone():
+            course = c.execute('SELECT * FROM courses WHERE course_id=?', (course_id,)).fetchone()
+            if not course:
                 raise TeachingError('COURSE_NOT_FOUND', '课程不存在', 404)
+            self._require_owner(c, course_id, user_id, course)
             c.execute("UPDATE courses SET status='draft',updated_at=? WHERE course_id=?", (utc_now(), course_id))
             row = c.execute('''SELECT c.*, t.name AS teacher_name FROM courses c
                 LEFT JOIN users t ON t.user_id=c.teacher_id WHERE c.course_id=?''', (course_id,)).fetchone()
@@ -150,9 +164,9 @@ class TeachingService:
                 LEFT JOIN users t ON t.user_id=c.teacher_id WHERE c.course_id=?''', (course_id,)).fetchone()
         return self._course_summary(row, row['teacher_name'])
 
-    def update_course(self, course_id, data):
+    def update_course(self, course_id, data, user_id=None):
         with self.db.transaction() as c:
-            self._editable(c, course_id)
+            self._editable(c, course_id, user_id)
             row = c.execute('SELECT * FROM courses WHERE course_id=?', (course_id,)).fetchone()
             if not row:
                 raise TeachingError('COURSE_NOT_FOUND', '课程不存在', 404)
@@ -186,11 +200,11 @@ class TeachingService:
 
     # -- chapters -------------------------------------------------------------
 
-    def create_chapter(self, course_id, data):
+    def create_chapter(self, course_id, data, user_id=None):
         chapter_id = str(uuid.uuid4())
         now = utc_now()
         with self.db.transaction() as c:
-            self._editable(c, course_id)
+            self._editable(c, course_id, user_id)
             if not c.execute('SELECT 1 FROM courses WHERE course_id=?', (course_id,)).fetchone():
                 raise TeachingError('COURSE_NOT_FOUND', '课程不存在', 404)
             if c.execute('SELECT 1 FROM chapters WHERE course_id=? AND sort_order=?', (course_id, data.sort_order)).fetchone():
@@ -200,12 +214,12 @@ class TeachingService:
             row = c.execute('SELECT * FROM chapters WHERE chapter_id=?', (chapter_id,)).fetchone()
         return self._chapter_summary(row)
 
-    def update_chapter(self, chapter_id, data):
+    def update_chapter(self, chapter_id, data, user_id=None):
         with self.db.transaction() as c:
             row = c.execute('SELECT * FROM chapters WHERE chapter_id=?', (chapter_id,)).fetchone()
             if not row:
                 raise TeachingError('CHAPTER_NOT_FOUND', '章不存在', 404)
-            self._editable(c, row['course_id'])
+            self._editable(c, row['course_id'], user_id)
             title = data.title.strip() if data.title is not None else row['title']
             sort_order = data.sort_order if data.sort_order is not None else row['sort_order']
             self._swap_order(c, 'chapters', 'chapter_id', 'course_id', row, sort_order)
@@ -215,12 +229,12 @@ class TeachingService:
 
     # -- sections ----------------------------------------------------------
 
-    def create_section(self, course_id, data):
+    def create_section(self, course_id, data, user_id=None):
         section_id = str(uuid.uuid4())
         now = utc_now()
         chapter_id = data.chapter_id
         with self.db.transaction() as c:
-            self._editable(c, course_id)
+            self._editable(c, course_id, user_id)
             chapter = c.execute('SELECT * FROM chapters WHERE chapter_id=? AND course_id=?', (chapter_id, course_id)).fetchone()
             if not chapter:
                 raise TeachingError('CHAPTER_NOT_FOUND', '章不存在或不属于该课程', 404)
@@ -232,12 +246,12 @@ class TeachingService:
             row = c.execute('SELECT * FROM teaching_sections WHERE section_id=?', (section_id,)).fetchone()
         return self._section_summary(row)
 
-    def update_section(self, section_id, data):
+    def update_section(self, section_id, data, user_id=None):
         with self.db.transaction() as c:
             row = c.execute('SELECT * FROM teaching_sections WHERE section_id=?', (section_id,)).fetchone()
             if not row:
                 raise TeachingError('SECTION_NOT_FOUND', '小节不存在', 404)
-            self._editable(c, row['course_id'])
+            self._editable(c, row['course_id'], user_id)
             title = data.title.strip() if data.title is not None else row['title']
             sort_order = data.sort_order if data.sort_order is not None else row['sort_order']
             self._swap_order(c, 'sections', 'section_id', 'chapter_id', row, sort_order)
@@ -250,13 +264,13 @@ class TeachingService:
 
     # -- binding -----------------------------------------------------------
 
-    def bind_videos(self, section_id, video_ids, required_video_ids):
+    def bind_videos(self, section_id, video_ids, required_video_ids, user_id=None):
         required_video_ids = list(dict.fromkeys(required_video_ids))
         with self.db.transaction() as c:
             section = c.execute('SELECT * FROM teaching_sections WHERE section_id=?', (section_id,)).fetchone()
             if not section:
                 raise TeachingError('SECTION_NOT_FOUND', '小节不存在', 404)
-            self._editable(c, section['course_id'])
+            self._editable(c, section['course_id'], user_id)
             self._validate_videos(c, video_ids, required_video_ids, section['course_id'])
             video_ids = list(dict.fromkeys(video_ids))
             revision = section['revision']
@@ -271,13 +285,13 @@ class TeachingService:
             row = c.execute('SELECT * FROM teaching_sections WHERE section_id=?', (section_id,)).fetchone()
         return self._section_summary(row)
 
-    def set_required_items(self, section_id, required_video_ids):
+    def set_required_items(self, section_id, required_video_ids, user_id=None):
         required_video_ids = list(dict.fromkeys(required_video_ids))
         with self.db.transaction() as c:
             section = c.execute('SELECT * FROM teaching_sections WHERE section_id=?', (section_id,)).fetchone()
             if not section:
                 raise TeachingError('SECTION_NOT_FOUND', '小节不存在', 404)
-            self._editable(c, section['course_id'])
+            self._editable(c, section['course_id'], user_id)
             video_ids = json.loads(section['video_ids_json'])
             missing = [v for v in required_video_ids if v not in video_ids]
             if missing:
@@ -300,6 +314,7 @@ class TeachingService:
         with self.db.transaction() as c:
             if not c.execute('SELECT 1 FROM courses WHERE course_id=?', (course_id,)).fetchone():
                 raise TeachingError('COURSE_NOT_FOUND', '课程不存在', 404)
+            self._require_owner(c, course_id, user_id)
             for student in student_ids:require_student(c,student)
             current=c.execute("SELECT * FROM course_memberships WHERE course_id=? AND status='active'",(course_id,)).fetchall()
             for row in current:

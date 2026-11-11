@@ -56,37 +56,37 @@ def course_tree(course_id: str, request: Request, user=Depends(teacher)):
 
 @router.patch('/courses/{course_id}')
 def update_course(course_id: str, data: CoursePatch, request: Request, user=Depends(teacher)):
-    return service(request).update_course(course_id, data)
+    return service(request).update_course(course_id, data, user['id'])
 
 
 @router.post('/courses/{course_id}/chapters', status_code=201)
 def create_chapter(course_id: str, data: ChapterInput, request: Request, user=Depends(teacher)):
-    return service(request).create_chapter(course_id, data)
+    return service(request).create_chapter(course_id, data, user['id'])
 
 
 @router.patch('/chapters/{chapter_id}')
 def update_chapter(chapter_id: str, data: ChapterPatch, request: Request, user=Depends(teacher)):
-    return service(request).update_chapter(chapter_id, data)
+    return service(request).update_chapter(chapter_id, data, user['id'])
 
 
 @router.post('/courses/{course_id}/sections', status_code=201)
 def create_section(course_id: str, data: SectionInput, request: Request, user=Depends(teacher)):
-    return service(request).create_section(course_id, data)
+    return service(request).create_section(course_id, data, user['id'])
 
 
 @router.patch('/sections/{section_id}')
 def update_section(section_id: str, data: SectionPatch, request: Request, user=Depends(teacher)):
-    return service(request).update_section(section_id, data)
+    return service(request).update_section(section_id, data, user['id'])
 
 
 @router.put('/sections/{section_id}/videos')
 def bind_videos(section_id: str, data: VideoBindingInput, request: Request, user=Depends(teacher)):
-    return service(request).bind_videos(section_id, data.video_ids, data.required_video_ids)
+    return service(request).bind_videos(section_id, data.video_ids, data.required_video_ids, user['id'])
 
 
 @router.put('/sections/{section_id}/required-items')
 def set_required_items(section_id: str, data: RequiredItemsInput, request: Request, user=Depends(teacher)):
-    return service(request).set_required_items(section_id, data.required_video_ids)
+    return service(request).set_required_items(section_id, data.required_video_ids, user['id'])
 
 
 @router.post('/sections/{section_id}/publish')
@@ -133,7 +133,7 @@ def publish_course(course_id: str, request: Request, user=Depends(teacher)):
 
 @router.post('/courses/{course_id}/unpublish')
 def unpublish_course(course_id: str, request: Request, user=Depends(teacher)):
-    return service(request).unpublish_course(course_id)
+    return service(request).unpublish_course(course_id, user['id'])
 
 
 @router.post('/courses/{course_id}/points', status_code=201)

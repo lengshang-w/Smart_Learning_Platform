@@ -6,11 +6,14 @@ const courses = ref([])
 const courseId = ref('')
 const profile = ref(null)
 const loading = ref(false), error = ref('')
+const activeChapterId = ref('')
+const activeSectionId = ref('')
 
-const pct = value => (value == null ? null : `${(value * 100).toFixed(1)}%`)
-let requestVersion=0
-const scopeNotice=ref(''), previousScopes=new Map()
-const minutes = ms => (ms == null ? '0' : (ms / 60000).toFixed(1))
+const pct = value => (value == null ? '—' : `${(value * 100).toFixed(1)}%`)
+const minutes = ms => (ms == null ? '—' : (ms / 60000).toFixed(1))
+const metricPct = m => (m && m.ready ? pct(m.value) : '—')
+const metricMin = m => (m && m.ready ? `${minutes(m.value)} 分钟` : '—')
+const metricReason = m => (m && !m.ready ? m.reason : '')
 
 async function loadCourses() {
   try {
@@ -21,34 +24,41 @@ async function loadCourses() {
 }
 async function loadProfile() {
   if (!courseId.value) { profile.value = null; return }
-  const turn=++requestVersion, id=courseId.value
-  profile.value=null
   loading.value = true; error.value = ''
-  try { const value=await teachingRequest(`/api/teacher/course-progress?courseId=${encodeURIComponent(id)}`); if(turn===requestVersion){profile.value=value;scopeNotice.value=previousScopes.has(id)&&previousScopes.get(id)!==value.scopeRevision?'课程安排或可用资源已变化，统计已更新。':'';previousScopes.set(id,value.scopeRevision)} }
-  catch (e) { if(turn===requestVersion) error.value = e.message }
-  finally { if(turn===requestVersion) loading.value = false }
+  try { profile.value = await teachingRequest(`/api/teacher/course-progress?courseId=${encodeURIComponent(courseId.value)}`) }
+  catch (e) { error.value = e.message }
+  finally { loading.value = false }
 }
-async function selectCourse(id) { courseId.value = id; await loadProfile() }
+async function selectCourse(id) {
+  courseId.value = id; profile.value = null; activeChapterId.value = ''; activeSectionId.value = ''
+  await loadProfile()
+}
 
-const participation = computed(() => profile.value?.participation)
-const completion = computed(() => profile.value?.completion)
-const averageDuration = computed(() => profile.value?.averageDurationMs)
 const chapters = computed(() => profile.value?.chapters || [])
 const sections = computed(() => profile.value?.sections || [])
-const chapterTitles = computed(() => Object.fromEntries((profile.value?.chapters || []).map(c => [c.chapterId, c.title])))
-const items = computed(() => profile.value?.items || [])
-const startedCount = computed(() => items.value.filter(i => i.started).length)
-const avgCompleted = computed(() => {
-  const nums = items.value.map(i => i.completedRequiredItems).filter(v => v != null)
-  return nums.length ? (nums.reduce((a, b) => a + b, 0) / nums.length) : null
-})
+const weakPoints = computed(() => profile.value?.knowledgeWeakPoints || [])
+const activeChapter = computed(() => chapters.value.find(c => c.chapterId === activeChapterId.value) || null)
+const chapterSections = computed(() => sections.value.filter(s => s.chapterId === activeChapterId.value))
+const activeSection = computed(() => sections.value.find(s => s.sectionId === activeSectionId.value) || null)
+const sectionStudents = computed(() => activeSection.value?.students || [])
+const activity = computed(() => activeSection.value?.activity || {})
+
+function openChapter(id) {
+  activeChapterId.value = id
+  const first = sections.value.find(s => s.chapterId === id)
+  activeSectionId.value = first ? first.sectionId : ''
+}
+function quizCoverageText(m) {
+  if (!m || !m.ready) return '—'
+  return `${(m.value * 100).toFixed(0)}%`
+}
 
 onMounted(async () => { await loadCourses(); await loadProfile() })
 </script>
 
 <template>
   <div class="page-container">
-    <div class="page-heading"><div><p class="eyebrow">TEACHER WORKSPACE</p><h1>课程画像</h1><p class="page-description">查看当前成员的参与情况、平均学习进度与全部完成比例。</p></div></div>
+    <div class="page-heading"><div><p class="eyebrow">TEACHER WORKSPACE</p><h1>课程画像</h1><p class="page-description">课程看章概览，小节看内部详情：参与、活跃、进度、测验得分与测验参与。</p></div></div>
 
     <section class="panel course-bar">
       <label>课程
@@ -64,56 +74,98 @@ onMounted(async () => { await loadCourses(); await loadProfile() })
     <p v-if="loading" role="status" class="status">正在读取课程画像…</p>
 
     <template v-if="profile">
-      <p class="sub">课程版本 V{{ profile.courseVersion }} · 当前有效成员 {{ profile.studentCount }} 人 · 有效必学项 {{ profile.requiredItemCount ?? '暂不可用' }} · 统计于 {{ new Date(profile.computedAt).toLocaleString('zh-CN') }}</p><p v-if="profile.excludedRequiredCount" class="sub">{{ profile.excludedRequiredCount }} 项因资源未发布或绑定失效，暂不计入完成进度。</p><p v-if="scopeNotice" role="status">{{ scopeNotice }}</p>
       <div class="metric-grid">
         <section class="panel metric-card">
           <h3>学习参与率</h3>
-          <strong>{{ participation.ready ? pct(participation.value) : '—' }}</strong>
-          <p>{{ participation.ready ? `${startedCount}/${items.length} 名学生参与` : `不可计算：${participation.reason}` }}</p>
-          <small>来源：B 课程名单 + A 学习事件</small>
+          <strong>{{ metricPct(profile.participation) }}</strong>
+          <p>{{ profile.participation?.ready ? `${profile.items.filter(i => i.started).length}/${profile.items.length} 名学生参与` : `不可计算：${metricReason(profile.participation)}` }}</p>
         </section>
         <section class="panel metric-card">
           <h3>平均学习时长</h3>
-          <strong>{{ averageDuration.ready ? minutes(averageDuration.value) + ' 分钟' : '—' }}</strong>
-          <p>{{ averageDuration.ready ? `名单学生人均 ${minutes(averageDuration.value)} 分钟` : `不可计算：${averageDuration.reason}` }}</p>
-          <small>名单学生总有效学习时长 / 当前有效成员数。</small>
+          <strong>{{ metricMin(profile.averageDurationMs) }}</strong>
+          <p>累积 · 近 7 日 {{ metricMin(profile.recent7AverageDurationMs) }}</p>
         </section>
         <section class="panel metric-card">
-          <h3>平均学习进度</h3>
-          <strong>{{ completion.ready ? pct(completion.value) : '—' }}</strong>
-          <p>{{ completion.ready ? `人均完成必学项 ${avgCompleted?.toFixed(1) ?? '—'} 项` : `不可计算：${completion.reason}` }}</p>
-          <small>当前有效成员个人完成率的算术平均，包含尚未学习的学生。</small>
+          <h3>学习进度</h3>
+          <strong>{{ metricPct(profile.completion) }}</strong>
+          <p>必学项人均完成率</p>
         </section>
         <section class="panel metric-card">
-          <h3>全部完成学生比例</h3>
-          <strong>{{ profile.fullyCompletedRate.ready ? pct(profile.fullyCompletedRate.value) : '—' }}</strong>
-          <p>{{ profile.fullyCompletedRate.ready ? `${profile.fullyCompletedCount}/${profile.studentCount} 人完成全部必学项` : profile.fullyCompletedRate.reason }}</p>
-          <small>主动完成全部有效必学视频的学生占比。</small>
+          <h3>测验得分率</h3>
+          <strong>{{ metricPct(profile.quizScoreRate) }}</strong>
+          <p>{{ profile.quizScoreRate?.ready ? '按每生每测验最新有效提交计算' : `不可计算：${metricReason(profile.quizScoreRate)}` }}</p>
+        </section>
+        <section class="panel metric-card">
+          <h3>测验提交情况</h3>
+          <strong>{{ quizCoverageText(profile.quizCoverage) }}</strong>
+          <p>{{ profile.quizPublishedCount || 0 }} 份已发布测验，{{ profile.quizScoredCount || 0 }} 份已有成绩</p>
         </section>
       </div>
 
       <section class="panel detail-panel">
-        <div class="section-heading"><h2>章级明细</h2><span>{{ chapters.length }} 章</span></div>
+        <div class="section-heading"><h2>章级概览</h2><span>{{ chapters.length }} 章</span></div>
+        <p class="sub">课程页只展示章级指标；点击“查看小节”进入该章的小节内部详情。</p>
         <div class="table-scroll">
-          <table v-if="chapters.length"><thead><tr><th>章</th><th>必学项</th><th>参与率</th><th>平均时长</th><th>平均进度</th></tr></thead><tbody><tr v-for="ch in chapters" :key="ch.chapterId"><td>{{ ch.title }}</td><td>{{ ch.requiredItemCount ?? '—' }}</td><td>{{ ch.participation.ready ? pct(ch.participation.value) : '—' }}</td><td>{{ ch.averageDurationMs.ready ? minutes(ch.averageDurationMs.value) + ' 分钟' : '—' }}</td><td>{{ ch.completion.ready ? pct(ch.completion.value) : '—' }}</td></tr></tbody></table>
+          <table v-if="chapters.length"><thead><tr><th>章</th><th>参与率</th><th>平均时长（累积 / 近 7 日）</th><th>学习进度</th><th>测验得分率</th><th>测验提交</th><th></th></tr></thead><tbody>
+            <tr v-for="ch in chapters" :key="ch.chapterId">
+              <td>{{ ch.title }}</td>
+              <td>{{ metricPct(ch.participation) }}</td>
+              <td>{{ metricMin(ch.averageDurationMs) }} / {{ metricMin(ch.recent7DurationMs) }}</td>
+              <td>{{ metricPct(ch.completion) }}</td>
+              <td>{{ metricPct(ch.quizScoreRate) }}</td>
+              <td>{{ quizCoverageText(ch.quizCoverage) }}</td>
+              <td><button class="text-link" @click="openChapter(ch.chapterId)">查看小节</button></td>
+            </tr>
+          </tbody></table>
           <p v-else class="sub">暂无章级数据。</p>
         </div>
       </section>
 
-      <section class="panel detail-panel">
-        <div class="section-heading"><h2>小节级明细</h2><span>{{ sections.length }} 小节</span></div>
-        <div class="table-scroll">
-          <table v-if="sections.length"><thead><tr><th>章</th><th>小节</th><th>必学项</th><th>参与率</th><th>平均时长</th><th>平均进度</th></tr></thead><tbody><tr v-for="s in sections" :key="s.sectionId"><td>{{ chapterTitles[s.chapterId] || '—' }}</td><td>{{ s.title }}</td><td>{{ s.requiredItemCount ?? '—' }}</td><td>{{ s.participation.ready ? pct(s.participation.value) : '—' }}</td><td>{{ s.averageDurationMs.ready ? minutes(s.averageDurationMs.value) + ' 分钟' : '—' }}</td><td>{{ s.completion.ready ? pct(s.completion.value) : '—' }}</td></tr></tbody></table>
-          <p v-else class="sub">暂无小节级数据。</p>
+      <section v-if="activeChapter" class="panel detail-panel">
+        <div class="section-heading"><h2>{{ activeChapter.title }} · 小节详情</h2><span>{{ chapterSections.length }} 小节</span></div>
+        <div class="section-selector">
+          <label>小节
+            <select v-model="activeSectionId">
+              <option v-for="s in chapterSections" :key="s.sectionId" :value="s.sectionId">{{ s.title }}</option>
+            </select>
+          </label>
         </div>
+        <template v-if="activeSection">
+          <div class="metric-grid">
+            <section class="panel metric-card"><h3>学习参与率</h3><strong>{{ metricPct(activeSection.participation) }}</strong><p>学习参与详情见学生明细</p></section>
+            <section class="panel metric-card"><h3>平均学习时长</h3><strong>{{ metricMin(activeSection.averageDurationMs) }}</strong><p>近 7 日 {{ metricMin(activeSection.recent7DurationMs) }}</p></section>
+            <section class="panel metric-card"><h3>学习进度</h3><strong>{{ metricPct(activeSection.completion) }}</strong><p>本小节必学项人均完成率</p></section>
+            <section class="panel metric-card"><h3>测验得分率</h3><strong>{{ metricPct(activeSection.quizScoreRate) }}</strong><p>本小节测验</p></section>
+            <section class="panel metric-card"><h3>学习活跃</h3><strong>{{ activity.activeDays }} 天</strong><p>最近活跃 {{ activity.lastActiveAt ? new Date(activity.lastActiveAt).toLocaleString('zh-CN') : '—' }} · {{ activity.sessionCount }} 次会话</p></section>
+          </div>
+
+          <div class="section-heading"><h2>学生参与 / 进度 / 测验</h2><span>{{ sectionStudents.length }} 人</span></div>
+          <div class="table-scroll">
+            <table v-if="sectionStudents.length"><thead><tr><th>学生</th><th>已开始</th><th>有效时长（分钟）</th><th>完成必学项</th><th>测验得分率</th></tr></thead><tbody>
+              <tr v-for="s in sectionStudents" :key="s.studentId">
+                <td>{{ s.name }}<small class="student-id">{{ s.studentId }}</small></td>
+                <td>{{ s.started ? '是' : '否' }}</td>
+                <td>{{ minutes(s.studyDurationMs) }}</td>
+                <td>{{ metricPct(s.completion) }}</td>
+                <td>{{ metricPct(s.quizScoreRate) }}</td>
+              </tr>
+            </tbody></table>
+            <p v-else class="sub">暂无学生明细。</p>
+          </div>
+
+          <div class="section-heading"><h2>测验参与情况</h2><span>{{ activeSection.quizScoredCount ?? 0 }}/{{ activeSection.quizPublishedCount ?? 0 }} 份测验有成绩</span></div>
+          <p class="sub">提交人数 {{ activeSection.quizScoredCount ?? 0 }} / 名单 {{ activeSection.rosterCount ?? sectionStudents.length }}；得分率 {{ metricPct(activeSection.quizScoreRate) }}。</p>
+        </template>
       </section>
 
       <section class="panel detail-panel">
-        <div class="section-heading"><h2>学生明细</h2><span>{{ items.length }} 名学生</span></div>
-        <p class="sub">参与与完成依据真实学习事件计算；测验本周暂缓，不编造成绩。</p>
+        <div class="section-heading"><h2>知识点薄弱项</h2><span>{{ weakPoints.length }} 个知识点</span></div>
+        <p class="sub">按知识点下逐题得分率等权平均，升序排列；低于阈值的知识点视为薄弱。</p>
         <div class="table-scroll">
-          <table v-if="items.length"><thead><tr><th>学生</th><th>已开始学习</th><th>有效时长（分钟）</th><th>完成必学项</th><th>个人进度</th><th>学习依据</th></tr></thead><tbody><tr v-for="i in items" :key="i.studentId"><td>{{ i.name }}<small class="student-id">{{ i.studentId }}</small></td><td>{{ i.started ? '是' : '否' }}</td><td>{{ minutes(i.studyDurationMs) }}</td><td>{{ i.completedRequiredItems ?? '—' }}/{{ i.requiredItemCount ?? '—' }}</td><td>{{ i.completion.ready ? pct(i.completion.value) : '不可计算' }}</td><td><details v-if="i.pendingItems.length"><summary>剩余 {{ i.pendingItems.length }} 项</summary><p v-for="p in i.pendingItems" :key="p.sectionId+':'+p.videoId">{{ p.sectionTitle }} · {{ p.title }}</p></details><router-link :to="`/teacher/students/${encodeURIComponent(i.studentId)}/portrait`">查看画像与证据</router-link></td></tr></tbody></table>
-          <p v-else class="sub">暂无学生明细。配置课程名单并让学生从课程小节学习后生成。</p>
+          <table v-if="weakPoints.length"><thead><tr><th>知识点</th><th>题目得分率</th><th>覆盖题数</th></tr></thead><tbody>
+            <tr v-for="p in weakPoints" :key="p.pointId"><td>{{ p.name }}</td><td>{{ pct(p.scoreRate) }}</td><td>{{ p.questionCount }}</td></tr>
+          </tbody></table>
+          <p v-else class="sub">暂无有效测验成绩。</p>
         </div>
       </section>
     </template>
@@ -122,27 +174,28 @@ onMounted(async () => { await loadCourses(); await loadProfile() })
 </template>
 
 <style scoped>
-.student-id{display:block;color:var(--muted);font-size:10px;overflow-wrap:anywhere}summary{cursor:pointer}
-.course-bar { padding: 16px 20px; display: flex; gap: 16px; align-items: flex-end; margin-bottom: 18px; }
-.course-bar label { font-size: 13px; display: grid; gap: 8px; }
-.course-bar select { padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; font: inherit; min-width: 200px; background: white; color: var(--ink); }
-.metric-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
-.metric-card { padding: 22px; }
-.metric-card h3 { font-size: 14px; font-weight: 500; color: var(--muted); margin: 0 0 14px; }
-.metric-card strong { font-size: 30px; display: block; }
-.metric-card p { font-size: 13px; color: var(--ink); margin: 10px 0 6px; line-height: 1.6; }
-.metric-card small { font-size: 11px; color: var(--muted); }
-.detail-panel { padding: 22px; margin-top: 18px; }
-.section-heading { display: flex; align-items: center; justify-content: space-between; }
-.section-heading h2 { font-size: 16px; }
-.section-heading span { font-size: 12px; color: var(--muted); }
-.sub { font-size: 12px; color: var(--muted); margin: 8px 0 14px; }
-.table-scroll { overflow: auto; }
-table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 620px; }
-th, td { padding: 12px; text-align: left; border-bottom: 1px solid var(--line); }
-th { color: var(--muted); font-weight: 500; }
-.status, .status-error { font-size: 13px; margin: 10px 0; }
-.status { color: var(--muted); }
-.status-error { color: #c0392b; }
-@media (max-width: 900px) { .metric-grid { grid-template-columns: 1fr; } }
+.student-id{display:block;color:var(--muted);font-size:10px;overflow-wrap:anywhere}
+.course-bar{padding:16px 20px;display:flex;gap:16px;align-items:flex-end;margin-bottom:18px}
+.course-bar label{font-size:13px;display:grid;gap:8px}
+.course-bar select{padding:9px 12px;border:1px solid var(--line);border-radius:8px;font:inherit;min-width:200px;background:white;color:var(--ink)}
+.metric-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px}
+.metric-card{padding:20px}
+.metric-card h3{font-size:13px;font-weight:500;color:var(--muted);margin:0 0 12px}
+.metric-card strong{font-size:26px;display:block}
+.metric-card p{font-size:12px;color:var(--ink);margin:8px 0 0;line-height:1.6}
+.detail-panel{padding:22px;margin-top:18px}
+.section-heading{display:flex;align-items:center;justify-content:space-between}
+.section-heading h2{font-size:16px}
+.section-heading span{font-size:12px;color:var(--muted)}
+.sub{font-size:12px;color:var(--muted);margin:8px 0 14px}
+.table-scroll{overflow:auto}
+table{width:100%;border-collapse:collapse;font-size:13px;min-width:640px}
+th,td{padding:11px;text-align:left;border-bottom:1px solid var(--line)}
+th{color:var(--muted);font-weight:500}
+.section-selector{margin:8px 0 16px}
+.section-selector label{font-size:13px;display:grid;gap:8px;max-width:320px}
+.section-selector select{padding:9px 12px;border:1px solid var(--line);border-radius:8px;font:inherit;background:white;color:var(--ink)}
+.status,.status-error{font-size:13px;margin:10px 0}
+.status{color:var(--muted)}
+.status-error{color:#c0392b}
 </style>
