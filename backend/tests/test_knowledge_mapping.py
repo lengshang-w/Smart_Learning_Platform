@@ -94,7 +94,7 @@ class KnowledgeMappingTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp);migrations=root/'migrations';migrations.mkdir()
             for source in sorted(MIGRATIONS_PATH.glob('*.sql')):
-                if source.name.startswith('0006'):continue
+                if not source.name < '0006':continue
                 (migrations/source.name).write_bytes(source.read_bytes())
             db=Database(Settings(root,root/'old.sqlite3'));db.initialize(migrations)
             with db.transaction() as c:
@@ -102,5 +102,5 @@ class KnowledgeMappingTests(unittest.TestCase):
                 c.execute("INSERT INTO knowledge_points (point_id,course_id,name,sort_order,created_at,updated_at) VALUES ('stable-id','c','原知识点',1,'now','now')")
             db.initialize()
             with db.connection() as c:
-                self.assertEqual(c.execute("SELECT knowledge_revision FROM courses WHERE course_id='c'").fetchone()[0],1)
+                self.assertEqual(c.execute("SELECT knowledge_revision FROM course_categories WHERE category_id='linear-algebra-test'").fetchone()[0],1)
                 self.assertEqual(c.execute("SELECT point_id FROM knowledge_points WHERE course_id='c'").fetchone()[0],'stable-id')

@@ -76,7 +76,7 @@ class CourseProgressTests(unittest.TestCase):
         seed_video(self.db,'not-published')
         # Simulate a legacy/inconsistent binding; current C forbids unpublishing a formal result.
         with self.db.transaction() as c:
-            c.execute('UPDATE section_videos SET video_id=? WHERE section_id IN (SELECT section_id FROM sections WHERE course_id=?)',('not-published',self.cid))
+            c.execute('UPDATE section_videos SET video_id=? WHERE section_id IN (SELECT s.section_id FROM sections s JOIN chapters ch USING(chapter_id) WHERE ch.course_id=?)',('not-published',self.cid))
         unavailable=self.learning.course_progress(self.cid,'demo-student')
         self.assertEqual(unavailable['excludedRequiredCount'],2)
         self.assertEqual(unavailable['requiredItemCount'],0)
@@ -85,7 +85,7 @@ class CourseProgressTests(unittest.TestCase):
         with self.db.connection() as c:
             self.assertEqual(c.execute('SELECT count(*) FROM learning_completions').fetchone()[0],1)
         with self.db.transaction() as c:
-            c.execute('UPDATE section_videos SET video_id=? WHERE section_id IN (SELECT section_id FROM sections WHERE course_id=?)',('demo-video-001',self.cid))
+            c.execute('UPDATE section_videos SET video_id=? WHERE section_id IN (SELECT s.section_id FROM sections s JOIN chapters ch USING(chapter_id) WHERE ch.course_id=?)',('demo-video-001',self.cid))
         self.assertEqual(self.learning.course_progress(self.cid,'demo-student')['items'][0]['completion']['value'],.5)
 
     def test_removed_required_and_duplicate_binding_and_optional_completion(self):

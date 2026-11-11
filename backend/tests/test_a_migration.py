@@ -71,7 +71,11 @@ class AMigrationTests(unittest.TestCase):
             target.execute(f"UPDATE video_results SET review_status='published',{fields}", tuple(publication.values()))
         self.publication = PublicationService(self.db)
         self.teaching = TeachingService(self.db)
-        self.cid = self.teaching.create_course(NS(name='迁移课程', teacher='教师'), 'teacher')['courseId']
+        # Legacy B rows are inserted against the pre-0008 schema directly.
+        self.cid = 'legacy-course'
+        with self.db.transaction() as c:
+            c.execute("INSERT INTO courses (course_id,name,teacher,status,published_version,created_at,updated_at) VALUES (?,?,?,?,?,?,?)",
+                      (self.cid, '迁移课程', '教师', 'draft', 0, 'now', 'now'))
         # Construct genuine pre-upgrade B rows without using today's B schema/service.
         self.wid='legacy-week'
         self.sids=['legacy-section-1','legacy-section-2']

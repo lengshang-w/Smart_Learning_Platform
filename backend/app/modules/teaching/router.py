@@ -93,12 +93,14 @@ def set_required_items(section_id: str, data: RequiredItemsInput, request: Reque
 
 @router.post('/sections/{section_id}/publish')
 def publish(section_id: str, request: Request, user=Depends(teacher)):
-    return service(request).publish(section_id, user['id'])
+    """Legacy alias: sections have no independent publish state; publishes the owning course."""
+    return service(request).publish_section_course(section_id, user['id'])
 
 
 @router.post('/sections/{section_id}/unpublish')
 def unpublish(section_id: str, request: Request, user=Depends(teacher)):
-    return service(request).unpublish(section_id)
+    """Legacy alias: sections have no independent publish state; unpublishes the owning course."""
+    return service(request).unpublish_section_course(section_id)
 
 
 @router.put('/courses/{course_id}/roster')

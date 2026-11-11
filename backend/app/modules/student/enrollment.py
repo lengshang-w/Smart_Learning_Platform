@@ -49,7 +49,7 @@ class EnrollmentService:
         with self.db.connection() as c:
             require_course(c,course)
             return {'items': [dict(r) for r in c.execute('''SELECT r.request_id AS requestId,r.student_id AS studentId,
-                r.status,r.created_at AS createdAt,u.name,u.username FROM course_join_requests r
+                r.status,r.requested_at AS createdAt,u.name,u.username FROM course_join_requests r
                 JOIN users u ON u.user_id=r.student_id WHERE course_id=? ORDER BY r.rowid DESC''', (course,))]}
 
     def review(self, course, rid, decision, teacher):
@@ -66,7 +66,7 @@ class EnrollmentService:
                 if published['status'] != 'published':
                     raise HTTPException(409, '请先发布课程再批准加入')
                 activate(c,course,row['student_id'],teacher,'application')
-            c.execute('UPDATE course_join_requests SET status=?,reviewed_at=?,reviewed_by=? WHERE request_id=?',
+            c.execute('UPDATE course_join_requests SET status=?,handled_at=?,handled_by=? WHERE request_id=?',
                       (decision,utc_now(),teacher,rid))
         return {'status': decision}
 
@@ -76,7 +76,7 @@ class EnrollmentService:
             if not row:raise HTTPException(404,'申请不存在')
             if row['status']=='cancelled':return {'status':'cancelled'}
             if row['status']!='pending':raise HTTPException(409,'申请已处理，不能撤回；已加入课程可选择退出')
-            c.execute("UPDATE course_join_requests SET status='cancelled',reviewed_at=?,reviewed_by=? WHERE request_id=?",(utc_now(),student,rid))
+            c.execute("UPDATE course_join_requests SET status='cancelled',handled_at=?,handled_by=? WHERE request_id=?",(utc_now(),student,rid))
         return {'status':'cancelled'}
 
     def leave(self, student, course, revision):
@@ -96,7 +96,7 @@ class EnrollmentService:
                 raise HTTPException(409,'该学生已退出或被移除，请刷新成员列表后点击重新添加')
             result=activate(c,course,student,teacher,'teacher')
             # Resolve a real pending request, but never fabricate one for direct admission.
-            c.execute("UPDATE course_join_requests SET status='approved',reviewed_at=?,reviewed_by=? WHERE course_id=? AND student_id=? AND status='pending'",(utc_now(),teacher,course,student))
+            c.execute("UPDATE course_join_requests SET status='approved',handled_at=?,handled_by=? WHERE course_id=? AND student_id=? AND status='pending'",(utc_now(),teacher,course,student))
             return result
 
     def remove(self, course, student, teacher, revision):

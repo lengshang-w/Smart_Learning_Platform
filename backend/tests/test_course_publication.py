@@ -43,7 +43,7 @@ class CoursePublicationTests(unittest.TestCase):
         self.assertEqual(self.service.student_courses()['items'], [])
         with self.assertRaises(TeachingError): self.service.student_tree(self.cid)
         with self.db.connection() as c:
-            self.assertEqual(c.execute('SELECT COUNT(*) FROM sections WHERE course_id=?', (self.cid,)).fetchone()[0],2)
+            self.assertEqual(c.execute('SELECT COUNT(*) FROM sections s JOIN chapters ch USING(chapter_id) WHERE ch.course_id=?', (self.cid,)).fetchone()[0],2)
 
     def test_publish_validation_is_atomic(self):
         seed_video(self.db, 'draft')

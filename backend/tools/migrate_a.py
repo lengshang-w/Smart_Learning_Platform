@@ -113,7 +113,8 @@ def audit(path):
             if name in excluded or name in ('section_videos','knowledge_points'):
                 continue
             if name=='courses':
-                rows=[{k:v for k,v in r.items() if k!='category_id'} for r in rows]
+                keep=('course_id','name','status','published_version','created_at','updated_at')
+                rows=[{k:r[k] for k in keep if k in r} for r in rows]
             elif name=='course_categories':
                 rows=[{k:v for k,v in r.items() if k!='knowledge_set_created_at'} for r in rows]
             elif name=='chapters':
@@ -121,6 +122,9 @@ def audit(path):
                 rows=[{('week_id' if k=='chapter_id' else k):v for k,v in r.items()} for r in rows]
             elif name=='course_rosters':
                 rows=[{**r,'student_ids_json':sorted(set(json.loads(r['student_ids_json'])))} for r in rows]
+            elif name=='course_join_requests':
+                rename={'requested_at':'created_at','handled_by':'reviewed_by','handled_at':'reviewed_at'}
+                rows=[{rename.get(k,k):v for k,v in r.items()} for r in rows]
             elif name=='sections':
                 rows=[dict(r) for r in rows]
                 for r in rows:
@@ -132,6 +136,10 @@ def audit(path):
                     else:
                         r['video_ids_json']=json.loads(r['video_ids_json'])
                         r['required_video_ids_json']=json.loads(r['required_video_ids_json'])
+                    if 'revision' in r:
+                        r['published_version']=r.pop('revision')
+                    r.pop('course_id',None)
+                    r.pop('status',None)
                     r['required_video_ids_json']=sorted(r['required_video_ids_json'])
             result[name]=fingerprint(rows)
         integrity=[r[0] for r in c.execute('PRAGMA integrity_check')]

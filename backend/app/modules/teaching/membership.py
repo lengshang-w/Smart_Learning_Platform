@@ -26,7 +26,7 @@ def activate(c, course, student, actor, source):
     now=utc_now()
     c.execute('''INSERT INTO course_memberships VALUES (?,?,'active',?,?,NULL,?,?,1)
         ON CONFLICT(course_id,student_id) DO UPDATE SET status='active',join_source=excluded.join_source,
-        joined_at=excluded.joined_at,left_at=NULL,updated_at=excluded.updated_at,updated_by=excluded.updated_by,
+        joined_at=excluded.joined_at,left_at=NULL,updated_at=excluded.updated_at,operated_by=excluded.operated_by,
         revision=course_memberships.revision+1''',(course,student,source,now,now,actor))
     touch(c,course,actor,now)
     return dict(c.execute('SELECT * FROM course_memberships WHERE course_id=? AND student_id=?',(course,student)).fetchone())
@@ -39,7 +39,7 @@ def deactivate(c, course, student, actor, status, revision):
     if row['status']==status and row['revision']==revision+1:return dict(row)
     if row['revision']!=revision or row['status']!='active':raise HTTPException(409,'成员关系已变化，请刷新后重试')
     now=utc_now()
-    c.execute('UPDATE course_memberships SET status=?,left_at=?,updated_at=?,updated_by=?,revision=revision+1 WHERE course_id=? AND student_id=?',
+    c.execute('UPDATE course_memberships SET status=?,left_at=?,updated_at=?,operated_by=?,revision=revision+1 WHERE course_id=? AND student_id=?',
               (status,now,now,actor,course,student))
     touch(c,course,actor,now)
     return dict(c.execute('SELECT * FROM course_memberships WHERE course_id=? AND student_id=?',(course,student)).fetchone())

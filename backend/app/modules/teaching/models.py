@@ -8,12 +8,14 @@ class Input(BaseModel):
 
 class CourseInput(Input):
     name: str = Field(min_length=1, max_length=128)
-    teacher: str | None = Field(default=None, max_length=128)
+    category_id: str | None = Field(default=None, alias='categoryId', min_length=1, max_length=128)
+    teacher: str | None = Field(default=None, max_length=128)  # legacy display name, ignored
 
 
 class CoursePatch(Input):
     name: str | None = Field(default=None, min_length=1, max_length=128)
-    teacher: str | None = Field(default=None, max_length=128)
+    category_id: str | None = Field(default=None, alias='categoryId', min_length=1, max_length=128)
+    teacher: str | None = Field(default=None, max_length=128)  # legacy display name, ignored
 
 
 class WeekInput(Input):
