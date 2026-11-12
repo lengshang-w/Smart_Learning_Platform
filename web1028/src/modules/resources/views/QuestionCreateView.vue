@@ -1,0 +1,147 @@
+<script setup>
+import { computed, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { teachingRequest } from '../../teaching/api.js'
+import { resourceRequest } from '../api.js'
+
+const route = useRoute(), router = useRouter()
+const categories = ref([]), categoryId = ref(''), categoryDetail = ref(null)
+const questionType = ref(''), stem = ref(''), explanation = ref('')
+const options = ref([]), correctIds = ref([]), pointIds = ref([]), pointSearch = ref('')
+const previewing = ref(false), busy = ref(false), error = ref(''), notice = ref('')
+const points = computed(() => categoryDetail.value?.knowledgeSet?.points || [])
+const visiblePoints = computed(() => points.value.filter(point => point.name.includes(pointSearch.value.trim())))
+let categoryGeneration = 0
+const makeOption = () => ({ optionId: crypto.randomUUID(), text: '' })
+const optionLabel = index => String.fromCharCode(65 + index)
+const typeLabel = computed(() => questionType.value === 'multiple_choice' ? '多选题' : '单选题')
+
+async function chooseCategory(id) {
+  const current = ++categoryGeneration
+  categoryId.value = id; categoryDetail.value = null; pointIds.value = []
+  previewing.value = false; error.value = ''; notice.value = ''
+  if (!id) return
+  try {
+    const detail = await teachingRequest(`/api/teacher/course-categories/${encodeURIComponent(id)}`)
+    if (current === categoryGeneration) categoryDetail.value = detail
+  } catch (caught) { if (current === categoryGeneration) error.value = caught.message }
+}
+function chooseType(type) {
+  questionType.value = type; options.value = [makeOption(), makeOption(), makeOption()]
+  correctIds.value = []; previewing.value = false; notice.value = ''
+}
+function addOption() {
+  if (options.value.length < 12) options.value.push(makeOption())
+}
+function removeOption(id) {
+  const minimum = questionType.value === 'multiple_choice' ? 3 : 2
+  if (options.value.length <= minimum) return
+  const wasCorrect = correctIds.value.includes(id)
+  options.value = options.value.filter(option => option.optionId !== id)
+  if (wasCorrect) {
+    correctIds.value = []
+    notice.value = '已删除正确选项，请重新选择本题的正确答案。'
+  }
+}
+function markCorrect(id) {
+  notice.value = ''
+  if (questionType.value === 'single_choice') correctIds.value = [id]
+  else correctIds.value = correctIds.value.includes(id)
+    ? correctIds.value.filter(value => value !== id) : [...correctIds.value, id]
+}
+function togglePoint(id) {
+  pointIds.value = pointIds.value.includes(id)
+    ? pointIds.value.filter(value => value !== id) : [...pointIds.value, id]
+}
+function validate() {
+  if (!categoryId.value || !categoryDetail.value) return '请先选择有效的课程类别。'
+  if (!questionType.value) return '请选择题型。'
+  if (!stem.value.trim()) return '请填写题干。'
+  if (stem.value.trim().length > 2000) return '题干不能超过 2000 字。'
+  const minimum = questionType.value === 'multiple_choice' ? 3 : 2
+  if (options.value.length < minimum || options.value.length > 12) return `该题型须有 ${minimum}–12 个选项。`
+  if (options.value.some(option => !option.text.trim() || option.text.trim().length > 1000)) return '每个选项都须填写内容，且不超过 1000 字。'
+  if (questionType.value === 'single_choice' && correctIds.value.length !== 1) return '单选题须选择一个正确答案。'
+  if (questionType.value === 'multiple_choice' && (correctIds.value.length < 2 || correctIds.value.length >= options.value.length)) return '多选题须选择至少两个正确选项，并保留至少一个错误选项。'
+  if (!pointIds.value.length) return '请从当前类别选择知识点。'
+  if (explanation.value.trim().length > 5000) return '解析不能超过 5000 字。'
+  return ''
+}
+function preview() {
+  error.value = validate()
+  if (!error.value) previewing.value = true
+}
+async function confirm() {
+  if (busy.value) return
+  error.value = validate()
+  if (error.value) { previewing.value = false; return }
+  busy.value = true
+  try {
+    const saved = await resourceRequest('/questions', { method: 'POST', body: {
+      categoryId: categoryId.value, questionType: questionType.value, stem: stem.value.trim(),
+      options: options.value.map(option => ({ optionId: option.optionId, text: option.text.trim() })),
+      correctOptionIds: correctIds.value, knowledgePointIds: pointIds.value,
+      explanation: explanation.value.trim() || null, confirmed: true,
+    } })
+    await router.push({ path: '/teacher/resources', query: {
+      tab: '题目', categoryId: categoryId.value, questionId: saved.questionId,
+    } })
+  } catch (caught) { error.value = caught.message }
+  finally { busy.value = false }
+}
+function backToLibrary() {
+  router.push({ path: '/teacher/resources', query: { tab: '题目', categoryId: categoryId.value || undefined } })
+}
+onMounted(async () => {
+  try {
+    categories.value = (await teachingRequest('/api/teacher/course-categories')).items
+    const requested = String(route.query.categoryId || '')
+    if (requested && categories.value.some(category => category.categoryId === requested)) await chooseCategory(requested)
+  } catch (caught) { error.value = caught.message }
+})
+</script>
+
+<template>
+  <div class="question-create">
+    <header class="page-heading"><div><h1>新建题目</h1><p>核对后确认入库，正式题目内容不可修改。</p></div><button type="button" class="secondary" @click="backToLibrary">返回正式资源库</button></header>
+    <section class="panel editor">
+      <label for="question-category">课程类别</label>
+      <select id="question-category" :value="categoryId" :disabled="busy" @change="chooseCategory($event.target.value)"><option value="">请选择课程类别</option><option v-for="category in categories" :key="category.categoryId" :value="category.categoryId">{{ category.name }}</option></select>
+      <template v-if="categoryId && categoryDetail">
+        <label for="question-type">题型</label>
+        <select id="question-type" :value="questionType" :disabled="busy" @change="chooseType($event.target.value)"><option value="">请选择题型</option><option value="single_choice">单选题</option><option value="multiple_choice">多选题</option></select>
+        <template v-if="questionType && !previewing">
+          <label for="question-stem">题干</label><textarea id="question-stem" v-model="stem" rows="4" maxlength="2000" :disabled="busy" placeholder="输入完整题干"></textarea>
+          <div class="section-head"><h2>选项</h2><button type="button" :disabled="busy || options.length >= 12" @click="addOption">新增选项</button></div>
+          <p class="muted">选择正确答案。最多 12 个选项。</p>
+          <div v-for="(option, index) in options" :key="option.optionId" class="option-row">
+            <input :type="questionType === 'single_choice' ? 'radio' : 'checkbox'" name="correct-option" :checked="correctIds.includes(option.optionId)" :disabled="busy" :aria-label="`选项 ${optionLabel(index)} 为正确答案`" @change="markCorrect(option.optionId)">
+            <span>{{ optionLabel(index) }}.</span><input v-model="option.text" :aria-label="`选项 ${optionLabel(index)} 内容`" maxlength="1000" :disabled="busy" placeholder="输入选项内容">
+            <button type="button" :disabled="busy || options.length <= (questionType === 'multiple_choice' ? 3 : 2)" @click="removeOption(option.optionId)">删除</button>
+          </div>
+          <p v-if="notice" role="status" class="notice">{{ notice }}</p>
+          <div class="section-head point-head"><h2>知识点</h2><span class="muted">已选 {{ pointIds.length }} 个</span></div>
+          <input v-model="pointSearch" placeholder="筛选当前类别知识点" aria-label="筛选知识点">
+          <div v-if="!categoryDetail.knowledgeSet" class="muted">当前类别尚未创建知识点集。</div>
+          <div v-else-if="!points.length" class="muted">当前类别暂无知识点。</div>
+          <div v-else class="point-list"><label v-for="point in visiblePoints" :key="point.pointId"><input type="checkbox" :checked="pointIds.includes(point.pointId)" :disabled="busy" @change="togglePoint(point.pointId)">{{ point.name }}</label></div>
+          <label for="question-explanation">解析（可选）</label><textarea id="question-explanation" v-model="explanation" rows="3" maxlength="5000" :disabled="busy" placeholder="可留空"></textarea>
+          <div class="actions"><button type="button" class="primary" :disabled="busy" @click="preview">预览题目</button></div>
+        </template>
+        <section v-else-if="questionType" class="preview" aria-label="题目预览">
+          <h2>题目预览</h2><p class="muted">{{ typeLabel }} · {{ categoryDetail.name }}</p>
+          <p class="stem">{{ stem.trim() }}</p>
+          <ol class="preview-options"><li v-for="(option, index) in options" :key="option.optionId" :class="{ correct: correctIds.includes(option.optionId) }"><span>{{ optionLabel(index) }}.</span> {{ option.text.trim() }} <strong v-if="correctIds.includes(option.optionId)">正确答案</strong></li></ol>
+          <p><strong>知识点：</strong>{{ points.filter(point => pointIds.includes(point.pointId)).map(point => point.name).join('、') }}</p>
+          <p><strong>解析：</strong>{{ explanation.trim() || '未提供' }}</p>
+          <div class="actions"><button type="button" :disabled="busy" @click="previewing = false">返回修改</button><button type="button" class="primary" :disabled="busy" @click="confirm">{{ busy ? '正在入库…' : '确认入库' }}</button></div>
+        </section>
+      </template>
+      <p v-if="error" role="alert" class="error">{{ error }}</p>
+    </section>
+  </div>
+</template>
+
+<style scoped>
+.question-create{display:grid;gap:16px;max-width:980px}.page-heading{display:flex;justify-content:space-between;align-items:center;gap:16px}.page-heading p,.muted{color:var(--muted);font-size:13px}.editor{padding:24px;display:grid;gap:12px}.editor>label{font-weight:650;font-size:13px;margin-top:8px}.editor>select,.editor>input,.editor>textarea{width:100%;max-width:680px}.editor input:not([type=checkbox]):not([type=radio]),.editor select,.editor textarea{padding:10px;border:1px solid var(--line);border-radius:7px;background:white;font:inherit}.section-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:16px}.section-head h2,.preview h2{font-size:17px;margin:0}.option-row{display:flex;align-items:center;gap:10px}.option-row>input:not([type=checkbox]):not([type=radio]){flex:1;min-width:0}.option-row button,.section-head button,.actions button,.secondary{padding:9px 12px;border:1px solid var(--line);background:white;border-radius:7px}.option-row button:disabled,.section-head button:disabled{opacity:.45}.point-head{margin-top:22px}.point-list{max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:10px;display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:6px}.point-list label{display:flex;align-items:center;gap:7px;font-size:13px}.actions{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}.actions .primary{background:#2364ad;border-color:#2364ad;color:white}.preview{display:grid;gap:12px;margin-top:16px}.preview p{margin:0;line-height:1.7}.stem{font-weight:650;white-space:pre-wrap}.preview-options{list-style:none;padding:0;margin:0;display:grid;gap:8px}.preview-options li{padding:10px;background:#f7f9fc;border-radius:7px}.preview-options li.correct{background:#e9f6ed}.preview-options li span{display:inline-block;min-width:24px}.preview-options strong{margin-left:12px;color:#19713b;font-size:12px}.notice{color:#925c00;font-size:13px}.error{color:#a22;font-size:13px}@media(max-width:650px){.editor{padding:16px}.page-heading{align-items:flex-start;flex-direction:column}.option-row{flex-wrap:wrap}.option-row>input:not([type=checkbox]):not([type=radio]){flex-basis:70%}}
+</style>
