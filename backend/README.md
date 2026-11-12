@@ -54,6 +54,7 @@ backend/.venv/Scripts/python.exe -m backend.app.db init
 backend/.venv/Scripts/python.exe -m backend.app.db check
 backend/.venv/Scripts/python.exe -m backend.app.db seed-demo
 backend/.venv/Scripts/python.exe -m backend.app.db seed-candidates
+backend/.venv/Scripts/python.exe -m backend.app.db seed-questions
 backend/.venv/Scripts/python.exe -m unittest discover -s backend/tests -v
 ```
 
@@ -66,6 +67,10 @@ backend/.venv/Scripts/python.exe -m unittest discover -s backend/tests -v
 已有数据库存在待执行迁移时，先用 SQLite backup API 在数据库旁的 `backups/` 保存副本（包含已提交 WAL），再在持有写锁的事务内升级；备份失败会阻止迁移。A 的专用演练工具为 `python -m backend.tools.migrate_a`，默认只升级副本，`--apply` 才升级原库。该专用工具会读取 `backend/.env`，也可通过 `--database` 指定数据库。代码与数据库需同时升级；不要让旧服务继续连接新表。
 
 `seed-demo` 幂等插入一条明确标识为不可播放、未上传的演示视频，仅供数据库开发验证，不插入正式发布或模型成功记录，不调用 OSS，不创建真实媒体文件。重复运行不覆盖用户修改。不需要演示数据时只运行 `init`。
+
+`seed-questions` 幂等写入线性代数类别下两道空间直角坐标系示例题，上传者及确认者为 `teacher` 账号。此命令会先确保本地演示账号已初始化；普通 `init` 和应用启动不会自动插入示例题。
+
+教师题库接口位于 `GET/POST /api/resources/questions`、`GET /api/resources/questions/{question_id}`。列表按类别读取，支持题型、知识点、题目 ID 和上传者筛选；详情仅向教师返回标准答案。创建请求由登录身份确定上传者，服务端重新校验题目及同类别知识点，确认后在一个事务中写入正式题目与知识点关联。正式题目不可编辑；小节测验组卷与判分仍由 B/A 承接。
 
 数据库、本地响应、日志、虚拟环境及 WAL/SHM 文件均不提交。不要把数据库放到多人共享盘直接读写，也不要将 `.runtime/` 暴露为静态资源目录。
 

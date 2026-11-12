@@ -15,6 +15,7 @@ from .core.config import REPOSITORY_ROOT
 from .core.auth import AuthService
 from .auth_routes import router as auth_router
 from .modules.resources.router import router as resource_router, playback_router
+from .modules.resources.question_router import router as question_router
 from .modules.resources.oss import OssStore
 from .modules.resources.uploads import UploadService, UploadError
 from .modules.resources.limits import UploadLimitMiddleware
@@ -70,6 +71,7 @@ def create_app(settings: Settings | None = None, resource_store=None, analysis_c
     app.add_middleware(UploadLimitMiddleware)
     app.include_router(auth_router)
     app.include_router(resource_router)
+    app.include_router(question_router)
     app.include_router(playback_router)
     app.include_router(student_router)
     app.include_router(teaching_router)
