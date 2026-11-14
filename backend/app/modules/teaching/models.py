@@ -76,3 +76,12 @@ class CategoryCreate(Input):
 
 class KnowledgeSetCreate(Input):
     name: str = Field(min_length=1, max_length=128)
+
+
+class QuizItemInput(Input):
+    question_id: str = Field(alias='questionId', min_length=1, max_length=128)
+    max_score: float = Field(alias='maxScore', gt=0, lt=1e100, allow_inf_nan=False)
+
+
+class QuizAppendInput(Input):
+    items: list[QuizItemInput] = Field(min_length=1, max_length=200)

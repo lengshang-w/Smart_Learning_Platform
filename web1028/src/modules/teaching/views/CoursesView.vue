@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onMounted, ref, nextTick } from 'vue'
+import { useRoute } from 'vue-router'
 import { teachingRequest } from '../api.js'
 import AppIcon from '../../../components/AppIcon.vue'
 import CourseMembers from '../components/CourseMembers.vue'
@@ -7,11 +8,12 @@ import JoinRequests from '../components/JoinRequests.vue'
 import VideoResourcePicker from '../../resources/components/VideoResourcePicker.vue'
 
 const TABS = ['课程资源绑定', '班级与学生', '知识点与必学项']
+const route = useRoute()
 
 const courses = ref([])
-const courseId = ref('')
+const courseId = ref(typeof route.query.courseId === 'string' ? route.query.courseId : '')
 const tree = ref(null)
-const sectionId = ref('')
+const sectionId = ref(typeof route.query.sectionId === 'string' ? route.query.sectionId : '')
 const published = ref([])
 const tab = ref(TABS[0])
 const loading = ref(false), error = ref('')
@@ -240,7 +242,7 @@ onMounted(async () => { await loadPublished(); await loadCourses() })
     </section>
 
     <section v-if="tree" class="panel course-publication">
-      <div><strong>{{ statusLabel[tree.status] }} · 课程版本 V{{ tree.publishedVersion }}</strong><p>发布课程会校验并发布全部小节；修改课程内容前请先下架。</p></div>
+      <div><strong>{{ statusLabel[tree.status] }} · 课程版本 V{{ tree.publishedVersion }}</strong><p>发布课程会校验并发布全部小节；修改目录和视频前请先下架，测验可直接维护。</p></div>
       <button class="secondary-button" :disabled="actionBusy" @click="changeCoursePublication">{{ editable ? '发布课程（全部小节）' : '下架课程并编辑' }}</button>
       <button v-if="editable" class="secondary-button" :disabled="actionBusy" @click="editItem('course', tree)">编辑课程名称</button>
     </section>
@@ -278,7 +280,7 @@ onMounted(async () => { await loadPublished(); await loadCourses() })
         <template v-if="selectedSection">
           <div class="section-heading"><div><h2>{{ selectedSection.title }}</h2><p class="sub">状态：{{ statusLabel[selectedSection.status] }} · 发布版本 V{{ selectedSection.publishedVersion }}</p></div><div class="actions"><button v-if="editable && selectedSection.status !== 'published'" class="primary-button" :disabled="actionBusy" @click="publish">发布</button><button v-else-if="editable" class="secondary-button" :disabled="actionBusy" @click="unpublish">下架</button></div></div>
           <p v-if="actionError" role="alert" class="status-error">{{ actionError }}</p>
-          <div class="binding-toolbar"><h3>视频资源</h3><button class="secondary-button" :disabled="actionBusy || !editable" @click="openPicker">选择视频</button></div>
+          <div class="binding-toolbar"><h3>小节资源</h3><div class="actions"><router-link class="secondary-button" :to="`/teacher/sections/${selectedSection.sectionId}/quiz`">查看测验</router-link><button class="secondary-button" :disabled="actionBusy || !editable" @click="openPicker">选择视频</button></div></div>
           <p v-if="!selectedSection.videoIds.length" class="empty-hint">尚未绑定视频。点击「选择视频」从正式视频库中选择。</p>
           <ul v-else class="video-list">
             <li v-for="videoId in selectedSection.videoIds" :key="videoId">

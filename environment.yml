@@ -1,0 +1,22 @@
+# 在仓库根目录执行：conda env create -f environment.yml
+# 已有 learning 环境：conda env update -n learning -f environment.yml
+# 激活：conda activate learning
+# 与 lxh_code/mycode/environment.yml 保持同名，补齐整个平台依赖。
+name: learning
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12
+  - pip
+  - "sqlite>=3.37"
+  - nodejs=22
+  - pnpm=9
+  - pip:
+      # 平台后端及测试；具体版本范围统一维护在原 requirements 中。
+      - -r backend/requirements-dev.txt
+      # 智能助手：NumPy、PyTorch、Transformers、Hugging Face Hub。
+      - -r lxh_code/mycode/requirements.txt
+      # 教材解析与知识库构建：MinerU（包含其运行依赖）。
+      - -r lxh_code/mycode/requirements-construct.txt
+# Vue 等前端包由 python main.py 自动运行 pnpm install 安装，版本以锁文件为准。
+# 云服务密钥配置在 backend/.env；模型权重在相关功能首次使用时下载。

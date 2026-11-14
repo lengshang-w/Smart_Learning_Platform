@@ -1,5 +1,7 @@
 # 平台统一后端：Python + FastAPI
 
+日常运行的统一入口为仓库根目录 `python main.py`，自动准备前端构建并启动本后端。完整 Conda 环境见根目录 `environment.yml`；以下 `python -m backend` 方式仍可用于独立启动后端和前端热更新开发。
+
 2026-11-09：A 已迁移至 `users`、`learning_sessions`、`learning_events`、`learning_intervals`、`video_progress`、`learning_completions`、`student_portrait_snapshots`。新迁移为 `0008_a_target_tables.sql`，当前代码直接读写新表；旧表名不提供兼容视图。升级、演练、备份、回滚见 [A 七表迁移说明](../docs/zrj/A七表迁移说明_20261109.md)。
 
 2026-11-01 学生业务增量：新增学习会话、只追加证据、共享续播进度、按小节完成事实、画像历史快照与教师学情读取；启动自动应用 `0004_student_learning`。配置及 B 适配接口见 [A 学习留痕与画像交接](../docs/zrj/A学习留痕与画像交接_20261101.md)。
