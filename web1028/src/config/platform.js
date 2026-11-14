@@ -18,6 +18,7 @@ export const pages = [
   page('student', 'profile', '个人中心', 'user', '后续扩展', 'A', '统一登录已提供，个人资料与账号维护后续接入。', [], { deferred: true }),
   page('teacher', 'home', '教学工作台', 'home', '教学工作', 'B', '课程组织、教学查看与资源制作的统一入口。', ['课程内容动态', '最近学习结果', '教学概览'], { home: true }),
   page('teacher', 'courses', '课程组织', 'book', '教学工作', 'B', '查看完整课程树，选择章、小节后绑定正式视频并发布；班级与学生在本页维护。', ['完整课程树（课程—章—小节）', '所选小节资源绑定与选择弹窗', '发布配置'], { tabs: ['课程资源绑定', '班级与学生', '知识点与必学项'], tabAreas: { '班级与学生': ['班级维护', '班级学生名单', '课程学生名单'], '知识点与必学项': ['课程知识点', '必学项配置'] }, layout: 'split', action: '发布课程内容' }),
+  page('teacher', 'sections/:sectionId/quiz', '查看测验', 'list', '教学工作', 'B', '查看小节测验，从同类别题库选题并设置分值。', [], { contextual: true }),
   page('teacher', 'results', '教学查看', 'list', '教学工作', 'B', '从学生列表进入学生画像，查看画像中的学习证据；测验结果本周暂缓。', ['课程与班级筛选', '学生列表与查看画像入口', '学习记录摘要'], { tabs: ['学生学情', '测验结果'], deferredTabs: ['测验结果'], portraitEntry: true }),
   page('teacher', 'students/:studentId/portrait', '学生画像详情', 'chart', '教学工作', 'B', '教师侧查看目标学生画像及证据，复用 A 的展示组件；数据范围权限校验本周暂缓。', ['能力概览与数值表', '学习趋势', '证据与解释'], { contextual: true, studentPortrait: true, tabs: ['画像概览', '学习证据'], returnTo: '/teacher/results', returnLabel: '返回学生列表' }),
   page('teacher', 'portraits', '课程画像', 'chart', '教学工作', 'B', '聚合课程学习情况；原指标保留，缺少测验等输入时显示缺失状态。班级画像本阶段暂缓。', ['学习参与率', '课程学习进度', '测验表现（本周缺少测验数据时不可计算）'], { tabs: ['课程画像'] }),

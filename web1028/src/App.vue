@@ -4,6 +4,8 @@ import { useRoute, useRouter } from 'vue-router'
 import { sessionUser, logout } from './auth/session'
 import { roles, rolePages } from './config/platform'
 import AppIcon from './components/AppIcon.vue'
+import { navigationFailure } from './navigation'
+import { retryNavigation } from './router'
 const route = useRoute()
 const router = useRouter()
 const loggingOut = ref(false)
@@ -30,6 +32,7 @@ watch(() => route.fullPath, () => {
 }, { immediate: true })
 </script>
 <template>
+ <p v-if="navigationFailure && (route.meta.public || !sessionUser)" class="session-notice error" role="alert">{{ navigationFailure.message }} <button class="secondary-button" @click="retryNavigation">刷新页面</button></p>
  <router-view v-if="route.meta.public" />
  <div v-else-if="sessionUser" class="platform-shell" @keydown.esc="menuOpen = false">
   <button class="skip-link" @click="focusContent">跳到主要内容</button>
@@ -43,6 +46,7 @@ watch(() => route.fullPath, () => {
   </aside>
   <div class="workspace">
    <header class="topbar"><div class="breadcrumb"><button class="menu-toggle icon-button" :aria-expanded="menuOpen" aria-controls="app-sidebar" aria-label="切换导航" @click="menuOpen = !menuOpen"><AppIcon name="menu" /></button><span>{{ role.label }}</span><AppIcon name="chevron" :size="13" /><strong>{{ route.meta.title }}</strong></div><div class="header-right"><span class="signed-in-user">{{ sessionUser.name }}<small>{{ role.label }}</small></span><span class="avatar" aria-hidden="true">{{ role.short }}</span><button class="logout-button" :disabled="loggingOut" @click="signOut">{{ loggingOut ? '正在退出…' : '退出登录' }}</button></div></header>
+   <p v-if="navigationFailure" class="session-notice error" role="alert">{{ navigationFailure.message }} <button class="secondary-button" @click="retryNavigation">刷新页面</button></p>
    <p v-if="logoutError" class="session-notice error" role="alert">退出失败：{{ logoutError }} 当前登录状态仍保留。</p>
    <p v-if="route.query.access === 'denied'" class="session-notice" role="status">当前账号无权访问其他身份的工作区，已返回{{ role.label }}。</p>
    <main id="main-content" tabindex="-1"><router-view :key="route.path" /></main>

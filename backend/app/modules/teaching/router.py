@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Request, Query
 from ...core.auth import require_roles
 from .models import (CourseInput, CoursePatch, ChapterInput, ChapterPatch, SectionInput, SectionPatch,
                      VideoBindingInput, RequiredItemsInput, RosterInput, PointsInput, VideoPointsInput, PointCreate,
-                     CategoryCreate, KnowledgeSetCreate)
+                     CategoryCreate, KnowledgeSetCreate, QuizAppendInput)
 
 router = APIRouter(prefix='/api/teacher', tags=['teaching'])
 teacher = require_roles('teacher')
@@ -12,6 +12,22 @@ teacher = require_roles('teacher')
 
 def service(request: Request):
     return request.app.state.teaching_service
+
+
+@router.get('/sections/{section_id}/quiz')
+def section_quiz(section_id: str, request: Request, user=Depends(teacher)):
+    return request.app.state.quiz_service.view(section_id, user['id'])
+
+
+@router.get('/sections/{section_id}/quiz/questions')
+def quiz_questions(section_id: str, request: Request, keyword: str = Query(default='', max_length=200),
+                   page: int = Query(default=1, ge=1), pageSize: int = Query(default=20, ge=1, le=50), user=Depends(teacher)):
+    return request.app.state.quiz_service.candidates(section_id, user['id'], keyword, page, pageSize)
+
+
+@router.post('/sections/{section_id}/quiz/items', status_code=201)
+def append_quiz_items(section_id: str, data: QuizAppendInput, request: Request, user=Depends(teacher)):
+    return request.app.state.quiz_service.append(section_id, user['id'], data.items)
 
 
 @router.get('/course-categories')

@@ -6,6 +6,7 @@ import { resourceViews } from './modules/resources'
 import { assistantViews } from './modules/assistant'
 import { refreshSession } from './auth/session'
 import { routeDecision } from './auth/policy'
+import { installNavigationRecovery } from './navigation'
 const moduleViews = { ...studentViews, ...teachingViews, ...resourceViews, ...assistantViews }
 const router = createRouter({
   history: createWebHashHistory(),
@@ -23,4 +24,5 @@ const router = createRouter({
   ],
 })
 router.beforeEach(async to => routeDecision(to, await refreshSession()))
+export const retryNavigation = installNavigationRecovery(router)
 export default router

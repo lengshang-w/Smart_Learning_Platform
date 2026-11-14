@@ -1,2 +1,3 @@
-// D: Student assistant and proposed knowledge management views.
-export const assistantViews = {}
+export const assistantViews = {
+  '/student/assistant': () => import('./views/AssistantView.vue'),
+}

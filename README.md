@@ -13,16 +13,43 @@
 
 | 目录 | 用途 |
 |---|---|
+| `main.py` / `index.html` | 根目录统一启动入口 / 浏览器快捷入口 |
+| `environment.yml` | 平台前后端、智能助手和知识库构建的完整 Conda 环境 |
 | `web1028/` | 当前三端 Vue 框架及 C 视频资源界面 |
 | `backend/` | 唯一业务服务：登录、角色鉴权、数据库、视频上传/分析/审核/播放、静态页面 |
 | `docs/` | 全组需求、第三周分工、接口与迁移说明 |
 | `web/` | 早期学生端 mock 原型，保留参考，不是当前运行入口 |
 
-C 的视频接口已在仓库实现；实际 OSS 和模型调用依赖本机配置。A 已接入视频留痕、续播、首页、画像和教师学情读取；B 课程组织、正式绑定与知识点映射、D 助手/RAG 仍待对接。
+C 的视频接口已在仓库实现；实际 OSS 和模型调用依赖本机配置。A 已接入视频留痕、续播、首页、画像和教师学情读取；B 已提供课程组织、正式绑定与知识点映射。学生智能助手已复用 `lxh_code/mycode` 的双库 RAG，教师小节测验已接入 C 的正式题库，支持查看、同类别选题与分值配置，见[智能助手与小节测验接入说明](docs/智能助手与小节测验接入说明.md)。教师在「新建题目」确认入库后，题目即可用于同类别的小节测验。
 
 后续增量（2026-11-01）：A 的正式播放器已接入 SQLite 学习证据、历史位置恢复、主动完成、学生画像与证据详情。教师入口复用同一画像；未接入的数据按缺失状态展示。最新接口、B 适配点及验证边界见 [A 学习留痕与画像交接](docs/zrj/A学习留痕与画像交接_20261101.md)；原播放器基础见 [学生播放接入说明](docs/zrj/A学生正式视频播放接入_20261101.md)。
 
-## 开发运行（Windows PowerShell，仓库根目录）
+## 统一入口（推荐，仓库根目录）
+
+首次配置完整环境（保留原助手环境名称 `learning`，需先安装 Conda）：
+
+```powershell
+conda env create -f environment.yml
+conda activate learning
+python main.py
+```
+
+如果已经按 `lxh_code/mycode/environment.yml` 创建了 `learning` 环境，第一条改为
+`conda env update -n learning -f environment.yml`，然后激活并启动。请在仓库根目录执行环境命令，以便解析 requirements 的相对路径。
+
+保持终端开启，双击根目录 `index.html`，或访问 `http://127.0.0.1:8000/`。
+`main.py` 在首次运行或前端源码、配置更新后自动安装锁定的前端依赖并构建，随后启动原 FastAPI 应用；页面和 API 共用 8000 端口。首次构建需要网络，之后构建产物未过期时不运行 Node 工具。
+根目录 `index.html` 是跳转入口，每次打开会使用新的启动地址，避免恢复上一次的旧页面；实际 Vue 应用仍在 `web1028/`，由 Python 服务提供页面。
+启动时按源码与构建文件的内容指纹检查更新，缺少页面文件或内容不一致时自动重新构建，不依赖文件修改时间。HTML 入口始终返回当前内容，不使用旧的条件缓存响应。
+
+可选参数：`python main.py --build` 强制构建；`--skip-build` 使用已有构建或只运行 API；`--port 8001` 更换端口（此时直接访问对应 URL，根目录 HTML 固定跳转到 8000）。
+按 `Ctrl+C` 停止服务。构建完成的部署环境可用 `--skip-build` 省去 Node 工具链；没有构建产物时，API 可用，根页面提示尚未构建。
+
+`environment.yml` 引用现有 requirements，覆盖后端、助手和 MinerU 教材解析依赖；前端业务依赖由 pnpm 锁文件管理。完整环境含 PyTorch 和解析工具，安装量较大；CUDA 版本未强制绑定，已有 GPU 环境更新前请核对自己的 PyTorch 安装需求。环境文件不包含云服务密钥或模型权重；智能助手已接入统一 Python 服务，首次提问时加载，无需另开助手服务。
+
+数据库首次启动自动创建 `.runtime/platform.sqlite3` 并执行迁移，无需手动安装 SQLite 服务。真实上传、视频分析需另行将 `backend/.env.example` 复制为 `backend/.env` 并填写 OSS、模型配置；已有配置无需覆盖。
+
+## 前端热更新开发（Windows PowerShell，仓库根目录）
 
 ```powershell
 python -m venv backend/.venv

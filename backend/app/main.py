@@ -1,9 +1,10 @@
 from contextlib import asynccontextmanager
+import re
 import sqlite3
 import os
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from dotenv import load_dotenv
@@ -32,9 +33,14 @@ from .modules.teaching.router import router as teaching_router
 from .modules.teaching.service import TeachingService
 from .modules.teaching.gateway import CourseTeachingGateway
 from .modules.teaching.errors import TeachingError
+from .modules.teaching.quizzes import QuizService
+from .modules.assistant.router import router as assistant_router
+from .modules.assistant.service import AssistantService
 
 
-def create_app(settings: Settings | None = None, resource_store=None, analysis_client=None, start_worker=True, teaching_gateway=None, portrait_gateway=None) -> FastAPI:
+def create_app(settings: Settings | None = None, resource_store=None, analysis_client=None, start_worker=True, teaching_gateway=None, portrait_gateway=None, assistant_factory=None) -> FastAPI:
+    frontend = (settings.repository_root if settings else REPOSITORY_ROOT) / 'web1028' / 'dist'
+
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         load_dotenv(REPOSITORY_ROOT / 'backend' / '.env', override=False)
@@ -54,6 +60,8 @@ def create_app(settings: Settings | None = None, resource_store=None, analysis_c
             raise ValueError('STUDY_TARGET_MINUTES must be positive and at most 1440, or blank')
         teaching_service = TeachingService(database)
         app.state.teaching_service = teaching_service
+        app.state.quiz_service = QuizService(database)
+        app.state.assistant_service = AssistantService(assistant_factory) if assistant_factory else AssistantService()
         app.state.enrollment_service = EnrollmentService(database, teaching_service)
         app.state.learning_plan_service = LearningPlanService(database)
         gateway = teaching_gateway or CourseTeachingGateway(teaching_service)
@@ -75,6 +83,7 @@ def create_app(settings: Settings | None = None, resource_store=None, analysis_c
     app.include_router(playback_router)
     app.include_router(student_router)
     app.include_router(teaching_router)
+    app.include_router(assistant_router)
 
     @app.middleware('http')
     async def api_policy(request: Request, call_next):
@@ -91,6 +100,9 @@ def create_app(settings: Settings | None = None, resource_store=None, analysis_c
             return response
         response = await call_next(request)
         response.headers['X-Content-Type-Options'] = 'nosniff'
+        if request.url.path in ('/', '/index.html'):
+            # The HTML entry must always refer to the currently deployed scripts.
+            response.headers['Cache-Control'] = 'no-store'
         return response
 
     @app.exception_handler(StarletteHTTPException)
@@ -128,12 +140,30 @@ def create_app(settings: Settings | None = None, resource_store=None, analysis_c
         except sqlite3.Error as error:
             raise HTTPException(503, "Database unavailable") from error
 
+    @app.get('/api/frontend-version', tags=['platform'])
+    def frontend_version():
+        # Read on every request: a running server can serve a newly built frontend.
+        try:
+            html = (frontend / 'index.html').read_text(encoding='utf-8')
+        except OSError:
+            return {'entry': None}
+        entry = re.search(r'<script\b[^>]*\bsrc=[\"\']([^\"\']+)[\"\']', html, re.IGNORECASE)
+        return {'entry': entry.group(1) if entry else None}
+
     @app.api_route('/api/{path:path}', methods=['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'], include_in_schema=False)
     def unknown_api(path: str):
         raise HTTPException(404, '接口不存在')
 
-    frontend = (settings.repository_root if settings else REPOSITORY_ROOT) / 'web1028' / 'dist'
     if (frontend / 'index.html').is_file():
+        @app.get('/', include_in_schema=False)
+        @app.get('/index.html', include_in_schema=False)
+        def frontend_entry():
+            # Always return the entry bytes, even when an old tab supplies ETag
+            # or Last-Modified validators from a previous server/build.
+            return FileResponse(frontend / 'index.html', headers={
+                'Cache-Control': 'no-store', 'Pragma': 'no-cache', 'Expires': '0',
+            })
+
         app.mount('/', StaticFiles(directory=frontend, html=True), name='frontend')
     else:
         @app.get('/', include_in_schema=False)

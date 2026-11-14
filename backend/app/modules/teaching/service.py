@@ -42,12 +42,18 @@ class TeachingService:
         videos = c.execute('''SELECT sv.section_id,sv.video_id,sv.sort_order,sv.is_required FROM section_videos sv
             JOIN sections s USING(section_id) JOIN chapters ch USING(chapter_id)
             WHERE ch.course_id=? ORDER BY sv.section_id, sv.sort_order''', (course_id,)).fetchall()
+        quizzes = c.execute('''SELECT q.section_id,q.quiz_id,q.title,i.question_id,i.sort_order,i.max_score
+            FROM quizzes q LEFT JOIN quiz_items i USING(quiz_id)
+            JOIN sections s ON s.section_id=q.section_id WHERE s.course_id=?
+            ORDER BY q.section_id,i.sort_order,i.question_id''', (course_id,)).fetchall()
         payload = {
             'name': course['name'],
             'chapters': [[ch['chapter_id'], ch['title'], ch['sort_order']] for ch in chapters],
             'sections': [[s['section_id'], s['chapter_id'], s['title'], s['sort_order']] for s in sections],
             'videos': [[v['section_id'], v['video_id'], v['sort_order'], v['is_required']] for v in videos],
         }
+        if quizzes:
+            payload['quizzes'] = [list(q) for q in quizzes]
         return hashlib.sha256(json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode('utf-8')).hexdigest()
 
     def publish_course(self, course_id, user_id):
