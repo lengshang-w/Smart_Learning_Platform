@@ -3,6 +3,7 @@ import { computed, onMounted, ref, nextTick } from 'vue'
 import { teachingRequest } from '../api.js'
 import AppIcon from '../../../components/AppIcon.vue'
 import CourseMembers from '../components/CourseMembers.vue'
+import JoinRequests from '../components/JoinRequests.vue'
 import VideoResourcePicker from '../../resources/components/VideoResourcePicker.vue'
 
 const TABS = ['课程资源绑定', '班级与学生', '知识点与必学项']
@@ -27,6 +28,7 @@ const newWeekTitle = ref(''), newSectionTitle = ref(''), sectionWeekId = ref('')
 const showNewWeek = ref(false), showNewSection = ref(false)
 
 // roster tab
+const rosterKey = ref(0)
 
 // points tab
 const points = ref([]), pointsText = ref(''), newPointName = ref(''), pointNotice = ref('')
@@ -293,7 +295,8 @@ onMounted(async () => { await loadPublished(); await loadCourses() })
 
     <!-- 班级与学生 -->
     <section v-else-if="tab === '班级与学生'" class="panel form-panel">
-      <CourseMembers :course-id="courseId" />
+      <CourseMembers :key="rosterKey" :course-id="courseId" />
+      <JoinRequests :course-id="courseId" @changed="rosterKey++" />
     </section>
 
     <!-- 知识点与必学项 -->
