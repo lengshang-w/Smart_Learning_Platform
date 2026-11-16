@@ -1,7 +1,7 @@
 export async function learningRequest(path, body, options = {}) {
   let response
   try {
-    response = await fetch(path, { method: body ? 'POST' : 'GET', credentials: 'same-origin', cache: 'no-store',
+    response = await fetch(path, { method: options.method || (body ? 'POST' : 'GET'), credentials: 'same-origin', cache: 'no-store',
       signal: options.signal || AbortSignal.timeout(10000), keepalive: Boolean(body),
       ...(body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}) })
   } catch { throw new Error('连接中断，学习记录尚未保存到服务器，请恢复网络后重试。') }

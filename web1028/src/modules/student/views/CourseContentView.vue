@@ -12,6 +12,17 @@ courseId.value = typeof route.query.courseId === 'string' ? route.query.courseId
 const scopeNotice=ref(''), previousScopes=new Map()
 const loading = ref(false), error = ref('')
 const catalog=ref([]), progress=ref(null), applying=ref(false)
+const quizzes=ref([]), quizError=ref(''), quizBusy=ref(false), startKeys=new Map()
+async function beginQuiz(quiz){
+ if(quizBusy.value)return
+ quizBusy.value=true;quizError.value=''
+ try{
+  if(!startKeys.has(quiz.quizId))startKeys.set(quiz.quizId,crypto.randomUUID())
+  const result=await teachingRequest(`/api/student/quizzes/${encodeURIComponent(quiz.quizId)}/attempts`,{method:'POST',body:{requestKey:startKeys.get(quiz.quizId)}})
+  startKeys.delete(quiz.quizId)
+  await router.push({path:'/student/quiz',query:{attemptId:result.attemptId}})
+ }catch(e){quizError.value=e.message}finally{quizBusy.value=false}
+}
 const requestLabels={pending:'待教师审核',rejected:'申请已拒绝，可重新申请',approved:'历史申请已通过',cancelled:'申请已撤回'}
 function membershipLabel(course){
  if(course.membership==='joined')return course.status==='published'?'已加入':'已加入 · 暂未开放学习'
@@ -35,14 +46,15 @@ function completed(section, video){return progress.value?.completedItems?.some(i
 let requestVersion = 0
 async function loadTree() {
   const version = ++requestVersion
-  tree.value = null; progress.value=null; error.value = ''; loading.value = true
+  tree.value = null; progress.value=null; quizzes.value=[];quizError.value='';error.value = ''; loading.value = true
   try {
     if (courseId.value) {
       const current=courses.value.find(c=>c.courseId===courseId.value)
       if(current?.status!=='published') return
-      const [result,stat] = await Promise.all([teachingRequest(`/api/student/courses/${encodeURIComponent(courseId.value)}/tree`),teachingRequest(`/api/student/courses/${encodeURIComponent(courseId.value)}/progress`)])
+      const [result,stat,tests] = await Promise.all([teachingRequest(`/api/student/courses/${encodeURIComponent(courseId.value)}/tree`),teachingRequest(`/api/student/courses/${encodeURIComponent(courseId.value)}/progress`),teachingRequest(`/api/student/courses/${encodeURIComponent(courseId.value)}/quizzes`).catch(e=>({items:[],error:e.message}))])
       if (version === requestVersion) {
         tree.value = result;progress.value=stat
+        quizzes.value=tests.items;quizError.value=tests.error || ''
         scopeNotice.value=previousScopes.has(courseId.value) && previousScopes.get(courseId.value)!==stat.scopeRevision ? '课程安排或可用资源已变化，进度已重新计算。' : ''
         previousScopes.set(courseId.value,stat.scopeRevision)
       }
@@ -87,6 +99,7 @@ onMounted(load)
         <p v-else-if="progress.completion.ready">当前全部必学项已完成。</p>
       </section>
       <header class="catalog-heading"><h2>{{ tree.name }}</h2><p v-if="tree.teacher">授课教师：{{ tree.teacher }}</p></header>
+      <p v-if="quizError" role="alert">测验：{{quizError}} <button @click="loadTree">重新读取</button></p>
       <p v-if="!tree.chapters.length" class="course-state">课程目录尚未配置。</p>
       <details v-for="chapter in tree.chapters" :key="`${tree.courseId}-${chapter.chapterId}`" class="chapter-card">
         <summary><strong>{{ chapter.title }}</strong><span class="chapter-chevron" aria-hidden="true">⌄</span></summary>
@@ -94,6 +107,12 @@ onMounted(load)
           <article v-for="section in chapter.sections" :key="section.sectionId" class="lesson-card">
             <h3>{{ section.title }}</h3><div class="lesson-resources"><p v-if="!section.videos.length" class="empty-resources">本小节暂未配置视频。</p>
               <button v-for="video in section.videos" :key="video.videoId" class="video-resource" @click="openVideo(chapter, section, video)"><span class="video-badge">{{ completed(section,video)?'已完成':'视频' }}</span><span class="video-title">{{ video.title }}</span><span v-if="video.required" class="required-label">必学</span><span class="video-duration">{{ formatTime(video.durationMs) }}</span></button>
+              <section v-for="quiz in quizzes.filter(q=>q.sectionId===section.sectionId)" :key="quiz.quizId" class="section-quiz" aria-label="小节测验">
+                <h4>{{quiz.title}}</h4><p>{{quiz.questionCount}} 题 · 满分 {{quiz.totalMaxScore}} · 测验不计入必学视频完成率</p>
+                <button class="secondary-button" :disabled="quizBusy || !quiz.ready" @click="beginQuiz(quiz)">{{!quiz.ready?'教师尚未配置题目':quiz.attempts.some(a=>a.status==='in_progress' && a.validity==='valid')?'继续作答':quiz.attempts.some(a=>a.status==='submitted')?'再次作答':'开始测验'}}</button>
+                <details v-if="quiz.attempts.length"><summary>作答记录（{{quiz.attempts.length}}）</summary><p v-for="record in quiz.attempts" :key="record.attemptId"><router-link v-if="record.status==='submitted' || record.validity==='valid'" :to="{path:'/student/quiz',query:{attemptId:record.attemptId}}">{{record.status==='submitted'?`查看结果：${record.totalScore} / ${record.totalMaxScore}`:'继续未提交作答'}}</router-link><span v-else>旧成员关系下未提交作答，已失效</span> · {{new Date(record.submittedAt || record.startedAt).toLocaleString('zh-CN')}}</p></details>
+              </section>
+              <p v-if="!quizError && !quizzes.some(q=>q.sectionId===section.sectionId)" class="empty-resources">本小节暂未配置测验。</p>
             </div>
           </article>
         </div>
@@ -104,6 +123,7 @@ onMounted(load)
 </template>
 
 <style scoped>
+.section-quiz{border-top:1px solid var(--line);padding:16px 0}.section-quiz h4{margin:6px 0}.section-quiz p,.section-quiz summary{font-size:13px;color:var(--muted);line-height:1.8}.section-quiz details{margin-top:16px}.section-quiz a{overflow-wrap:anywhere}
 .course-progress{padding:18px;background:#f3f6fc;border-radius:12px;margin-bottom:20px}.course-progress progress{display:block;width:100%;height:14px;margin:12px 0;accent-color:var(--brand)}.course-progress p{font-size:12px;color:var(--muted);line-height:1.8}.course-progress summary{cursor:pointer}
 .discovery{padding:24px;margin-bottom:20px}.discovery article{display:flex;justify-content:space-between;gap:16px;align-items:center;border-top:1px solid var(--line);padding:16px 0}.discovery p{font-size:13px;color:var(--muted)}
 .course-selector{display:flex;align-items:end;gap:16px;padding:20px 24px;margin-bottom:20px}.course-selector label{display:grid;gap:8px;font-size:13px;flex:1;max-width:460px}.course-selector select{padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface,#fff);font:inherit;color:var(--ink);width:100%}.course-catalog{padding:28px}.catalog-heading{margin-bottom:24px}.catalog-heading h2{font-size:21px;margin:0 0 8px}.catalog-heading p{color:var(--muted);font-size:13px}.chapter-card{background:#f3f6f6;border-radius:18px;margin:14px 0;overflow:hidden}.chapter-card summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;padding:22px 24px;gap:16px;line-height:1.6}.chapter-card summary::-webkit-details-marker{display:none}.chapter-chevron{font-size:22px;color:#889396;transition:transform .15s}.chapter-card[open] .chapter-chevron{transform:rotate(180deg)}.chapter-content{padding:0 14px 14px}.lesson-card{background:#fff;border-radius:18px;padding:20px 24px;margin-bottom:12px}.lesson-card:last-child{margin-bottom:0}.lesson-card h3{font-size:15px;font-weight:500;margin:0;padding-bottom:18px;border-bottom:1px solid var(--line);line-height:1.6}.lesson-resources{padding-top:8px}.video-resource{border:0;background:transparent;display:flex;align-items:center;gap:12px;padding:14px 0;width:100%;text-align:left;font:inherit;color:var(--ink);cursor:pointer;border-radius:6px}.video-resource:hover{background:#f0f7ff}.video-badge{padding:4px 10px;border-radius:14px;background:#e6faf4;color:#169f7b;font-size:12px;flex-shrink:0}.video-title{font-size:14px;line-height:1.6;overflow-wrap:anywhere}.required-label{font-size:11px;color:#169f7b;flex-shrink:0}.video-duration{margin-left:auto;font-size:12px;color:var(--muted);flex-shrink:0}.course-state{padding:24px;text-align:center;color:var(--muted);line-height:1.8}.course-state h2{font-size:18px;color:var(--ink)}.empty-resources{font-size:13px;color:var(--muted)}@media(max-width:640px){.course-catalog{padding:14px}.chapter-card summary{padding:18px 16px}.lesson-card{padding:18px 14px}.video-resource{gap:8px;flex-wrap:wrap}.course-selector{padding:16px}}

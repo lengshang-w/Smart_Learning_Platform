@@ -2,10 +2,12 @@
 import { ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import PublishedVideoPlayer from '../components/PublishedVideoPlayer.vue'
+import TodaySchedule from '../components/TodaySchedule.vue'
 import { playbackLocation } from '../playback/api.js'
 
 const route = useRoute(), router = useRouter()
 const kind = ref('video'), resourceId = ref(''), inputError = ref('')
+const todaySchedule = ref(null)
 watch(() => route.fullPath, () => {
   kind.value = typeof route.query.segmentId === 'string' ? 'segment' : 'video'
   resourceId.value = String(route.query.segmentId || route.query.videoId || '')
@@ -21,7 +23,8 @@ function openResource() {
 <template>
   <div class="page-container student-player-page">
     <div class="page-heading"><div><p class="eyebrow">STUDENT WORKSPACE</p><h1>视频学习</h1><p class="page-description">观看已发布的视频，定位到需要学习的片段。</p></div><router-link to="/student/course-content" class="secondary-button">返回课程内容</router-link></div>
-    <PublishedVideoPlayer :target="route.query" />
+    <TodaySchedule v-if="route.query.source === 'course' && route.query.videoId" ref="todaySchedule" :target="route.query" />
+    <PublishedVideoPlayer :target="route.query" @learning-saved="todaySchedule?.reload()" />
     <details class="panel resource-entry" :open="!route.query.videoId && !route.query.segmentId"><summary>通过资源编号打开</summary>
       <p>使用教师提供的视频编号，或资源引用中的片段编号。只有正式发布的资源可以播放。</p>
       <form @submit.prevent="openResource"><label>资源类型<select v-model="kind"><option value="video">完整视频</option><option value="segment">视频片段</option></select></label>

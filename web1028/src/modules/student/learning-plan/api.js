@@ -1,5 +1,9 @@
 import { learningRequest } from '../learning/api.js'
 
+export const getLearningPath = () => learningRequest('/api/student/learning-path')
+export const refreshLearningPath = () => learningRequest('/api/student/learning-path/refresh', {})
+export const checkLearningTask = (taskKey, checked, revision) => learningRequest('/api/student/learning-path/tasks', { taskKey, checked, revision })
+
 // Current framework reads real learning context only. Never calls the old mock API.
 export async function loadPathContext(options = {}) {
   try { return await learningRequest('/api/student/home', undefined, options) }

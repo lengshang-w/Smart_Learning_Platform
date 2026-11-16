@@ -5,6 +5,24 @@ from .models import SessionInput, EvidenceInput
 from pydantic import BaseModel, ConfigDict, Field
 from typing import Literal
 from .enrollment import EnrollmentService
+from .quizzes import StudentQuizService
+
+
+class QuizStartInput(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    requestKey: str = Field(min_length=1,max_length=128)
+
+
+class QuizAnswerInput(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    questionId: str = Field(min_length=1,max_length=128)
+    selectedOptionIds: list[str] = Field(max_length=12)
+
+
+class QuizWriteInput(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    revision: int = Field(ge=1,strict=True)
+    answers: list[QuizAnswerInput] = Field(max_length=1000)
 
 
 class JoinDecision(BaseModel):
@@ -34,6 +52,57 @@ def enrollment(request):
 router = APIRouter(tags=['student-learning'])
 student = require_roles('student')
 teacher = require_roles('teacher')
+
+
+def quizzes(request):
+    return StudentQuizService(request.app.state.database)
+
+
+@router.get('/api/student/courses/{course_id}/quizzes')
+def course_quizzes(course_id: str, request: Request, user=Depends(student)):
+    return quizzes(request).catalog(user['id'],course_id)
+
+
+@router.post('/api/student/quizzes/{quiz_id}/attempts')
+def begin_quiz(quiz_id: str, data: QuizStartInput, request: Request, user=Depends(student)):
+    return quizzes(request).start(user['id'],quiz_id,data.requestKey)
+
+
+@router.get('/api/student/quiz-attempts/{attempt_id}')
+def read_quiz(attempt_id: str, request: Request, user=Depends(student)):
+    return quizzes(request).get(user['id'],attempt_id)
+
+
+@router.put('/api/student/quiz-attempts/{attempt_id}/answers')
+def save_quiz(attempt_id: str, data: QuizWriteInput, request: Request, user=Depends(student)):
+    return quizzes(request).write(user['id'],attempt_id,data)
+
+
+@router.post('/api/student/quiz-attempts/{attempt_id}/submit')
+def submit_quiz(attempt_id: str, data: QuizWriteInput, request: Request, user=Depends(student)):
+    return quizzes(request).write(user['id'],attempt_id,data,submit=True)
+
+
+class PathTaskInput(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    taskKey: str = Field(min_length=1,max_length=256)
+    checked: bool = Field(strict=True)
+    revision: int = Field(ge=1,strict=True)
+
+
+@router.get('/api/student/learning-path')
+def learning_path(request: Request, user=Depends(student)):
+    return request.app.state.pathway_service.current(user['id'])
+
+
+@router.post('/api/student/learning-path/refresh')
+def refresh_learning_path(request: Request, user=Depends(student)):
+    return request.app.state.pathway_service.current(user['id'],force=True)
+
+
+@router.post('/api/student/learning-path/tasks')
+def check_path_task(data: PathTaskInput, request: Request, user=Depends(student)):
+    return request.app.state.pathway_service.current(user['id'],toggle=data)
 
 
 def service(request):
@@ -117,7 +186,13 @@ def students(request: Request, page: int = Query(1, ge=1), pageSize: int = Query
 @router.get('/api/teacher/students/{student_id}/portrait')
 def student_portrait(student_id: str, request: Request, snapshotId: str | None = None, user=Depends(teacher)):
     check_student(request, student_id)
-    return portrait(request, student_id, snapshotId)
+    result=portrait(request, student_id, snapshotId)
+    # Personal snapshots contain cross-course history. Teacher quiz data is course-scoped below.
+    result.pop('quizSummary',None)
+    result['weaknesses']=[]
+    for axis in result['radar']:
+        if axis['key']=='quiz':axis.update(ready=False,value=None,status='unavailable',evidenceRefs=[],evidenceCount=0,reason='请通过本人课程的测验学情接口查看')
+    return result
 
 
 @router.get('/api/teacher/students/{student_id}/portrait-history')
@@ -140,7 +215,22 @@ def student_detail(student_id: str, event_id: str, request: Request, user=Depend
 
 @router.get('/api/teacher/course-progress')
 def course_progress(request: Request, courseId: str = Query(min_length=1, max_length=128), user=Depends(teacher)):
-    return service(request).course_progress(courseId)
+    from .quiz_analytics import course_report
+    quiz=course_report(request.app.state.database,courseId,teacher=user['id'])
+    result=service(request).course_progress(courseId)
+    result.update(quiz=quiz['quiz'],quizLearning=quiz)
+    for key,idkey in [('chapters','chapterId'),('sections','sectionId'),('items','studentId')]:
+        lookup={r[idkey]:r['quiz'] for r in quiz['students' if key=='items' else key]}
+        for row in result.get(key,[]):
+            if row[idkey] in lookup:row['quiz']=lookup[row[idkey]]
+    return result
+
+
+@router.get('/api/teacher/courses/{course_id}/quiz-learning')
+def quiz_learning(course_id: str, request: Request, chapterId: str | None = None, sectionId: str | None = None,
+                  studentId: str | None = None, user=Depends(teacher)):
+    from .quiz_analytics import course_report
+    return course_report(request.app.state.database,course_id,teacher=user['id'],student=studentId,chapter=chapterId,section=sectionId)
 
 
 @router.get('/api/student/courses')

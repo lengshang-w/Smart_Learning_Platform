@@ -1,0 +1,35 @@
+import assert from 'node:assert/strict'
+import { createRequire } from 'node:module'
+const require=createRequire(import.meta.url)
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE || 'playwright')
+const browser=await chromium.launch({channel:'msedge',headless:false})
+try {
+ const page=await browser.newPage({viewport:{width:1440,height:1000}})
+ const errors=[];page.on('pageerror',e=>errors.push(e.message))
+ const response=await page.request.post('http://127.0.0.1:8031/api/auth/login',{data:{username:'student',password:'Student123!',role:'student'}})
+ assert.equal(response.status(),200)
+ let initial=await (await page.request.get('http://127.0.0.1:8031/api/student/learning-path')).json()
+ for(const item of initial.tasks.filter(t=>t.checked)) {
+   initial=await (await page.request.post('http://127.0.0.1:8031/api/student/learning-path/tasks',{data:{taskKey:item.taskKey,checked:false,revision:initial.revision}})).json()
+ }
+ await page.goto('http://127.0.0.1:8031/#/student/learning')
+ await page.getByRole('heading',{name:'智能学习路径',exact:true}).waitFor()
+ const checkbox=page.getByRole('checkbox').first()
+ await checkbox.waitFor()
+ await checkbox.click()
+ await page.waitForFunction(()=>document.querySelector('.tasks article.checked'))
+ await page.getByRole('button',{name:'手动刷新路径',exact:true}).click()
+ await page.waitForFunction(()=>!document.querySelector('.learning-path').getAttribute('aria-busy') || document.querySelector('.learning-path').getAttribute('aria-busy')==='false')
+ assert.equal(await checkbox.isChecked(),true)
+ await page.reload();await page.locator('.tasks article.checked').waitFor()
+ assert.equal(await page.getByRole('checkbox').first().isChecked(),true)
+ await page.getByRole('checkbox').first().click()
+ await page.getByRole('link',{name:'开始学习 →',exact:true}).waitFor()
+ assert.match(await page.getByRole('link',{name:'开始学习 →',exact:true}).getAttribute('href'),/source=course/)
+ await page.setViewportSize({width:390,height:844})
+ await page.waitForFunction(()=>getComputedStyle(document.querySelector('#app-sidebar')).visibility==='hidden')
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)
+ await page.screenshot({path:'../.runtime/pathway-mobile.png',fullPage:true})
+ assert.deepEqual(errors,[])
+ console.log('PASS real HTTP: check/uncheck, refresh preservation, reload persistence, course playback context, mobile width')
+} finally {await browser.close()}

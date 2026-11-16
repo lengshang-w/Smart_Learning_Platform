@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict'
+import {createRequire} from 'node:module'
+const {chromium}=createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright')
+const browser=await chromium.launch({channel:'msedge',headless:false})
+try{
+ const page=await browser.newPage({viewport:{width:1440,height:1000}}),base='http://127.0.0.1:8034'
+ const errors=[];page.on('pageerror',e=>errors.push(e.message))
+ assert.equal((await page.request.post(base+'/api/auth/login',{data:{username:'student',password:'Student123!',role:'student'}})).status(),200)
+ await page.goto(base+'/#/student/learning')
+ const reminders=page.getByRole('region',{name:'任务截止提醒'})
+ await reminders.getByText('已逾期 · 逾期课程任务',{exact:true}).waitFor()
+ assert.equal(await reminders.locator('article').count(),3)
+ assert.match(await reminders.locator('article').first().innerText(),/逾期课程任务/)
+ assert.equal(await reminders.getByText('尚未排入今日预算，仍需关注截止时间',{exact:false}).count(),2)
+ await reminders.locator('article').nth(1).locator('summary').click()
+ await reminders.locator('article').nth(1).getByText('完成课程任务',{exact:true}).waitFor()
+ const plan=await (await page.request.get(base+'/api/student/learning-path')).json()
+ assert.equal(plan.tasks[0].teacherTaskId,'expired')
+ assert.equal(plan.tasks[0].plannedMinutes,1)
+ await page.locator('.tasks input[type=checkbox]').first().click()
+ await reminders.getByText('本人标记已处理（1）',{exact:true}).waitFor()
+ assert.equal(await page.locator('.tasks input[type=checkbox]').first().isChecked(),true)
+ assert.equal(await reminders.locator('article').count(),2)
+ await page.reload();await reminders.getByText('本人标记已处理（1）',{exact:true}).waitFor()
+ await page.setViewportSize({width:390,height:844})
+ await page.waitForFunction(()=>getComputedStyle(document.querySelector('#app-sidebar')).visibility==='hidden')
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+ await page.screenshot({path:'../.runtime/qa/deadline-mobile.png',fullPage:true})
+ await page.goto(base+'/#/student/home')
+ await page.getByRole('region',{name:'任务截止提醒'}).getByText('48 小时内截止 · 临近截止任务',{exact:true}).waitFor()
+ assert.deepEqual(errors,[])
+ console.log('PASS headed Edge: all deadlines despite budget, priority, instructions, handled persistence, mobile, home')
+}finally{await browser.close()}

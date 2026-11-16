@@ -8,6 +8,15 @@ from .models import (CourseInput, CoursePatch, ChapterInput, ChapterPatch, Secti
 
 router = APIRouter(prefix='/api/teacher', tags=['teaching'])
 teacher = require_roles('teacher')
+from .tasks import TaskService,TaskInput
+
+@router.get('/courses/{course_id}/tasks')
+def course_tasks(course_id: str,request: Request,user=Depends(teacher)):
+    return TaskService(request.app.state.database).list(course_id,user['id'])
+
+@router.post('/courses/{course_id}/tasks')
+def save_course_task(course_id: str,data: TaskInput,request: Request,user=Depends(teacher)):
+    return TaskService(request.app.state.database).save(course_id,user['id'],data)
 
 
 def service(request: Request):

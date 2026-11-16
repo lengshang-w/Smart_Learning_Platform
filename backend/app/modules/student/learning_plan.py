@@ -11,6 +11,7 @@ class LearningPlanService:
         self.db = db
         self.stop_event = threading.Event()
         self.thread = None
+        self.daily_refresh = None
 
     def targets(self, student):
         with self.db.connection() as c:
@@ -55,6 +56,12 @@ class LearningPlanService:
                     except Exception:
                         pass  # Missing monitoring data deliberately makes the score unavailable.
                 previous = current
+                if self.daily_refresh and not stopped:
+                    try:
+                        self.daily_refresh()
+                    except Exception:
+                        import logging
+                        logging.getLogger(__name__).exception('Daily path refresh failed; retry next cycle')
                 if stopped:
                     break
         self.thread = threading.Thread(target=run,daemon=True)

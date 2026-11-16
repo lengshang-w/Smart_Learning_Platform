@@ -3,6 +3,7 @@ import { onMounted, ref } from 'vue'
 import { learningRequest } from '../learning/api.js'
 import { playbackLocation } from '../playback/api.js'
 import { formatTime } from '../playback/controller.js'
+import TodaySchedule from '../components/TodaySchedule.vue'
 const data = ref(null), error = ref(''), busy = ref(false)
 async function load() { busy.value = true; error.value = ''; try { data.value = await learningRequest('/api/student/home') } catch (e) { error.value = e.message } finally { busy.value = false } }
 const location = item => playbackLocation({ videoId: item.videoId, source: item.source, courseId: item.courseId, chapterId: item.chapterId, sectionId: item.sectionId })
@@ -14,6 +15,7 @@ onMounted(load)
     <div class="page-heading"><div><p class="eyebrow">MY LEARNING</p><h1>继续你的学习</h1><p class="page-description">从上次的位置出发，每一步都留下依据。</p></div><router-link to="/student/player" class="secondary-button">打开视频</router-link></div>
     <p v-if="error" class="panel error-box" role="alert">{{ error }} <button @click="load">重试</button></p>
     <p v-if="busy" role="status">正在读取学习记录…</p>
+    <TodaySchedule />
     <template v-if="data">
       <div class="summary-grid">
         <section class="panel summary"><span>有效学习时长</span><strong>{{ (data.stats.studyDurationMs / 60000).toFixed(1) }}<small> 分钟</small></strong><p>重叠区间已合并</p></section>

@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict'
+import {createRequire} from 'node:module'
+const {chromium}=createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright')
+const browser=await chromium.launch({channel:'msedge',headless:false})
+try {
+ const page=await browser.newPage({viewport:{width:1440,height:1000}})
+ const errors=[];page.on('pageerror',e=>errors.push(e.message))
+ const base='http://127.0.0.1:8033'
+ assert.equal((await page.request.post(base+'/api/auth/login',{data:{username:'student',password:'Student123!',role:'student'}})).status(),200)
+ await page.goto(base+'/#/student/learning')
+ await page.getByRole('heading',{name:'今天计划学习 1 分钟',exact:true}).waitFor()
+ await page.locator('.budget-evidence summary').click()
+ await page.getByText(/最近 7 个已结束日期中有 3 天可用记录/).waitFor()
+ const plan=await (await page.request.get(base+'/api/student/learning-path')).json()
+ assert.equal(plan.budgetEvidence.averageMinutes,1)
+ assert.equal(plan.budgetEvidence.sampleDays,3)
+ assert.equal(plan.budgetMinutes,1)
+ assert.ok(plan.tasks.reduce((n,t)=>n+t.plannedMinutes,0)<=1)
+ await page.getByRole('button',{name:'手动刷新路径',exact:true}).click()
+ await page.getByRole('button',{name:'手动刷新路径',exact:true}).waitFor()
+ assert.equal((await (await page.request.get(base+'/api/student/learning-path')).json()).budgetMinutes,1)
+ await page.setViewportSize({width:390,height:844})
+ await page.waitForFunction(()=>getComputedStyle(document.querySelector('#app-sidebar')).visibility==='hidden')
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+ await page.screenshot({path:'../.runtime/qa/habit-budget-mobile.png',fullPage:true})
+ await page.goto(base+'/#/student/home')
+ await page.getByText(/今日预算 1 分钟（近期学习习惯）/).waitFor()
+ assert.deepEqual(errors,[])
+ console.log('PASS headed Edge: actual habitual budget, evidence dates, refresh stability, task budget, mobile layout, home schedule')
+} finally {await browser.close()}

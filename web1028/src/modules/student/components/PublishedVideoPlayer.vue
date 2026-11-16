@@ -5,7 +5,7 @@ import { createLearningRecorder } from '../learning/recorder.js'
 import { sessionUser } from '../../../auth/session.js'
 
 const props = defineProps({ target: { type: Object, required: true } })
-const emit = defineEmits(['playback-event'])
+const emit = defineEmits(['playback-event', 'learning-saved'])
 const video = ref(null)
 const expandedSegments = ref(new Set())
 function toggleSegment(id) {
@@ -17,7 +17,11 @@ function toggleSegment(id) {
 const learning = reactive({ tracking: false, pending: 0, error: '', note: '', saved: false, completed: false })
 const recorder = createLearningRecorder({ getVideo: () => video.value,
   getOwner: () => sessionUser.value?.role === 'student' ? sessionUser.value.id : null,
-  onState: state => Object.assign(learning, state) })
+  onState: state => {
+    const saved = learning.pending > 0 && state.pending === 0 && state.saved
+    Object.assign(learning, state)
+    if (saved) emit('learning-saved')
+  } })
 const playback = createPlaybackController({ getVideo: () => video.value, prepare: recorder.prepare,
   observe: event => { recorder.observe(event); emit('playback-event', event) } })
 const { info, loading, error, errorStatus, mediaError, notice, positionMs, mediaKey, expired, clipEnded, canRetry } = playback

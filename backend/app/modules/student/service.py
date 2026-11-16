@@ -8,6 +8,7 @@ from fastapi import HTTPException
 
 from .contracts import TeachingGateway
 from .portrait_rules import RULE_VERSION, ACTIVE_DAY_MS, PortraitGateway, behavior_scores
+from .quiz_analytics import personal as quiz_personal
 
 DAY_MS = 86400000
 LOCAL_TZ = timezone(timedelta(hours=8))
@@ -303,6 +304,13 @@ class LearningService:
                         for date in planned_dates)]
                 item['evidenceRefs'] = list(dict.fromkeys(i['event_id'] for i in selected_intervals))
             item['evidenceCount'] = len(item['evidenceRefs'])
+        quiz_summary=quiz_personal(self.db,student_id,iso(start),iso(now))
+        quiz_summary['windowEnd']=iso(int((today+timedelta(days=1)).timestamp()*1000))
+        quiz_axis=next(item for item in radar if item['key']=='quiz')
+        quiz_axis.update(ready=quiz_summary['ready'],value=round(quiz_summary['value']*100,2) if quiz_summary['ready'] else None,
+            status='ready' if quiz_summary['ready'] else 'insufficient',reason=quiz_summary['reason'],
+            windowStart=iso(start),windowEnd=quiz_summary['windowEnd'],evidenceKind='quiz_attempt',
+            evidenceRefs=[r['attemptId'] for r in quiz_summary['tests']],evidenceCount=len(quiz_summary['tests']))
         total = union_duration(ranges, end=now)
         completed_days = trend[-8:-1]
         active_days = sum(day['studyDurationMs'] >= ACTIVE_DAY_MS for day in completed_days)
@@ -317,6 +325,14 @@ class LearningService:
                       'todayDurationMs': trend[-1]['studyDurationMs'], 'last30CompleteDaysDurationMs': union_duration(ranges, int(today.timestamp() * 1000) - 30 * DAY_MS, int(today.timestamp() * 1000))},
             'diagnosis': {'source': 'rule', 'text': f'近30天记录了{round(duration / 60000, 2)}分钟有效视频学习。测验与探究数据不足，暂不判断综合能力或风险。'},
             'evidenceRefs': refs[-20:], 'limitations': ['助手学习不计入画像', '完成标记不等于已掌握', '未接入测验与探究评分', '仅统计平台可观测的视频学习，不代表专注度', '7天有效学习日是观察事实，不是规律性评分', '个人画像不是课程画像，不生成五维总分']}
+        value['ruleVersion']='learning-portrait-v2.1'
+        value['quizSummary']=quiz_summary
+        value['asOf']=max([value['asOf']]+[r['submittedAt'] for r in quiz_summary['tests']])
+        value['scopeLabel']='个人视频学习与近30天正式测验'
+        value['weaknesses']=[p for p in quiz_summary['points'] if p['status']=='failed']
+        value['risk']['reasons']=['尚无经过验证的综合风险规则']
+        value['diagnosis']['text']=f'近30天记录了{round(duration / 60000, 2)}分钟有效视频学习。正式测验表现见测验维度，综合能力与风险暂不判定。'
+        value['limitations']=[x for x in value['limitations'] if x!='未接入测验与探究评分']+['测验表现不等于完整知识掌握；探究评分尚未接入']
         # Include content, frozen mappings, plan versions and calculated time-bound outputs.
         # Repeated reads reuse snapshots; time passing across a meaningful boundary does not.
         snapshot_key = digest({'events': events, 'intervals': intervals, 'completed': sorted(completed),

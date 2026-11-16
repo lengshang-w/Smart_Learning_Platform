@@ -19,7 +19,7 @@ const router = createRouter({
       component: moduleViews[page.path] || (page.home ? () => import('./views/framework/WorkbenchView.vue') : () => import('./views/framework/ModuleView.vue')),
       meta: { title: page.title, role: page.role, pagePath: page.path },
     })),
-    { path: '/student/quiz', redirect: '/student/course-content?tab=小节测验' },
+    { path: '/student/quiz', component: () => import('./modules/student/views/QuizView.vue'), meta: {title:'小节测验',role:'student',pagePath:'/student/course-content'} },
     { path: '/:pathMatch(.*)*', component: () => import('./views/framework/NotFoundView.vue'), meta: { title: '页面未找到' } },
   ],
 })
