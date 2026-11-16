@@ -39,7 +39,8 @@ class StudentQuizTests(unittest.TestCase):
             results=list(pool.map(self.start,['key-a','key-b']))
         self.assertEqual(results[0]['attemptId'],results[1]['attemptId'])
         self.assertEqual(self.start('key-a')['attemptId'],results[0]['attemptId'])
-        self.assertEqual(results[0]['paper']['items'][0]['correctOptionIds'],['choice-beta'])
+        self.assertNotIn('correctOptionIds',results[0]['paper']['items'][0])
+        self.assertNotIn('explanation',results[0]['paper']['items'][0])
         self.student.write('demo-student',results[0]['attemptId'],self.payload(),True)
         self.assertEqual(self.start('key-b')['attemptId'],results[0]['attemptId'])
         with self.db.connection() as c:
@@ -158,3 +159,43 @@ class StudentQuizTests(unittest.TestCase):
         result=self.student.write('demo-student',a['attemptId'],self.payload(single=['choice-beta'],multiple=['choice-alpha','choice-gamma']),True)
         self.assertEqual(result['totalScore'],.3)
         self.assertEqual(result['totalMaxScore'],.3)
+
+    def test_http_answer_visibility_for_all_draft_and_submitted_responses(self):
+        def hidden(response):
+            self.assertEqual(response.status_code,200,response.text)
+            body=response.json()
+            self.assertEqual(body['status'],'in_progress')
+            for item in body['paper']['items']:
+                self.assertNotIn('correctOptionIds',item)
+                self.assertNotIn('explanation',item)
+                self.assertTrue(item['stem'])
+                self.assertTrue(item['options'])
+            return body
+        with TestClient(self.app) as client:
+            token=self.app.state.auth_service.login(dict(username='student',password='Student123!',role='student'),'visibility')[1]
+            client.cookies.set(COOKIE,token)
+            start=f'/api/student/quizzes/{self.qid}/attempts'
+            draft=hidden(client.post(start,json={'requestKey':'visibility'}))
+            url='/api/student/quiz-attempts/'+draft['attemptId']
+            hidden(client.post(start,json={'requestKey':'visibility'}))
+            hidden(client.post(start,json={'requestKey':'alias'}))
+            hidden(client.get(url))
+            saved=hidden(client.put(url+'/answers',json=self.payload(single=['choice-beta']).model_dump()))
+            self.assertEqual(saved['answers'][0]['answer']['selected_option_ids'],['choice-beta'])
+            hidden(client.get(url))
+            with self.db.connection() as c:
+                snapshot=json.loads(c.execute('SELECT paper_snapshot_json FROM quiz_attempts WHERE attempt_id=?',(draft['attemptId'],)).fetchone()[0])
+            self.assertEqual(snapshot['items'][0]['correctOptionIds'],['choice-beta'])
+            self.assertEqual(snapshot['items'][0]['explanation'],'解析')
+            payload=self.payload(saved['revision'],single=['choice-beta'],multiple=['choice-alpha']).model_dump()
+            result=client.post(url+'/submit',json=payload)
+            self.assertEqual(result.status_code,200,result.text)
+            result=result.json()
+            self.assertEqual(result['totalScore'],8.75)
+            for item in result['paper']['items']:
+                self.assertTrue(item['correctOptionIds'])
+                self.assertIn('explanation',item)
+            self.assertEqual(client.get(url).json(),result)
+            self.assertEqual(client.post(url+'/submit',json=payload).json(),result)
+            self.assertEqual(client.post(start,json={'requestKey':'alias'}).json(),result)
+            hidden(client.post(start,json={'requestKey':'new-attempt'}))

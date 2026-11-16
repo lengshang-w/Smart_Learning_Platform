@@ -68,8 +68,13 @@ class StudentQuizService:
 
     @classmethod
     def present(cls, row):
-        # User-approved local mode: include answers in the payload; UI hides them until submission.
-        return {**cls.summary(row), 'paper': json.loads(row['paper_snapshot_json']),
+        paper = json.loads(row['paper_snapshot_json'])
+        if row['status'] != 'submitted':
+            # Allow only answering fields; the complete immutable snapshot stays on the server.
+            paper['items'] = [{key: item[key] for key in (
+                'questionId', 'questionType', 'stem', 'options', 'knowledgePoints', 'maxScore', 'sortOrder')}
+                for item in paper['items']]
+        return {**cls.summary(row), 'paper': paper,
                 'answers': json.loads(row['answers_json'])}
 
     def get(self, student, attempt):

@@ -16,7 +16,10 @@ try{
  const id=new URL(page.url()).hash.split('attemptId=')[1]
  const url=base+'/api/student/quiz-attempts/'+id
  let before=await (await page.request.get(url)).json()
- assert.deepEqual(before.paper.items[0].correctOptionIds,['choice-beta'],'local mode includes answers in payload')
+ for(const item of before.paper.items){
+  assert.equal(Object.hasOwn(item,'correctOptionIds'),false,'draft network response must omit standard answers')
+  assert.equal(Object.hasOwn(item,'explanation'),false,'draft network response must omit explanations')
+ }
  await page.locator('.question').first().getByRole('radio',{name:'乙',exact:true}).check()
  await page.locator('.question').last().getByRole('checkbox',{name:'甲',exact:true}).check()
  await page.getByRole('button',{name:'保存作答',exact:true}).click()
@@ -37,6 +40,8 @@ try{
  const result=await (await page.request.get(url)).json()
  assert.equal(result.totalScore,8.75)
  assert.equal(result.answers.length,2)
+ assert.deepEqual(result.paper.items[0].correctOptionIds,['choice-beta'])
+ assert.equal(result.paper.items[0].explanation,'解析')
  assert.equal(await page.locator('.answer-review').count(),2)
  assert.match(await page.locator('.answer-review').first().innerText(),/正确答案：乙/)
  await page.reload();await page.getByText('已提交 · 得分 8.75 / 12.5',{exact:true}).waitFor()
