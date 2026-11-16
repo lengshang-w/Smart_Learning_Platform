@@ -1,10 +1,15 @@
 <script setup>
 import { onMounted, ref } from 'vue'
-const props = defineProps({ resultId: { type: String, required: true }, categoryId: { type: String, default: '' } })
+const props = defineProps({
+  resultId: { type: String, required: true },
+  categoryId: { type: String, default: '' },
+  publishedOnly: { type: Boolean, default: false },
+})
 const emit = defineEmits(['changed'])
 const detail = ref(null), player = ref(null), playback = ref(null), notice = ref('')
 const loadingUrl = ref(false), publishing = ref(false), confirmed = ref(false), selected = ref(null)
 const pendingSeekMs = ref(null), formal = ref(null)
+const loadingDetail = ref(true)
 const formatTime = ms => `${String(Math.floor(ms / 60000)).padStart(2, '0')}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`
 const formatWarning = text => text.replace(/(\d+)—(\d+) ms/g, (_, start, end) => `${formatTime(Number(start))}—${formatTime(Number(end))}`)
 async function request(path, options = {}) {
@@ -15,6 +20,31 @@ async function request(path, options = {}) {
   return data
 }
 async function loadDetail() {
+  if (props.publishedOnly) {
+    formal.value = await request(`/publications/${props.resultId}`)
+    const publication = formal.value
+    detail.value = {
+      title: publication.video_title,
+      videoId: publication.video_id,
+      publishedAt: publication.published_at,
+      reviewStatus: 'published',
+      content: {
+        videoKnowledgePoints: publication.video_knowledge_points,
+        warnings: publication.warnings,
+        segments: publication.segments.map(segment => ({
+          draftSegmentId: segment.segment_id,
+          title: segment.title,
+          startMs: segment.start_ms,
+          endMs: segment.end_ms,
+          summary: segment.summary,
+          knowledgePoints: segment.knowledge_points,
+          teachingRoles: segment.teaching_roles,
+          presentationModes: segment.presentation_modes,
+        })),
+      },
+    }
+    return
+  }
   detail.value = await request(`/analysis-results/${props.resultId}`)
   if (detail.value.reviewStatus === 'published') formal.value = await request(`/publications/${props.resultId}`)
 }
@@ -51,16 +81,23 @@ async function publish() {
     publishing.value = false
   }
 }
-onMounted(async () => {
-  try { await loadDetail(); await refreshPlayback() }
+async function openReview() {
+  loadingDetail.value = true
+  notice.value = ''
+  try { await loadDetail() }
   catch (error) { notice.value = error.message }
-})
+  finally { loadingDetail.value = false }
+  if (detail.value) await refreshPlayback()
+}
+onMounted(openReview)
 </script>
 
 <template>
-  <section class="panel review-panel" aria-label="教师视频审核">
-    <h2>教师播放核对与审核<span v-if="detail"> · {{ detail.title }}</span></h2>
+  <section class="panel review-panel" :aria-label="publishedOnly ? '正式视频详情' : '教师视频审核'">
+    <h2>{{ publishedOnly ? '正式内容' : '教师播放核对与审核' }}<span v-if="detail"> · {{ detail.title }}</span></h2>
+    <p v-if="loadingDetail" role="status">正在加载视频内容…</p>
     <p v-if="notice" class="notice" role="status">{{ notice }}</p>
+    <button v-if="!loadingDetail && !detail" type="button" @click="openReview">重试</button>
     <template v-if="detail">
       <p>状态：{{ { draft: '待审核草稿', publishing: '发布未完成，可恢复', published: '已正式入库' }[detail.reviewStatus] }} · {{ detail.content.segments.length }} 个片段</p>
       <p v-if="detail.reviewStatus === 'draft'">请核对原视频、片段起止时间及五个标注字段。不合格可保留草稿；本阶段暂不支持编辑。</p>

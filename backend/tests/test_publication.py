@@ -204,6 +204,23 @@ class PublicationTests(unittest.TestCase):
             self.assertEqual(listing['items'][0]['videoId'], 'demo-video-001')
             self.assertEqual(listing['items'][0]['reviewStatus'], 'published')
             self.assertEqual(listing['items'][0]['knowledgePoints'], ['逆矩阵的定义'])
+            uploader = listing['items'][0]['uploadedBy']
+            self.assertIn({'userId': uploader, 'name': listing['items'][0]['uploaderName']}, listing['uploaders'])
+            self.assertEqual(listing['items'][0]['videoKnowledgePoints'], [])
+            self.assertEqual(listing['knowledgePoints'], [])
+            filters = {'videoId': 'video-001', 'keyword': listing['items'][0]['title'],
+                       'uploadedBy': uploader}
+            matching = client.get('/api/resources/published-videos', params=filters).json()
+            self.assertEqual(matching['total'], 1)
+            self.assertEqual(client.get('/api/resources/published-videos',
+                                        params={**filters, 'knowledgePoint': '逆矩阵的定义'}).json()['total'], 0)
+            for field in filters:
+                with self.subTest(field=field):
+                    no_match = client.get('/api/resources/published-videos',
+                                          params={**filters, field: 'unmatched'}).json()
+                    self.assertEqual(no_match['total'], 0)
+                    self.assertEqual(no_match['uploaders'], listing['uploaders'])
+                    self.assertEqual(no_match['knowledgePoints'], listing['knowledgePoints'])
             self.assertEqual(client.get('/api/resources/published-videos?keyword=unmatched').json()['total'], 0)
             content = client.get(f'/api/resources/publications/{self.result_id}').json()
             self.assertEqual(content['segments'][0]['knowledge_points'], ['逆矩阵的定义'])

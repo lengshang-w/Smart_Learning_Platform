@@ -246,27 +246,64 @@ def publish_result(result_id: str, data: PublishRequest, request: Request, user=
 
 
 @router.get('/published-videos')
-def published_videos(request: Request, user=Depends(teacher_user), page: int = 1, pageSize: int = 20, keyword: str = '', categoryId: str | None = None):
-    if page < 1 or not 1 <= pageSize <= 100 or len(keyword) > 200:
+def published_videos(request: Request, user=Depends(teacher_user), page: int = 1, pageSize: int = 20,
+                     keyword: str = '', categoryId: str | None = None, videoId: str = '',
+                     knowledgePoint: str = '', uploadedBy: str = ''):
+    if page < 1 or not 1 <= pageSize <= 100 or len(keyword) > 200 or any(
+            len(value) > 128 for value in (videoId, knowledgePoint, uploadedBy)):
         raise UploadError('INVALID_QUERY', '分页或检索参数不合法')
     with request.app.state.database.connection() as connection:
+        connection.execute('BEGIN')
         query = """FROM videos v JOIN video_understandings r USING(video_id)
             LEFT JOIN course_categories c ON c.category_id=v.category_id
-            WHERE r.review_status='published' AND v.title LIKE ?"""
-        params = ('%' + keyword.strip() + '%',)
+            LEFT JOIN users u ON u.user_id=v.uploaded_by
+            WHERE r.review_status='published'"""
+        params = []
         if categoryId is not None:
             require_category(connection, categoryId)
             query += ' AND v.category_id=?'
-            params += (categoryId,)
+            params.append(categoryId)
+        uploaders = connection.execute(
+            'SELECT DISTINCT v.uploaded_by,coalesce(u.name,v.uploaded_by) AS name ' + query +
+            ' AND v.uploaded_by IS NOT NULL ORDER BY name,v.uploaded_by', params).fetchall()
+        point_options = connection.execute(
+            'WITH published AS (SELECT r.content_json ' + query + ''')
+            SELECT DISTINCT kp.value AS name FROM published, json_each(content_json, '$.video_knowledge_points') kp
+            ORDER BY name''', params).fetchall()
+        if keyword.strip():
+            query += ' AND v.title LIKE ?'
+            params.append('%' + keyword.strip() + '%')
+        if videoId.strip():
+            query += ' AND instr(v.video_id,?)>0'
+            params.append(videoId.strip())
+        if uploadedBy:
+            query += ' AND v.uploaded_by=?'
+            params.append(uploadedBy)
+        if knowledgePoint:
+            query += """ AND EXISTS (
+                SELECT 1 FROM json_each(r.content_json, '$.video_knowledge_points') kp WHERE kp.value=?
+            )"""
+            params.append(knowledgePoint)
         total = connection.execute('SELECT count(*) ' + query, params).fetchone()[0]
-        rows = connection.execute('SELECT v.video_id,v.title,v.duration_ms,v.course_id,v.category_id,c.name AS category_name,r.result_id,r.published_at,r.review_status,r.content_json ' + query +
-                                  ' ORDER BY r.published_at DESC,r.result_id LIMIT ? OFFSET ?', (*params, pageSize, (page - 1) * pageSize)).fetchall()
-    return {'page': page, 'pageSize': pageSize, 'total': total, 'items': [
-        {'videoId': row['video_id'], 'title': row['title'], 'courseId': row['course_id'],
-         **video_category(row), 'durationMs': row['duration_ms'],
-         'resultId': row['result_id'], 'publishedAt': row['published_at'], 'reviewStatus': row['review_status'],
-         'knowledgePoints': list(dict.fromkeys(point for segment in json.loads(row['content_json'])['segments']
-                                             for point in segment['knowledge_points']))} for row in rows]}
+        rows = connection.execute("""SELECT v.video_id,v.title,v.duration_ms,v.course_id,v.category_id,
+            c.name AS category_name,v.uploaded_by,coalesce(u.name,v.uploaded_by) AS uploader_name,
+            r.result_id,r.published_at,r.review_status,r.content_json """ + query +
+            ' ORDER BY r.published_at DESC,r.result_id LIMIT ? OFFSET ?',
+            (*params, pageSize, (page - 1) * pageSize)).fetchall()
+    items = []
+    for row in rows:
+        content = json.loads(row['content_json'])
+        segment_points = dict.fromkeys(point for segment in content['segments'] for point in segment['knowledge_points'])
+        items.append({
+            'videoId': row['video_id'], 'title': row['title'], 'courseId': row['course_id'],
+            **video_category(row), 'durationMs': row['duration_ms'],
+            'resultId': row['result_id'], 'publishedAt': row['published_at'], 'reviewStatus': row['review_status'],
+            'knowledgePoints': list(segment_points), 'videoKnowledgePoints': content.get('video_knowledge_points', []),
+            'uploadedBy': row['uploaded_by'], 'uploaderName': row['uploader_name'],
+        })
+    return {'page': page, 'pageSize': pageSize, 'total': total, 'items': items,
+            'knowledgePoints': [row['name'] for row in point_options],
+            'uploaders': [{'userId': row['uploaded_by'], 'name': row['name']} for row in uploaders]}
 
 
 @router.get('/publications/{result_id}')

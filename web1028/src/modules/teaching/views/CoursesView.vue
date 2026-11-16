@@ -9,11 +9,13 @@ import VideoResourcePicker from '../../resources/components/VideoResourcePicker.
 
 const TABS = ['课程资源绑定', '班级与学生']
 const route = useRoute()
+const uncategorized = 'uncategorized'
 
 const courses = ref([])
-const courseId = ref(typeof route.query.courseId === 'string' ? route.query.courseId : '')
+const categoryId = ref('')
+const courseId = ref('')
 const tree = ref(null)
-const sectionId = ref(typeof route.query.sectionId === 'string' ? route.query.sectionId : '')
+const sectionId = ref('')
 const published = ref([])
 const tab = ref(TABS[0])
 const loading = ref(false), error = ref('')
@@ -22,9 +24,14 @@ const pickerOpen = ref(false)
 const pointsDialog = ref(null), publishedPoints = ref(null)
 const editor = ref(null)
 const editable = computed(() => tree.value && tree.value.status !== 'published')
+let treeRequest = 0
 
 // create forms
-const newName = ref(''), newCategoryId = ref(''), categories = ref([])
+const newName = ref(''), showNewCourse = ref(false), courseNameInput = ref(null), categories = ref([])
+const courseCategory = course => course.categoryId || uncategorized
+const hasUncategorized = computed(() => courses.value.some(course => !course.categoryId))
+const categoryCourses = computed(() => courses.value.filter(course => courseCategory(course) === categoryId.value))
+const canCreateCourse = computed(() => categories.value.some(category => category.categoryId === categoryId.value))
 const newChapterTitle = ref(''), newSectionTitle = ref(''), sectionChapterId = ref('')
 const showNewChapter = ref(false), showNewSection = ref(false)
 
@@ -42,39 +49,53 @@ const formatTime = ms => (ms == null ? '--:--' : `${String(Math.floor(ms / 60000
 const statusLabel = { draft: '草稿', published: '已发布', closed: '已下架' }
 
 async function loadCourses() {
-  loading.value = true; error.value = ''
-  try {
-    const data = await teachingRequest('/api/teacher/courses')
-    courses.value = data.items || []
-    if (!courseId.value && courses.value.length) await selectCourse(courses.value[0].courseId)
-    else if (courseId.value) await loadTree()
-  } catch (e) { error.value = e.message }
-  finally { loading.value = false }
+  const data = await teachingRequest('/api/teacher/courses')
+  courses.value = data.items || []
+  if (courseId.value) await loadTree()
 }
 async function loadPublished() {
   try { const data = await teachingRequest('/api/resources/published-videos?page=1&pageSize=100&keyword='); published.value = data.items || [] }
   catch { published.value = [] }
 }
-async function loadCategories() {
-  try { const data = await teachingRequest('/api/teacher/course-categories'); categories.value = data.items || [] }
-  catch { categories.value = [] }
-}
 async function loadTree() {
-  if (!courseId.value) { tree.value = null; return }
-  try { tree.value = await teachingRequest(`/api/teacher/courses/${courseId.value}/tree`) } catch (e) { error.value = e.message }
+  const request = ++treeRequest
+  const id = courseId.value
+  if (!id) return
+  error.value = ''
+  try {
+    const result = await teachingRequest(`/api/teacher/courses/${encodeURIComponent(id)}/tree`)
+    if (request === treeRequest) tree.value = result
+  } catch (e) {
+    if (request === treeRequest) error.value = e.message
+  }
 }
-async function selectCourse(id) {
-  courseId.value = id; sectionId.value = ''; tree.value = null
+function selectCategory(id) {
+  categoryId.value = id
+  selectCourse('')
+}
+async function selectCourse(id, section = '') {
+  courseId.value = id; sectionId.value = section; tree.value = null
+  error.value = ''; actionError.value = ''; editor.value = null; pickerOpen.value = false
+  tab.value = TABS[0]
+  newName.value = ''; showNewCourse.value = false
+  newChapterTitle.value = ''; newSectionTitle.value = ''; sectionChapterId.value = ''
+  showNewChapter.value = false; showNewSection.value = false
   await loadTree()
 }
 function selectSection(id) { sectionId.value = id; actionError.value = '' }
+async function openNewCourse() {
+  showNewCourse.value = true
+  actionError.value = ''
+  await nextTick()
+  courseNameInput.value?.focus()
+}
 async function createCourse() {
-  if (!newName.value.trim() || !newCategoryId.value) return
+  const name = newName.value.trim()
+  if (!name || !canCreateCourse.value || actionBusy.value) return
   actionBusy.value = true; actionError.value = ''
   try {
-    const course = await teachingRequest('/api/teacher/courses', { method: 'POST', body: { name: newName.value.trim(), categoryId: newCategoryId.value } })
-    newName.value = ''; newCategoryId.value = ''
-    await loadCourses()
+    const course = await teachingRequest('/api/teacher/courses', { method: 'POST', body: { name, categoryId: categoryId.value } })
+    courses.value = [...courses.value, course]
     await selectCourse(course.courseId)
   } catch (e) { actionError.value = e.message } finally { actionBusy.value = false }
 }
@@ -171,7 +192,22 @@ async function changeCoursePublication() {
   } catch (e) { actionError.value = e.message } finally { actionBusy.value = false }
 }
 
-onMounted(async () => { await loadPublished(); await loadCategories(); await loadCourses() })
+onMounted(async () => {
+  loadPublished()
+  loading.value = true
+  try {
+    const [data] = await Promise.all([teachingRequest('/api/teacher/course-categories'), loadCourses()])
+    categories.value = data.items || []
+    const requested = courses.value.find(course => course.courseId === route.query.courseId)
+    if (requested) {
+      categoryId.value = courseCategory(requested)
+      await selectCourse(requested.courseId, typeof route.query.sectionId === 'string' ? route.query.sectionId : '')
+    } else if (route.query.courseId) {
+      error.value = '未找到可管理的课程，请重新选择。'
+    }
+  } catch (e) { error.value = e.message }
+  finally { loading.value = false }
+})
 </script>
 
 <template>
@@ -179,78 +215,90 @@ onMounted(async () => { await loadPublished(); await loadCategories(); await loa
     <div class="page-heading"><div><p class="eyebrow">TEACHER WORKSPACE</p><h1>课程组织</h1><p class="page-description">建立课程—章—小节目录，为小节绑定正式视频并发布。</p></div></div>
 
     <section class="panel course-bar">
-      <label>当前课程
-        <select v-model="courseId" @change="selectCourse(courseId)">
-          <option value="" disabled>选择课程</option>
-          <option v-for="c in courses" :key="c.courseId" :value="c.courseId">{{ c.name }}</option>
+      <label>课程类别
+        <select :value="categoryId" :disabled="loading || actionBusy" @change="selectCategory($event.target.value)">
+          <option value="">{{ loading ? '正在加载课程类别…' : '请选择课程类别' }}</option>
+          <option v-for="category in categories" :key="category.categoryId" :value="category.categoryId">{{ category.name }}</option>
+          <option v-if="hasUncategorized" :value="uncategorized">未归类课程</option>
         </select>
       </label>
-      <div class="new-course">
-        <input v-model="newName" placeholder="课程名称" maxlength="128" />
-        <select v-model="newCategoryId"><option value="">先选择课程类别</option><option v-for="c in categories" :key="c.categoryId" :value="c.categoryId">{{ c.name }}</option></select>
-        <button class="secondary-button" :disabled="!newName.trim() || !newCategoryId || actionBusy" @click="createCourse">新建课程</button>
+      <div class="course-options">
+        <label>已有课程
+          <select :value="courseId" :disabled="!categoryId || loading || actionBusy" @change="selectCourse($event.target.value)">
+            <option value="">选择已有课程</option>
+            <option v-for="course in categoryCourses" :key="course.courseId" :value="course.courseId">{{ course.name }}</option>
+          </select>
+        </label>
+        <button type="button" class="secondary-button" :aria-expanded="showNewCourse"
+          :disabled="!canCreateCourse || loading || actionBusy || showNewCourse" @click="openNewCourse">新建课程</button>
       </div>
+      <p v-if="categoryId && !categoryCourses.length && !showNewCourse" class="sub">此类别暂无已有课程。</p>
+      <form v-if="showNewCourse" class="new-course" @submit.prevent="createCourse">
+        <label>课程名称<input ref="courseNameInput" v-model="newName" placeholder="输入课程名称" maxlength="128" required /></label>
+        <button class="primary-button" type="submit" :disabled="!newName.trim() || actionBusy">创建课程</button>
+        <button class="secondary-button" type="button" :disabled="actionBusy" @click="showNewCourse = false; newName = ''">取消</button>
+      </form>
     </section>
 
-    <section v-if="tree" class="panel course-publication">
-      <div><strong>{{ statusLabel[tree.status] }} · 课程版本 V{{ tree.publishedVersion }}</strong><p>发布课程会校验并发布全部小节；修改目录和视频前请先下架，测验可直接维护。</p></div>
-      <button class="secondary-button" :disabled="actionBusy" @click="changeCoursePublication">{{ editable ? '发布课程（全部小节）' : '下架课程并编辑' }}</button>
-      <button v-if="editable" class="secondary-button" :disabled="actionBusy" @click="editItem('course', tree)">编辑课程名称</button>
-    </section>
-    <form v-if="editor" class="panel edit-form" @submit.prevent="saveEdit"><label>{{ editor.kind === 'course' ? '课程名称' : '标题' }}<input v-model="editor.title" required maxlength="128" /></label><label v-if="editor.kind !== 'course'">排序位置<input v-model.number="editor.sortOrder" type="number" min="1" step="1" required /></label><span v-if="editor.kind !== 'course'" class="sub">与现有位置重复时交换顺序。</span><button class="primary-button" :disabled="actionBusy">保存修改</button><button type="button" class="secondary-button" @click="editor = null">取消</button></form>
     <p v-if="actionError" role="alert" class="status-error">{{ actionError }}</p>
     <p v-if="error" role="alert" class="status-error">{{ error }}</p>
-
-    <div class="course-tabs" role="tablist">
-      <button v-for="t in TABS" :key="t" role="tab" :class="{ selected: tab === t }" @click="tab = t">{{ t }}</button>
-    </div>
-
-    <!-- 课程资源绑定 -->
-    <div v-if="tab === '课程资源绑定'" class="binding-layout">
-      <section class="panel tree-panel">
-        <div class="section-heading"><h2>课程目录</h2><button v-if="editable" class="text-link" @click="showNewChapter = !showNewChapter">+ 添加章</button></div>
-        <div v-if="editable && showNewChapter" class="inline-add"><input v-model="newChapterTitle" placeholder="章标题，如：第 1 章" maxlength="128" @keyup.enter="createChapter" /><button class="secondary-button" :disabled="!newChapterTitle.trim() || actionBusy" @click="createChapter">添加</button></div>
-        <p v-if="!tree" class="empty-hint">请选择或新建课程。</p>
-        <ul v-else class="tree">
-          <li v-for="chapter in tree.chapters" :key="chapter.chapterId" class="chapter">
-            <div class="chapter-head"><AppIcon name="layers" :size="16" /><strong>{{ chapter.title }}</strong><button v-if="editable" class="text-link" @click="editItem('chapter', chapter)">编辑</button><button v-if="editable" class="text-link" @click="sectionChapterId = chapter.chapterId; showNewSection = !showNewSection">+ 小节</button></div>
-            <div v-if="editable && showNewSection && sectionChapterId === chapter.chapterId" class="inline-add"><input v-model="newSectionTitle" placeholder="小节标题" maxlength="128" @keyup.enter="createSection" /><button class="secondary-button" :disabled="!newSectionTitle.trim() || actionBusy" @click="createSection">添加</button></div>
-            <ul>
-              <li v-for="section in chapter.sections" :key="section.sectionId">
-                <button class="section-row" :class="{ selected: sectionId === section.sectionId }" @click="selectSection(section.sectionId)">
-                  <AppIcon name="book" :size="15" /><span>{{ section.title }}</span>
-                  <small class="badge" :class="section.status">{{ statusLabel[section.status] }}</small>
-                </button><button v-if="editable" class="text-link" @click="editItem('section', section)">编辑标题 / 排序</button>
-              </li>
-            </ul>
-          </li>
-        </ul>
+    <template v-if="tree && !showNewCourse">
+      <section class="panel course-publication">
+        <div><strong>{{ statusLabel[tree.status] }} · 课程版本 V{{ tree.publishedVersion }}</strong><p>发布课程会校验并发布全部小节；修改目录和视频前请先下架，测验可直接维护。</p></div>
+        <button class="secondary-button" :disabled="actionBusy" @click="changeCoursePublication">{{ editable ? '发布课程（全部小节）' : '下架课程并编辑' }}</button>
+        <button v-if="editable" class="secondary-button" :disabled="actionBusy" @click="editItem('course', tree)">编辑课程名称</button>
       </section>
+      <form v-if="editor" class="panel edit-form" @submit.prevent="saveEdit"><label>{{ editor.kind === 'course' ? '课程名称' : '标题' }}<input v-model="editor.title" required maxlength="128" /></label><label v-if="editor.kind !== 'course'">排序位置<input v-model.number="editor.sortOrder" type="number" min="1" step="1" required /></label><span v-if="editor.kind !== 'course'" class="sub">与现有位置重复时交换顺序。</span><button class="primary-button" :disabled="actionBusy">保存修改</button><button type="button" class="secondary-button" @click="editor = null">取消</button></form>
 
-      <section class="panel binding-panel">
-        <template v-if="selectedSection">
-          <div class="section-heading"><div><h2>{{ selectedSection.title }}</h2><p class="sub">状态：{{ statusLabel[selectedSection.status] }} · 发布版本 V{{ selectedSection.publishedVersion }}</p></div></div>
-          <p v-if="actionError" role="alert" class="status-error">{{ actionError }}</p>
-          <div class="binding-toolbar"><h3>小节资源</h3><div class="actions"><router-link class="secondary-button" :to="`/teacher/sections/${selectedSection.sectionId}/quiz`">查看测验</router-link><button class="secondary-button" :disabled="actionBusy || !editable" @click="openPicker">选择视频</button></div></div>
-          <p v-if="!selectedSection.videoIds.length" class="empty-hint">尚未绑定视频。点击「选择视频」从正式视频库中选择。</p>
-          <ul v-else class="video-list">
-            <li v-for="videoId in selectedSection.videoIds" :key="videoId">
-              <div class="video-info"><strong>{{ videoTitle(videoId) }}</strong><small>{{ formatTime(videoMeta(videoId)?.durationMs) }}</small></div>
-              <button class="text-link" @click="viewPublishedPoints(videoId)">查看正式知识点</button>
-              <label class="required-toggle"><input type="checkbox" :checked="selectedSection.requiredVideoIds.includes(videoId)" :disabled="actionBusy || !editable" @change="toggleRequired(videoId)" />{{ selectedSection.requiredVideoIds.includes(videoId) ? '必学' : '选学' }}</label>
-              <button class="text-link danger" :disabled="actionBusy || !editable" @click="removeVideo(videoId)">移除</button>
+      <div class="course-tabs" role="tablist">
+        <button v-for="t in TABS" :key="t" role="tab" :class="{ selected: tab === t }" @click="tab = t">{{ t }}</button>
+      </div>
+
+      <!-- 课程资源绑定 -->
+      <div v-if="tab === '课程资源绑定'" class="binding-layout">
+        <section class="panel tree-panel">
+          <div class="section-heading"><h2>课程目录</h2><button v-if="editable" class="text-link" @click="showNewChapter = !showNewChapter">+ 添加章</button></div>
+          <div v-if="editable && showNewChapter" class="inline-add"><input v-model="newChapterTitle" placeholder="章标题，如：第 1 章" maxlength="128" @keyup.enter="createChapter" /><button class="secondary-button" :disabled="!newChapterTitle.trim() || actionBusy" @click="createChapter">添加</button></div>
+          <ul class="tree">
+            <li v-for="chapter in tree.chapters" :key="chapter.chapterId" class="chapter">
+              <div class="chapter-head"><AppIcon name="layers" :size="16" /><strong>{{ chapter.title }}</strong><button v-if="editable" class="text-link" @click="editItem('chapter', chapter)">编辑</button><button v-if="editable" class="text-link" @click="sectionChapterId = chapter.chapterId; showNewSection = !showNewSection">+ 小节</button></div>
+              <div v-if="editable && showNewSection && sectionChapterId === chapter.chapterId" class="inline-add"><input v-model="newSectionTitle" placeholder="小节标题" maxlength="128" @keyup.enter="createSection" /><button class="secondary-button" :disabled="!newSectionTitle.trim() || actionBusy" @click="createSection">添加</button></div>
+              <ul>
+                <li v-for="section in chapter.sections" :key="section.sectionId">
+                  <button class="section-row" :class="{ selected: sectionId === section.sectionId }" @click="selectSection(section.sectionId)">
+                    <AppIcon name="book" :size="15" /><span>{{ section.title }}</span>
+                    <small class="badge" :class="section.status">{{ statusLabel[section.status] }}</small>
+                  </button><button v-if="editable" class="text-link" @click="editItem('section', section)">编辑标题 / 排序</button>
+                </li>
+              </ul>
             </li>
           </ul>
-        </template>
-        <p v-else class="empty-hint">在左侧选择一个小节，查看并配置其资源绑定。</p>
-      </section>
-    </div>
+        </section>
 
-    <!-- 班级与学生 -->
-    <section v-else-if="tab === '班级与学生'" class="panel form-panel">
-      <CourseMembers :key="rosterKey" :course-id="courseId" />
-      <JoinRequests :course-id="courseId" @changed="rosterKey++" />
-    </section>
+        <section class="panel binding-panel">
+          <template v-if="selectedSection">
+            <div class="section-heading"><div><h2>{{ selectedSection.title }}</h2><p class="sub">状态：{{ statusLabel[selectedSection.status] }} · 发布版本 V{{ selectedSection.publishedVersion }}</p></div></div>
+            <div class="binding-toolbar"><h3>小节资源</h3><div class="actions"><router-link class="secondary-button" :to="`/teacher/sections/${selectedSection.sectionId}/quiz`">查看测验</router-link><button class="secondary-button" :disabled="actionBusy || !editable" @click="openPicker">选择视频</button></div></div>
+            <p v-if="!selectedSection.videoIds.length" class="empty-hint">尚未绑定视频。点击「选择视频」从正式视频库中选择。</p>
+            <ul v-else class="video-list">
+              <li v-for="videoId in selectedSection.videoIds" :key="videoId">
+                <div class="video-info"><strong>{{ videoTitle(videoId) }}</strong><small>{{ formatTime(videoMeta(videoId)?.durationMs) }}</small></div>
+                <button class="text-link" @click="viewPublishedPoints(videoId)">查看正式知识点</button>
+                <label class="required-toggle"><input type="checkbox" :checked="selectedSection.requiredVideoIds.includes(videoId)" :disabled="actionBusy || !editable" @change="toggleRequired(videoId)" />{{ selectedSection.requiredVideoIds.includes(videoId) ? '必学' : '选学' }}</label>
+                <button class="text-link danger" :disabled="actionBusy || !editable" @click="removeVideo(videoId)">移除</button>
+              </li>
+            </ul>
+          </template>
+          <p v-else class="empty-hint">在左侧选择一个小节，查看并配置其资源绑定。</p>
+        </section>
+      </div>
+
+      <!-- 班级与学生 -->
+      <section v-else-if="tab === '班级与学生'" class="panel form-panel">
+        <CourseMembers :key="rosterKey" :course-id="courseId" />
+        <JoinRequests :course-id="courseId" @changed="rosterKey++" />
+      </section>
+    </template>
 
     <dialog ref="pointsDialog" class="points-dialog" aria-labelledby="published-points-heading">
       <template v-if="publishedPoints">
@@ -275,12 +323,13 @@ onMounted(async () => { await loadPublished(); await loadCategories(); await loa
 
 .point-add-form{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin:20px 0}.point-add-form label{display:grid;gap:8px;flex:1;min-width:180px;font-size:13px}.point-add-form input{padding:10px 12px;border:1px solid var(--line);border-radius:8px;font:inherit}.point-catalog{padding-left:26px;columns:2;column-gap:32px}.point-catalog li{padding:8px 4px;break-inside:avoid;font-size:14px;line-height:1.6}@media(max-width:700px){.point-catalog{columns:1}}
 .course-publication{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:20px;margin-bottom:16px}.course-publication p{font-size:12px;color:var(--muted);margin:8px 0 0}.course-publication>div{margin-right:auto}.edit-form{display:flex;align-items:end;flex-wrap:wrap;gap:12px;padding:20px;margin-bottom:16px}.edit-form label{display:grid;gap:8px;font-size:13px}.edit-form input{padding:10px;border:1px solid var(--line);border-radius:8px;font:inherit}
-.course-bar { padding: 16px 20px; display: flex; gap: 20px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 18px; }
+.course-bar { padding: 20px; display: grid; gap: 16px; margin-bottom: 18px; }
 .course-bar label { font-size: 13px; display: grid; gap: 8px; }
 .course-bar select, .course-bar input, .inline-add input, .form-panel textarea { padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; font: inherit; background: white; color: var(--ink); }
-.course-bar select { min-width: 180px; }
-.new-course { display: flex; gap: 10px; flex-wrap: wrap; flex: 1; }
-.new-course input { flex: 1; min-width: 140px; }
+.course-bar > label, .course-options > label, .new-course > label { width: min(100%, 320px); }
+.course-bar select:disabled { background: #f6f6fa; color: var(--muted); }
+.course-options, .new-course { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.new-course { padding: 16px 0 0; border-top: 1px solid var(--line); }
 .course-tabs { display: flex; gap: 6px; margin-bottom: 16px; border-bottom: 1px solid var(--line); }
 .course-tabs button { border: 0; background: transparent; padding: 11px 16px; font: inherit; font-size: 13px; color: var(--muted); border-bottom: 2px solid transparent; }
 .course-tabs button.selected { color: var(--brand); border-bottom-color: var(--brand); font-weight: 600; }

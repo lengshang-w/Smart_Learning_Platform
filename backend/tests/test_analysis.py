@@ -68,16 +68,21 @@ class AnalysisTests(unittest.TestCase):
         self.assertEqual(task['status'],'succeeded')
         result=self.service.result(task['resultId'])
         self.assertEqual(result['content']['video_knowledge_points'],expected)
+        from backend.app.modules.resources.publication import PublicationService
+        publication=PublicationService(self.db)
         with TestClient(create_app(self.db.settings, resource_store=FakeStore(), analysis_client=self.client, start_worker=False)) as client:
             login=client.post('/api/auth/login', json={'username':'teacher','password':'Teacher123!','role':'teacher'})
             self.assertEqual(login.status_code,200)
             response=client.get('/api/resources/analysis-results/'+task['resultId'])
             self.assertEqual(response.status_code,200)
             self.assertEqual(response.json()['content']['videoKnowledgePoints'],expected)
+            publication.publish(task['resultId'],'teacher-id',1)
+            listing = client.get('/api/resources/published-videos',
+                                 params={'knowledgePoint': '逆矩阵的运算性质'}).json()
+            self.assertEqual(listing['total'], 1)
+            self.assertEqual(listing['items'][0]['videoKnowledgePoints'], expected)
+            self.assertCountEqual(listing['knowledgePoints'], expected)
 
-        from backend.app.modules.resources.publication import PublicationService
-        publication=PublicationService(self.db)
-        publication.publish(task['resultId'],'teacher-id',1)
         published=publication.read_published(task['resultId'])
         self.assertEqual(published['video_knowledge_points'],expected)
         self.assertEqual(published['video_knowledge_point_ids'],['inverse-matrix-test-v1:1','inverse-matrix-test-v1:8','inverse-matrix-test-v1:7'])

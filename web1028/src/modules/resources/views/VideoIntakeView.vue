@@ -2,7 +2,6 @@
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import { teachingRequest } from '../../teaching/api.js'
 import VideoReviewPanel from '../components/VideoReviewPanel.vue'
-import VideoResourcePicker from '../components/VideoResourcePicker.vue'
 const file = ref(null), title = ref(''), busy = ref(false), progress = ref(0)
 const message = ref(''), result = ref(null), pending = ref([]), videos = ref([]), config = ref(null)
 const page = ref(1), total = ref(0)
@@ -10,8 +9,6 @@ const analysisConfig = ref(null), tasks = ref([]), taskPage = ref(1), taskTotal 
 const categories = ref([]), categoryId = ref(''), categoryLoading = ref(true), categoryError = ref('')
 const candidatePool = computed(() => analysisConfig.value?.pools[0])
 const analysisBusy = ref(false), draft = ref(null)
-const published = ref([]), publishedKeyword = ref(''), publishedPage = ref(1), publishedTotal = ref(0)
-const pickerOpen = ref(false), previewSelection = ref(null)
 const requestKeys = new Map()
 let categoryGeneration = 0
 let polling = false
@@ -54,7 +51,7 @@ async function refresh() {
   try {
     const generation = categoryGeneration
     const [settings, jobs] = await Promise.all([request('/upload-config'), request('/uploads/pending'),
-      refreshVideos(), refreshAnalysisConfig(), refreshTasks(), refreshPublished()])
+      refreshVideos(), refreshAnalysisConfig(), refreshTasks()])
     if (generation === categoryGeneration) { config.value = settings; pending.value = jobs.items }
   } catch (error) { reportError(error) }
 }
@@ -144,24 +141,15 @@ async function showDraft(task) {
   catch (error) { reportError(error) }
 }
 async function taskMove(offset) { taskPage.value += offset; await refreshTasks().catch(reportError) }
-async function refreshPublished() {
-  const targetPage = publishedPage.value, keyword = publishedKeyword.value
-  const list = await request(`/published-videos?page=${targetPage}&pageSize=10&keyword=${encodeURIComponent(keyword)}`)
-  if (publishedPage.value === targetPage && publishedKeyword.value === keyword) {
-    published.value = list.items; publishedTotal.value = list.total
-  }
-}
-async function searchPublished() { publishedPage.value = 1; await refreshPublished().catch(reportError) }
-async function movePublished(offset) { publishedPage.value += offset; await refreshPublished().catch(reportError) }
-async function reviewChanged() { await Promise.all([refreshTasks(), refreshVideos(), refreshPublished()]).catch(reportError) }
+async function reviewChanged() { await Promise.all([refreshTasks(), refreshVideos()]).catch(reportError) }
 watch(categoryId, () => {
   categoryGeneration += 1
   file.value = null; title.value = ''; message.value = ''; result.value = null
-  draft.value = null; pickerOpen.value = false; previewSelection.value = null
-  videos.value = []; pending.value = []; tasks.value = []; published.value = []
-  config.value = null; analysisConfig.value = null; publishedKeyword.value = ''
-  page.value = 1; taskPage.value = 1; publishedPage.value = 1
-  total.value = 0; taskTotal.value = 0; publishedTotal.value = 0
+  draft.value = null
+  videos.value = []; pending.value = []; tasks.value = []
+  config.value = null; analysisConfig.value = null
+  page.value = 1; taskPage.value = 1
+  total.value = 0; taskTotal.value = 0
   refresh()
 }, { flush: 'sync' })
 onMounted(() => {
@@ -232,15 +220,6 @@ onBeforeUnmount(() => { categoryGeneration += 1; clearInterval(taskTimer) })
       <div class="pagination"><button :disabled="taskPage <= 1" @click="taskMove(-1)">上一页</button><span>第 {{ taskPage }} 页 · 共 {{ taskTotal }} 条</span><button :disabled="taskPage * 10 >= taskTotal" @click="taskMove(1)">下一页</button></div>
     </section>
     <VideoReviewPanel v-if="draft" :key="draft.resultId" :result-id="draft.resultId" :category-id="categoryId" @changed="reviewChanged" />
-    <section class="panel upload-panel">
-      <div class="section-title"><h2>正式视频库</h2><button type="button" @click="pickerOpen = true">预览资源选择弹窗</button></div><p>只显示已审核发布的视频；未完成发布的文件不会进入此列表。</p>
-      <p v-if="previewSelection" class="notice">预览已选：{{ previewSelection.title }} · {{ formatDuration(previewSelection.durationMs) }}。仅展示选择结果，尚未绑定课程或小节。</p>
-      <form @submit.prevent="searchPublished"><label>视频名称<input v-model="publishedKeyword" maxlength="200" placeholder="输入名称检索" /></label><button type="submit">检索</button></form>
-      <p v-if="!published.length">暂无匹配的正式视频</p>
-      <div v-for="video in published" :key="video.videoId" class="record"><div><strong>{{ video.title }}</strong><p>{{ formatDuration(video.durationMs) }} · {{ new Date(video.publishedAt).toLocaleString() }}</p></div><button @click="showDraft(video)">查看正式内容</button></div>
-      <div class="pagination"><button :disabled="publishedPage <= 1" @click="movePublished(-1)">上一页</button><span>第 {{ publishedPage }} 页 · 共 {{ publishedTotal }} 条</span><button :disabled="publishedPage * 10 >= publishedTotal" @click="movePublished(1)">下一页</button></div>
-    </section>
-    <VideoResourcePicker v-model="pickerOpen" :category-id="categoryId" @confirm="previewSelection = $event" />
     </div>
   </div>
 </template>
