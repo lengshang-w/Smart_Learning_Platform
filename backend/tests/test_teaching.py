@@ -22,19 +22,19 @@ def seed_video(db, video_id, title='正式视频', published=False):
     now = utc_now()
     with db.transaction() as c:
         c.execute('INSERT INTO videos (video_id,title,course_id,oss_bucket,oss_object_key,file_sha256,size_bytes,duration_ms,media_info_json,uploaded_by,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
-                  (video_id, title, None, 'bucket', f'videos/{video_id}.mp4', 'a' * 64, 1024, 60000, '{}', 'teacher-id', now, now))
+                  (video_id, title, None, 'bucket', f'videos/{video_id}.mp4', 'a' * 64, 1024, 60000, '{}', 'demo-teacher', now, now))
         if published:
             task_id, call_id, result_id = f'{video_id}-task', f'{video_id}-call', f'{video_id}-result'
             c.execute('INSERT INTO video_analysis_tasks (task_id,video_id,request_key,requested_by,trigger_type,input_snapshot_json,status,created_at) VALUES (?,?,?,?,?,?,?,?)',
-                      (task_id, video_id, f'{video_id}-rk', 'teacher-id', 'initial', '{}', 'queued', now))
+                      (task_id, video_id, f'{video_id}-rk', 'demo-teacher', 'initial', '{}', 'queued', now))
             c.execute('INSERT INTO model_calls (call_id,task_id,call_no,model,prompt_version,request_snapshot_json,status,started_at) VALUES (?,?,?,?,?,?,?,?)',
                       (call_id, task_id, 1, 'fake', 'v1', '{}', 'succeeded', now))
             c.execute('INSERT INTO video_understandings (result_id,video_id,source_task_id,source_call_id,schema_version,content_json,revision,review_status,updated_by,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
-                (result_id, video_id, task_id, call_id, 1, '{}', 1, 'draft', 'teacher-id', now, now))
+                (result_id, video_id, task_id, call_id, 1, '{}', 1, 'draft', 'demo-teacher', now, now))
             c.execute("UPDATE video_analysis_tasks SET status='succeeded',finished_at=? WHERE task_id=?", (now, task_id))
             c.execute("UPDATE video_understandings SET review_status='publishing',publish_error=NULL WHERE result_id=?", (result_id,))
             c.execute("UPDATE video_understandings SET review_status='published',published_json_path=?,published_sha256=?,published_revision=?,published_by=?,published_at=?,publish_error=NULL WHERE result_id=?",
-                      (f'.runtime/resources/published/{result_id}.json', 'b' * 64, 1, 'teacher-id', now, result_id))
+                      (f'.runtime/resources/published/{result_id}.json', 'b' * 64, 1, 'demo-teacher', now, result_id))
 
 
 def build_app(db):
@@ -62,7 +62,7 @@ class TeachingTests(unittest.TestCase):
         self.gateway = CourseTeachingGateway(self.service)
 
     def create_course(self, name='机器学习'):
-        return self.service.create_course(type('C', (), {'name': name, 'teacher': '王老师'})(), 'teacher-id')
+        return self.service.create_course(type('C', (), {'name': name, 'teacher': '王老师'})(), 'demo-teacher')
 
     def test_course_week_section_tree(self):
         course = self.create_course()
@@ -118,7 +118,7 @@ class TeachingTests(unittest.TestCase):
         bound = self.service.bind_videos(section['sectionId'], ['v-1'], ['v-1'])
         self.assertEqual(bound['videoIds'], ['v-1'])
         self.assertIsNone(self.gateway.get_binding(course['courseId'], week['chapterId'], section['sectionId'], 'v-1'))
-        receipt = self.service.publish(section['sectionId'], 'teacher-id')
+        receipt = self.service.publish(section['sectionId'], 'demo-teacher')
         self.assertEqual(receipt['publishedVersion'], 1)
         self.assertEqual(receipt['videoCount'], 1)
         binding = self.gateway.get_binding(course['courseId'], week['chapterId'], section['sectionId'], 'v-1')
@@ -128,7 +128,7 @@ class TeachingTests(unittest.TestCase):
         tree = self.service.published_tree(course['courseId'])
         self.assertEqual(tree['chapters'][0]['sections'][0]['videoIds'], ['v-1'])
         # republish is idempotent
-        self.assertEqual(self.service.publish(section['sectionId'], 'teacher-id')['publishedVersion'], 1)
+        self.assertEqual(self.service.publish(section['sectionId'], 'demo-teacher')['publishedVersion'], 1)
 
     def test_edit_published_bumps_version_and_unpublish_hides(self):
         course = self.create_course()
@@ -136,23 +136,23 @@ class TeachingTests(unittest.TestCase):
         section = self.service.create_section(course['courseId'], type('S', (), {'chapter_id': week['chapterId'], 'title': '小节', 'sort_order': 1})())
         seed_video(self.db, 'v-1', published=True); seed_video(self.db, 'v-2', published=True)
         self.service.bind_videos(section['sectionId'], ['v-1'], [])
-        self.service.publish(section['sectionId'], 'teacher-id')
+        self.service.publish(section['sectionId'], 'demo-teacher')
         self.service.unpublish(section['sectionId'])
         edited = self.service.bind_videos(section['sectionId'], ['v-1', 'v-2'], [])
         self.assertEqual(edited['publishedVersion'], 2)
-        self.service.publish(section['sectionId'], 'teacher-id')
+        self.service.publish(section['sectionId'], 'demo-teacher')
         self.service.unpublish(section['sectionId'])
         self.assertIsNone(self.gateway.get_binding(course['courseId'], week['chapterId'], section['sectionId'], 'v-1'))
 
     def test_roster_none_empty_and_list(self):
         course = self.create_course()
         self.assertIsNone(self.gateway.get_roster(course['courseId']))
-        self.service.set_roster(course['courseId'], [], 'teacher-id')
+        self.service.set_roster(course['courseId'], [], 'demo-teacher')
         self.assertEqual(self.gateway.get_roster(course['courseId']), [])
         AuthService(self.db).initialize()
         with self.db.transaction() as c:
             for sid in ('s1','s2'):c.execute("INSERT INTO users SELECT ?,?,?,role,status,password_hash,password_salt,created_at_source,created_at,updated_at FROM users WHERE user_id='demo-student'",(sid,sid,sid))
-        self.service.set_roster(course['courseId'], ['s1', 's2'], 'teacher-id')
+        self.service.set_roster(course['courseId'], ['s1', 's2'], 'demo-teacher')
         self.assertEqual(self.gateway.get_roster(course['courseId']), ['s1', 's2'])
 
     def test_required_items_only_from_published_sections(self):
@@ -162,7 +162,7 @@ class TeachingTests(unittest.TestCase):
         seed_video(self.db, 'v-1', published=True)
         self.service.bind_videos(section['sectionId'], ['v-1'], ['v-1'])
         self.assertEqual(self.gateway.get_required_items(course['courseId']), [])
-        self.service.publish(section['sectionId'], 'teacher-id')
+        self.service.publish(section['sectionId'], 'demo-teacher')
         self.assertEqual(self.gateway.get_required_items(course['courseId']), [{'kind': 'video', 'video_id': 'v-1', 'section_id': section['sectionId']}])
 
     def test_points_and_video_mapping(self):
@@ -182,7 +182,7 @@ class TeachingTests(unittest.TestCase):
         with TestClient(app) as client:
             self.assertEqual(client.get('/api/teacher/courses').status_code, 401)
             client.cookies.set('zhixue_session', 'token')
-            created = client.post('/api/teacher/courses', json={'name': '机器学习', 'teacher': '王老师'})
+            created = client.post('/api/teacher/courses', json={'name': '机器学习', 'teacher': '王老师', 'categoryId': 'linear-algebra-test'})
             self.assertEqual(created.status_code, 201, created.text)
             course_id = created.json()['courseId']
             tree = client.get(f'/api/teacher/courses/{course_id}/tree')

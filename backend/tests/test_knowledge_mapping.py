@@ -26,7 +26,7 @@ class KnowledgeMappingTests(unittest.TestCase):
         result=self.service.set_points(self.cid,[PointSpec(name='知识甲',sortOrder=2),PointSpec(name='知识乙',sortOrder=1)])
         self.assertEqual(result['knowledgeRevision'],3)
         self.assertEqual([p['pointId'] for p in result['points']],[b['pointId'],a['pointId']])
-        self.service.publish_course(self.cid,'teacher')
+        self.service.publish_course(self.cid,'demo-teacher')
         self.service.add_point(self.cid,'即时新增')
         self.assertEqual(self.service.list_points(self.cid)['knowledgeRevision'],4)
 
@@ -34,7 +34,7 @@ class KnowledgeMappingTests(unittest.TestCase):
         other=self.service.create_course(NS(name='另一课程',teacher=None),'teacher')['courseId']
         a=self.service.add_point(self.cid,'知识甲');b=self.service.add_point(other,'知识乙')
         self.service.set_video_points('formal',[b['pointId']],other)
-        self.service.publish_course(self.cid,'teacher');self.service.unpublish_course(self.cid)
+        self.service.publish_course(self.cid,'demo-teacher');self.service.unpublish_course(self.cid)
         before=self.service.get_course_tree(self.cid)['chapters'][0]['sections'][0]['publishedVersion']
         self.service.set_video_points('formal',[a['pointId']],self.cid)
         def version():return self.service.get_course_tree(self.cid)['chapters'][0]['sections'][0]['publishedVersion']
@@ -48,7 +48,7 @@ class KnowledgeMappingTests(unittest.TestCase):
         self.service.set_video_points('formal',[],self.cid)
         self.assertEqual(version(),before+2)
         self.assertEqual(len(self.service.points_for_video('formal',other)),1)
-        self.service.publish_course(self.cid,'teacher')
+        self.service.publish_course(self.cid,'demo-teacher')
         with self.assertRaises(TeachingError):self.service.set_video_points('formal',[a['pointId']],self.cid)
 
     def test_course_learning_uses_formal_points_not_teacher_mapping(self):
@@ -57,7 +57,7 @@ class KnowledgeMappingTests(unittest.TestCase):
         b=self.service.add_point(other,'其他课知识')
         self.service.set_video_points('formal',[a['pointId']],self.cid)
         self.service.set_video_points('formal',[b['pointId']],other)
-        self.service.publish_course(self.cid,'teacher')
+        self.service.publish_course(self.cid,'demo-teacher')
         class Publication:
             def read_published(self,result_id):return {'video_title':'视频','duration_ms':60000,'segments':[], 'video_knowledge_points':['C正式知识点'], 'video_knowledge_point_ids':['formal-point']}
         learning=LearningService(self.db,Publication(),CourseTeachingGateway(self.service))

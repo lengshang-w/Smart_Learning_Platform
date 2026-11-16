@@ -5,7 +5,7 @@ import { teachingRequest } from '../api.js'
 const courses = ref([])
 const courseId = ref('')
 const profile = ref(null)
-const loading = ref(false), error = ref('')
+const loading = ref(false), error = ref(''), activeSectionId = ref('')
 
 const pct = value => (value == null ? null : `${(value * 100).toFixed(1)}%`)
 let requestVersion=0
@@ -35,6 +35,7 @@ const completion = computed(() => profile.value?.completion)
 const averageDuration = computed(() => profile.value?.averageDurationMs)
 const chapters = computed(() => profile.value?.chapters || [])
 const sections = computed(() => profile.value?.sections || [])
+const activeSection = computed(() => sections.value.find(s => s.sectionId === activeSectionId.value) || null)
 const chapterTitles = computed(() => Object.fromEntries((profile.value?.chapters || []).map(c => [c.chapterId, c.title])))
 const items = computed(() => profile.value?.items || [])
 const startedCount = computed(() => items.value.filter(i => i.started).length)
@@ -103,8 +104,19 @@ onMounted(async () => { await loadCourses(); await loadProfile() })
       <section class="panel detail-panel">
         <div class="section-heading"><h2>小节级明细</h2><span>{{ sections.length }} 小节</span></div>
         <div class="table-scroll">
-          <table v-if="sections.length"><thead><tr><th>章</th><th>小节</th><th>必学项</th><th>参与率</th><th>平均时长</th><th>平均进度</th></tr></thead><tbody><tr v-for="s in sections" :key="s.sectionId"><td>{{ chapterTitles[s.chapterId] || '—' }}</td><td>{{ s.title }}</td><td>{{ s.requiredItemCount ?? '—' }}</td><td>{{ s.participation.ready ? pct(s.participation.value) : '—' }}</td><td>{{ s.averageDurationMs.ready ? minutes(s.averageDurationMs.value) + ' 分钟' : '—' }}</td><td>{{ s.completion.ready ? pct(s.completion.value) : '—' }}</td></tr></tbody></table>
+          <table v-if="sections.length"><thead><tr><th>章</th><th>小节</th><th>必学项</th><th>参与率</th><th>平均时长</th><th>平均进度</th><th></th></tr></thead><tbody><tr v-for="s in sections" :key="s.sectionId"><td>{{ chapterTitles[s.chapterId] || '—' }}</td><td>{{ s.title }}</td><td>{{ s.requiredItemCount ?? '—' }}</td><td>{{ s.participation.ready ? pct(s.participation.value) : '—' }}</td><td>{{ s.averageDurationMs.ready ? minutes(s.averageDurationMs.value) + ' 分钟' : '—' }}</td><td>{{ s.completion.ready ? pct(s.completion.value) : '—' }}</td><td><button class="text-link" @click="activeSectionId = s.sectionId">查看学生明细</button></td></tr></tbody></table>
           <p v-else class="sub">暂无小节级数据。</p>
+        </div>
+      </section>
+
+      <section v-if="activeSection" class="panel detail-panel">
+        <div class="section-heading"><h2>{{ activeSection.title }} · 学生明细</h2><span>{{ (activeSection.students || []).length }} 人</span></div>
+        <p class="sub">学习活跃：{{ activeSection.activity?.activeDays ?? 0 }} 天 · 最近 {{ activeSection.activity?.lastActiveAt ? new Date(activeSection.activity.lastActiveAt).toLocaleString('zh-CN') : '—' }} · {{ activeSection.activity?.sessionCount ?? 0 }} 次会话</p>
+        <div class="table-scroll">
+          <table v-if="activeSection.students?.length"><thead><tr><th>学生</th><th>是否参与</th><th>有效时长（分钟）</th><th>必学完成</th><th>个人进度</th></tr></thead><tbody>
+            <tr v-for="s in activeSection.students" :key="s.studentId"><td>{{ s.name }}<small class="student-id">{{ s.studentId }}</small></td><td>{{ s.started ? '是' : '否' }}</td><td>{{ minutes(s.studyDurationMs) }}</td><td>{{ s.completedRequiredItems ?? '—' }}/{{ s.requiredItemCount ?? '—' }}</td><td>{{ s.completion.ready ? pct(s.completion.value) : '不可计算' }}</td></tr>
+          </tbody></table>
+          <p v-else class="sub">暂无学生明细。</p>
         </div>
       </section>
 

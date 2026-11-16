@@ -19,7 +19,7 @@ class CoursePublicationTests(unittest.TestCase):
         root = Path(temp.name)
         self.db = Database(Settings(root, root / 'test.sqlite3')); self.db.initialize()
         self.service = TeachingService(self.db)
-        self.course = self.service.create_course(NS(name='线性代数', teacher='教师'), 'teacher')
+        self.course = self.service.create_course(NS(name='线性代数', teacher='教师'), 'demo-teacher')
         self.cid = self.course['courseId']
         self.week = self.service.create_chapter(self.cid, NS(title='第一周', sort_order=1))
         self.section = self.service.create_section(self.cid, NS(chapter_id=self.week['chapterId'], title='矩阵', sort_order=1))
@@ -31,9 +31,9 @@ class CoursePublicationTests(unittest.TestCase):
         with self.assertRaises(TeachingError): self.service.student_tree(self.cid)
         second = self.service.create_section(self.cid, NS(chapter_id=self.week['chapterId'], title='逆矩阵', sort_order=2))
         self.service.unpublish(second['sectionId'])
-        receipt = self.service.publish_course(self.cid, 'teacher')
+        receipt = self.service.publish_course(self.cid, 'demo-teacher')
         self.assertEqual(receipt['sectionCount'], 2)
-        self.assertEqual(self.service.publish_course(self.cid, 'teacher')['publishedVersion'], receipt['publishedVersion'])
+        self.assertEqual(self.service.publish_course(self.cid, 'demo-teacher')['publishedVersion'], receipt['publishedVersion'])
         tree = self.service.student_tree(self.cid)
         self.assertEqual(len(tree['chapters'][0]['sections']), 2)
         self.assertEqual(tree['chapters'][0]['sections'][0]['videos'][0], {'videoId':'formal','title':'正式视频','durationMs':60000,'required':True})
@@ -50,7 +50,7 @@ class CoursePublicationTests(unittest.TestCase):
         second = self.service.create_section(self.cid, NS(chapter_id=self.week['chapterId'], title='无效小节', sort_order=2))
         with self.db.transaction() as c:
             c.execute('INSERT INTO section_videos VALUES (?,?,1,0)', (second['sectionId'],'draft'))
-        with self.assertRaises(TeachingError): self.service.publish_course(self.cid, 'teacher')
+        with self.assertRaises(TeachingError): self.service.publish_course(self.cid, 'demo-teacher')
         self.assertEqual(self.service.get_course_tree(self.cid)['status'], 'draft')
         self.assertTrue(all(s['status']=='draft' for s in self.service.get_course_tree(self.cid)['chapters'][0]['sections']))
 
@@ -64,7 +64,7 @@ class CoursePublicationTests(unittest.TestCase):
         self.assertEqual(tree['name'],'高等代数')
         self.assertEqual(tree['chapters'][0]['chapterId'],week2['chapterId'])
         self.assertEqual(tree['chapters'][1]['sections'][0]['sectionId'],section2['sectionId'])
-        self.service.publish_course(self.cid,'teacher')
+        self.service.publish_course(self.cid,'demo-teacher')
         for action in [lambda:self.service.update_course(self.cid,CoursePatch(name='禁止')),
                        lambda:self.service.update_chapter(self.week['chapterId'],ChapterPatch(title='禁止')),
                        lambda:self.service.update_section(self.section['sectionId'],SectionPatch(title='禁止')),
@@ -80,7 +80,7 @@ class CoursePublicationTests(unittest.TestCase):
         untouched = self.service.create_section(self.cid, NS(chapter_id=self.week['chapterId'], title='保持不变', sort_order=3))
         def versions():
             return {s['sectionId']: s['publishedVersion'] for w in self.service.get_course_tree(self.cid)['chapters'] for s in w['sections']}
-        self.service.publish_course(self.cid,'teacher')
+        self.service.publish_course(self.cid,'demo-teacher')
         self.service.unpublish_course(self.cid)
         self.service.update_section(sid, SectionPatch(title='新标题'))
         self.assertEqual(versions()[sid],2)
@@ -97,25 +97,25 @@ class CoursePublicationTests(unittest.TestCase):
         self.service.bind_videos(sid,[],[])
         self.assertEqual(versions()[sid],5)
         before=versions()
-        self.assertEqual(self.service.publish_course(self.cid,'teacher')['publishedVersion'],2)
+        self.assertEqual(self.service.publish_course(self.cid,'demo-teacher')['publishedVersion'],2)
         self.assertEqual(versions(),before)
-        self.assertEqual(self.service.publish_course(self.cid,'teacher')['publishedVersion'],2)
+        self.assertEqual(self.service.publish_course(self.cid,'demo-teacher')['publishedVersion'],2)
         self.service.unpublish_course(self.cid)
         self.service.update_course(self.cid, CoursePatch(name='课程改名'))
         self.service.update_chapter(self.week['chapterId'], ChapterPatch(title='周改名'))
-        self.assertEqual(self.service.publish_course(self.cid,'teacher')['publishedVersion'],3)
+        self.assertEqual(self.service.publish_course(self.cid,'demo-teacher')['publishedVersion'],3)
         self.assertEqual(versions(),before)
 
     def test_section_reactivation_does_not_bump_unchanged_version(self):
         sid=self.section['sectionId']
-        self.service.publish_course(self.cid,'teacher')
+        self.service.publish_course(self.cid,'demo-teacher')
         self.service.unpublish_course(self.cid)
         self.service.unpublish(sid)
-        self.service.publish(sid,'teacher')
+        self.service.publish(sid,'demo-teacher')
         self.assertEqual(self.service.get_course_tree(self.cid)['chapters'][0]['sections'][0]['publishedVersion'],1)
         self.service.unpublish(sid)
         self.service.update_section(sid,SectionPatch(title='下架期间修改'))
-        self.service.publish_course(self.cid,'teacher')
+        self.service.publish_course(self.cid,'demo-teacher')
         self.assertEqual(self.service.get_course_tree(self.cid)['chapters'][0]['sections'][0]['publishedVersion'],2)
 
     def test_http_catalog_roles_and_course_publication(self):

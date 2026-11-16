@@ -391,16 +391,17 @@ class LearningService:
                       '暂无有效必学视频' if not required else '包含暂不支持的必学类型' if not supported else '')
             roster_ids = sorted(set(roster or []))
             selected_ids = [s for s in roster_ids if only_student is None or s == only_student]
-            all_events = [dict(r) for r in c.execute('''SELECT e.event_id,s.student_id,s.video_id,s.section_id,
+            all_events = [dict(r) for r in c.execute('''SELECT e.event_id,s.student_id,s.video_id,s.section_id,s.session_id,s.opened_at,
                 f.source_event_id AS completion_event FROM learning_events e JOIN learning_sessions s USING(session_id)
                 LEFT JOIN learning_completions f ON f.source_event_id=e.event_id AND f.student_id=s.student_id
                 WHERE s.course_id=? AND s.source='course' ''',(course_id,))]
-            all_intervals = [dict(r) for r in c.execute('''SELECT s.student_id,s.section_id,i.start_ms,i.end_ms FROM learning_intervals i
+            all_intervals = [dict(r) for r in c.execute('''SELECT s.student_id,s.section_id,s.opened_at,i.start_ms,i.end_ms FROM learning_intervals i
                 JOIN learning_events e USING(event_id) JOIN learning_sessions s USING(session_id)
                 WHERE s.course_id=? AND s.source='course' ''',(course_id,))]
             names = {r['id']: r['name'] for r in c.execute("SELECT user_id AS id,name FROM users WHERE role='student'")}
             chapter_rows = [dict(r) for r in c.execute('SELECT chapter_id,title FROM chapters WHERE course_id=? ORDER BY sort_order,chapter_id',(course_id,))]
             section_rows = [dict(r) for r in c.execute('SELECT section_id,chapter_id,title FROM sections WHERE course_id=? ORDER BY chapter_id,sort_order,section_id',(course_id,))]
+        recent_cutoff = iso(self.now() - 7 * 86400000)
         scope_revision = digest({'course': course_id, 'version': context.get('courseVersion'), 'status': status,
                                  'required': sorted((r['section_id'],r['video_id']) for r in required)})
         items = []
@@ -461,10 +462,33 @@ class LearningService:
         for row in chapter_rows:
             sids = [s['section_id'] for s in section_rows if s['chapter_id'] == row['chapter_id']]
             chapters.append({'chapterId': row['chapter_id'], 'title': row['title'], **scope(sids)})
+        def section_detail(sid):
+            base = scope([sid])
+            req = [r for r in required if r['section_id'] == sid]
+            rows = [e for e in all_events if e['section_id'] == sid]
+            students = []
+            for student_id in roster_ids:
+                evs = [e for e in rows if e['student_id'] == student_id]
+                facts = {(e['section_id'], e['video_id']) for e in evs if e['completion_event']}
+                done = sum((r['section_id'], r['video_id']) in facts for r in req)
+                students.append({'studentId': student_id, 'name': names.get(student_id, student_id), 'started': bool(evs),
+                                 'studyDurationMs': union_duration([(r['start_ms'], r['end_ms']) for r in all_intervals
+                                                                    if r['student_id'] == student_id and r['section_id'] == sid]),
+                                 'recent7DurationMs': union_duration([(r['start_ms'], r['end_ms']) for r in all_intervals
+                                                                     if r['student_id'] == student_id and r['section_id'] == sid
+                                                                     and r.get('opened_at') and r['opened_at'] >= recent_cutoff]),
+                                 'completedRequiredItems': done if req else None,
+                                 'requiredItemCount': len(req) if req else None,
+                                 'completion': metric(done / len(req) if req else None, '暂无必学视频')})
+            dates = {e['opened_at'][:10] for e in rows if e.get('opened_at')}
+            last = max((e['opened_at'] for e in rows if e.get('opened_at')), default=None)
+            sessions = {e['session_id'] for e in rows if e.get('session_id')}
+            return {**base, 'activity': {'activeDays': len(dates), 'lastActiveAt': last, 'sessionCount': len(sessions)}, 'students': students}
+
         sections = []
         for row in section_rows:
             sections.append({'sectionId': row['section_id'], 'chapterId': row['chapter_id'], 'title': row['title'],
-                             **scope([row['section_id']])})
+                             **section_detail(row['section_id'])})
 
         return {'courseId': course_id, 'courseStatus': status, 'courseVersion': context.get('courseVersion'),
                 'scopeRevision': scope_revision, 'computedAt': iso(self.now()), 'ruleVersion': 'required-video-progress-v1',

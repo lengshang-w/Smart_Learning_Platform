@@ -7,7 +7,7 @@ import CourseMembers from '../components/CourseMembers.vue'
 import JoinRequests from '../components/JoinRequests.vue'
 import VideoResourcePicker from '../../resources/components/VideoResourcePicker.vue'
 
-const TABS = ['课程资源绑定', '班级与学生', '知识点与必学项']
+const TABS = ['课程资源绑定', '班级与学生']
 const route = useRoute()
 
 const courses = ref([])
@@ -25,7 +25,7 @@ const editor = ref(null)
 const editable = computed(() => tree.value && tree.value.status !== 'published')
 
 // create forms
-const newName = ref(''), newTeacher = ref('')
+const newName = ref(''), newCategoryId = ref(''), categories = ref([])
 const newChapterTitle = ref(''), newSectionTitle = ref(''), sectionChapterId = ref('')
 const showNewChapter = ref(false), showNewSection = ref(false)
 
@@ -59,6 +59,10 @@ async function loadPublished() {
   try { const data = await teachingRequest('/api/resources/published-videos?page=1&pageSize=100&keyword='); published.value = data.items || [] }
   catch { published.value = [] }
 }
+async function loadCategories() {
+  try { const data = await teachingRequest('/api/teacher/course-categories'); categories.value = data.items || [] }
+  catch { categories.value = [] }
+}
 async function loadTree() {
   if (!courseId.value) { tree.value = null; return }
   try { tree.value = await teachingRequest(`/api/teacher/courses/${courseId.value}/tree`) } catch (e) { error.value = e.message }
@@ -70,11 +74,11 @@ async function selectCourse(id) {
 }
 function selectSection(id) { sectionId.value = id; actionError.value = '' }
 async function createCourse() {
-  if (!newName.value.trim()) return
+  if (!newName.value.trim() || !newCategoryId.value) return
   actionBusy.value = true; actionError.value = ''
   try {
-    const course = await teachingRequest('/api/teacher/courses', { method: 'POST', body: { name: newName.value.trim(), teacher: newTeacher.value.trim() || null } })
-    newName.value = ''; newTeacher.value = ''
+    const course = await teachingRequest('/api/teacher/courses', { method: 'POST', body: { name: newName.value.trim(), categoryId: newCategoryId.value } })
+    newName.value = ''; newCategoryId.value = ''
     await loadCourses()
     await selectCourse(course.courseId)
   } catch (e) { actionError.value = e.message } finally { actionBusy.value = false }
@@ -220,7 +224,7 @@ async function changeCoursePublication() {
   } catch (e) { actionError.value = e.message } finally { actionBusy.value = false }
 }
 
-onMounted(async () => { await loadPublished(); await loadCourses() })
+onMounted(async () => { await loadPublished(); await loadCategories(); await loadCourses() })
 </script>
 
 <template>
@@ -236,8 +240,8 @@ onMounted(async () => { await loadPublished(); await loadCourses() })
       </label>
       <div class="new-course">
         <input v-model="newName" placeholder="课程名称" maxlength="128" />
-        <input v-model="newTeacher" placeholder="授课教师（可选）" maxlength="128" />
-        <button class="secondary-button" :disabled="!newName.trim() || actionBusy" @click="createCourse">新建课程</button>
+        <select v-model="newCategoryId"><option value="">先选择课程类别</option><option v-for="c in categories" :key="c.categoryId" :value="c.categoryId">{{ c.name }}</option></select>
+        <button class="secondary-button" :disabled="!newName.trim() || !newCategoryId || actionBusy" @click="createCourse">新建课程</button>
       </div>
     </section>
 
@@ -278,14 +282,13 @@ onMounted(async () => { await loadPublished(); await loadCourses() })
 
       <section class="panel binding-panel">
         <template v-if="selectedSection">
-          <div class="section-heading"><div><h2>{{ selectedSection.title }}</h2><p class="sub">状态：{{ statusLabel[selectedSection.status] }} · 发布版本 V{{ selectedSection.publishedVersion }}</p></div><div class="actions"><button v-if="editable && selectedSection.status !== 'published'" class="primary-button" :disabled="actionBusy" @click="publish">发布</button><button v-else-if="editable" class="secondary-button" :disabled="actionBusy" @click="unpublish">下架</button></div></div>
+          <div class="section-heading"><div><h2>{{ selectedSection.title }}</h2><p class="sub">状态：{{ statusLabel[selectedSection.status] }} · 发布版本 V{{ selectedSection.publishedVersion }}</p></div></div>
           <p v-if="actionError" role="alert" class="status-error">{{ actionError }}</p>
           <div class="binding-toolbar"><h3>小节资源</h3><div class="actions"><router-link class="secondary-button" :to="`/teacher/sections/${selectedSection.sectionId}/quiz`">查看测验</router-link><button class="secondary-button" :disabled="actionBusy || !editable" @click="openPicker">选择视频</button></div></div>
           <p v-if="!selectedSection.videoIds.length" class="empty-hint">尚未绑定视频。点击「选择视频」从正式视频库中选择。</p>
           <ul v-else class="video-list">
             <li v-for="videoId in selectedSection.videoIds" :key="videoId">
               <div class="video-info"><strong>{{ videoTitle(videoId) }}</strong><small>{{ formatTime(videoMeta(videoId)?.durationMs) }}</small></div>
-              <button class="text-link" :disabled="actionBusy" @click="openMapping(videoId)">{{ editable ? '配置知识点' : '查看知识点' }}</button>
               <label class="required-toggle"><input type="checkbox" :checked="selectedSection.requiredVideoIds.includes(videoId)" :disabled="actionBusy || !editable" @change="toggleRequired(videoId)" />必学</label>
               <button class="text-link danger" :disabled="actionBusy || !editable" @click="removeVideo(videoId)">移除</button>
             </li>
@@ -301,27 +304,6 @@ onMounted(async () => { await loadPublished(); await loadCourses() })
       <JoinRequests :course-id="courseId" @changed="rosterKey++" />
     </section>
 
-    <!-- 知识点与必学项 -->
-    <section v-else class="panel form-panel">
-      <div class="section-heading"><h2>课程知识点 · 修订 {{ knowledgeRevision }}</h2><button class="secondary-button" :disabled="actionBusy" @click="loadPoints">刷新知识点</button></div>
-      <p class="sub">本组正式知识点同时用于视频理解候选。确认新增后直接入库，无需发布课程；已创建的分析任务保留原快照。</p>
-      <form class="point-add-form" @submit.prevent="addPoint"><label>新增知识点<input v-model="newPointName" maxlength="128" required placeholder="输入知识点中文名称" :disabled="!courseId || actionBusy" /></label><button class="primary-button" :disabled="!courseId || !newPointName.trim() || actionBusy">确认新增</button></form>
-      <p v-if="actionError" role="alert" class="status-error">{{ actionError }}</p>
-      <p v-if="pointNotice" role="status" class="sub">{{ pointNotice }}</p>
-      <ol class="point-catalog"><li v-for="point in points" :key="point.pointId">{{ point.name }}</li></ol>
-      <p v-if="!points.length" class="sub">暂无课程知识点，请先新增。</p>
-    </section>
-
-    <dialog ref="mappingDialog" class="mapping-dialog" aria-labelledby="mapping-heading" @cancel="closeMapping" @close="mappingEditor = null">
-      <template v-if="mappingEditor"><h2 id="mapping-heading">视频知识点 · {{ mappingEditor.title }}</h2><p class="sub">仅关联当前课程的正式知识点，不影响其他课程。词库修订 {{ mappingEditor.revision ?? '—' }}。</p>
-        <p v-if="!editable" class="sub">课程已发布，需先下架才能修改映射。</p>
-        <p v-if="mappingEditor.loading" role="status">正在读取映射…</p><p v-if="mappingEditor.error" role="alert" class="status-error">{{ mappingEditor.error }}</p>
-        <label class="mapping-search">搜索知识点<input v-model="mappingEditor.query" placeholder="输入名称搜索" /></label>
-        <fieldset :disabled="mappingEditor.loading || mappingEditor.saving || !editable"><legend>选择知识点（已选 {{ mappingEditor.selected.length }} 项）</legend><div class="mapping-options"><label v-for="point in matchingPoints" :key="point.pointId"><input v-model="mappingEditor.selected" type="checkbox" :value="point.pointId" />{{ point.name }}</label><p v-if="!mappingEditor.loading && !matchingPoints.length">暂无匹配知识点。</p></div></fieldset>
-        <p class="sub">不限制为模型推荐的三项；请按视频实际内容选择。取消全部勾选并保存会清空本课程的映射。</p>
-        <div class="actions"><button class="secondary-button" :disabled="mappingEditor.saving" @click="closeMapping">关闭</button><button v-if="editable" class="primary-button" :disabled="mappingEditor.loading || mappingEditor.saving || !!mappingEditor.error" @click="saveMapping">{{ mappingEditor.saving ? '正在保存…' : '保存映射' }}</button></div>
-      </template>
-    </dialog>
     <VideoResourcePicker v-model="pickerOpen" :category-id="tree?.categoryId || ''" @confirm="receiveVideo" />
   </div>
 </template>
