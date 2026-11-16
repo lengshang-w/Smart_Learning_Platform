@@ -44,13 +44,13 @@ class MemberLifecycleTests(unittest.TestCase):
             with self.assertRaises(HTTPException):self.enrollment.add(self.cid,sid,'demo-teacher')
         first=self.enrollment.add(self.cid,'demo-student','demo-teacher')
         self.assertEqual(first,self.enrollment.add(self.cid,'demo-student','demo-teacher'))
-        self.assertEqual(self.enrollment.requests(self.cid)['items'],[])
+        self.assertEqual(self.enrollment.requests(self.cid,'demo-teacher')['items'],[])
         self.enrollment.remove(self.cid,'demo-student','demo-teacher',first['revision'])
         rid=self.enrollment.apply('demo-student',self.cid)['requestId']
         with self.assertRaises(HTTPException):self.enrollment.add(self.cid,'demo-student','demo-teacher')
         self.enrollment.add(self.cid,'demo-student','demo-teacher',2)
-        self.assertEqual(self.enrollment.requests(self.cid)['items'][0]['status'],'approved')
-        self.assertEqual(self.enrollment.requests(self.cid)['items'][0]['requestId'],rid)
+        self.assertEqual(self.enrollment.requests(self.cid,'demo-teacher')['items'][0]['status'],'approved')
+        self.assertEqual(self.enrollment.requests(self.cid,'demo-teacher')['items'][0]['requestId'],rid)
         with self.db.transaction() as c:c.execute("UPDATE users SET status='disabled' WHERE user_id='demo-student'")
         with self.assertRaises(HTTPException):self.enrollment.add(self.cid,'demo-student','demo-teacher')
 

@@ -58,9 +58,12 @@ class ChapterMigrationTests(unittest.TestCase):
 
     def test_required_flags_ignore_input_order_but_binding_order_is_preserved(self):
         self.db.initialize();service=TeachingService(self.db)
+        AuthService(self.db).initialize()
+        with self.db.transaction() as c:
+            c.execute("UPDATE courses SET teacher_id='demo-teacher' WHERE course_id='c'")
         seed_video(self.db,'formal-1',published=True);seed_video(self.db,'formal-2',published=True)
         service.bind_videos('s',['formal-1','formal-2'],['formal-2','formal-1'])
-        service.publish('s','teacher');service.unpublish('s')
+        service.publish('s','demo-teacher');service.unpublish('s')
         before=service.get_course_tree('c')['chapters'][0]['sections'][0]['publishedVersion']
         service.bind_videos('s',['formal-1','formal-2'],['formal-2','formal-1'])
         service.set_required_items('s',['formal-2','formal-1'])
@@ -73,6 +76,9 @@ class ChapterMigrationTests(unittest.TestCase):
         service=app.state.teaching_service
         with TestClient(app) as client:
             client.post('/api/auth/login',json=dict(username='teacher',password='Teacher123!',role='teacher'))
+            self.assertEqual(client.get('/api/teacher/courses/c/tree').status_code, 403)
+            with self.db.transaction() as c:
+                c.execute("UPDATE courses SET teacher_id='demo-teacher' WHERE course_id='c'")
             response=client.post('/api/teacher/courses/c/chapters',json=dict(title='Chapter 2',sortOrder=2))
             self.assertEqual(response.status_code,201)
             chapter=response.json()['chapterId']
@@ -118,6 +124,8 @@ class FormalPointTests(unittest.TestCase):
         publication=PublicationService(self.db)
         result=self.analysis.task(task['taskId'])['resultId'];publication.publish(result,'teacher',1)
         self.assertEqual(formal_points(publication.read_published(result)),[dict(id=point['pointId'],name=point['name'])])
+        self.assertEqual(self.teaching.video_points('demo-video-001', self.cid, 'teacher')['points'],
+                         [dict(id=point['pointId'], name=point['name'])])
         AuthService(self.db).initialize()
         learning=LearningService(self.db,publication,CourseTeachingGateway(self.teaching))
         session=learning.start('demo-student',SessionInput(requestKey='formal',videoId='demo-video-001'))

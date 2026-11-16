@@ -1,4 +1,5 @@
 import unittest
+import time
 from types import SimpleNamespace as NS
 from datetime import datetime,timedelta
 from fastapi.testclient import TestClient
@@ -23,6 +24,37 @@ class EnrollmentTests(unittest.TestCase):
     def login(self,client,role):
         self.assertEqual(client.post('/api/auth/login',json={'username':role,'password':role.capitalize()+'123!','role':role}).status_code,200)
 
+    def test_teacher_routes_require_course_ownership(self):
+        with TestClient(self.app) as client:
+            self.login(client, 'student')
+            request = client.post(f'/api/student/courses/{self.cid}/join-requests')
+            request_id = request.json()['requestId']
+            with self.db.transaction() as connection:
+                connection.execute("""INSERT INTO users (user_id,username,role,name,password_salt,password_hash,
+                    created_at_source,created_at,updated_at)
+                    SELECT 'other-teacher','other-teacher','teacher','其他教师',password_salt,password_hash,
+                    created_at_source,created_at,updated_at FROM users WHERE user_id='demo-teacher'""")
+            self.app.state.auth_service.sessions['other-session'] = ('other-teacher', time.monotonic() + 3600)
+            client.cookies.set('zhixue_session', 'other-session')
+            base = f'/api/teacher/courses/{self.cid}'
+            self.assertEqual(client.get('/api/teacher/courses').json()['items'], [])
+            for suffix in ('/tree', '/roster', '/members', '/join-requests'):
+                self.assertEqual(client.get(base + suffix).status_code, 403, suffix)
+            for suffix, data in (
+                ('/members', {'studentId': 'demo-student'}),
+                ('/members/demo-student/remove', {'revision': 1}),
+                (f'/join-requests/{request_id}', {'decision': 'approved'}),
+                (f'/join-requests/{request_id}', {'decision': 'rejected'}),
+            ):
+                self.assertEqual(client.post(base + suffix, json=data).status_code, 403, suffix)
+            self.assertEqual(client.post(f'/api/teacher/sections/{self.sid}/unpublish').status_code, 403)
+            client.cookies.delete('zhixue_session')
+            self.login(client, 'teacher')
+            requests = client.get(base + '/join-requests')
+            self.assertEqual(requests.status_code, 200, requests.text)
+            self.assertEqual(requests.json()['items'][0]['status'], 'pending')
+            self.assertEqual(client.post(base + f'/join-requests/{request_id}',
+                                         json={'decision': 'approved'}).status_code, 200)
     def test_join_approval_membership_progress_and_teacher_portrait(self):
         with TestClient(self.app) as c:
             self.login(c,'student')

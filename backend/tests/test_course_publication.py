@@ -26,6 +26,15 @@ class CoursePublicationTests(unittest.TestCase):
         seed_video(self.db, 'formal', published=True)
         self.service.bind_videos(self.section['sectionId'], ['formal'], ['formal'])
 
+    def test_new_binding_defaults_to_required_and_preserves_optional(self):
+        section_id = self.section['sectionId']
+        self.service.set_required_items(section_id, [], 'demo-teacher')
+        seed_video(self.db, 'second', published=True)
+        result = self.service.bind_videos(section_id, ['formal', 'second'], user_id='demo-teacher')
+        self.assertEqual(result['requiredVideoIds'], ['second'])
+        result = self.service.bind_videos(section_id, ['formal'], user_id='demo-teacher')
+        self.assertEqual(result['requiredVideoIds'], [])
+
     def test_publication_exposure_idempotence_and_withdrawal(self):
         self.assertEqual(self.service.student_courses()['items'], [])
         with self.assertRaises(TeachingError): self.service.student_tree(self.cid)

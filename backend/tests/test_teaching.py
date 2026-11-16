@@ -165,14 +165,15 @@ class TeachingTests(unittest.TestCase):
         self.service.publish(section['sectionId'], 'demo-teacher')
         self.assertEqual(self.gateway.get_required_items(course['courseId']), [{'kind': 'video', 'video_id': 'v-1', 'section_id': section['sectionId']}])
 
-    def test_points_and_video_mapping(self):
+    def test_course_vocabulary_and_unpublished_video_points(self):
         course = self.create_course()
         self.service.set_points(course['courseId'], [type('P', (), {'name': '梯度下降', 'sort_order': 1})(), type('P', (), {'name': '逆矩阵', 'sort_order': 2})()])
         points = self.service.list_points(course['courseId'])['points']
         self.assertEqual([p['name'] for p in points], ['梯度下降', '逆矩阵'])
-        seed_video(self.db, 'v-1', published=True)
-        self.service.set_video_points('v-1', [points[0]['pointId']], course['courseId'])
-        self.assertEqual(self.gateway.get_points('v-1'), [{'id': points[0]['pointId'], 'name': '梯度下降'}])
+        seed_video(self.db, 'v-1')
+        result = self.service.video_points('v-1', course['courseId'])
+        self.assertEqual(result['points'], [])
+        self.assertIn('暂无 C 端正式发布结果', result['reason'])
         self.assertEqual(self.gateway.get_points('unknown'), [])
 
     def test_http_auth_and_error_shape(self):

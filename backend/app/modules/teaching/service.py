@@ -5,6 +5,9 @@ import uuid
 from unicodedata import normalize
 
 from ...core.database import utc_now
+from ..resources.formal_points import formal_points
+from ..resources.publication import PublicationService
+from ..resources.uploads import UploadError
 from .errors import TeachingError
 
 
@@ -31,7 +34,7 @@ class TeachingService:
         course = course or connection.execute('SELECT teacher_id FROM courses WHERE course_id=?', (course_id,)).fetchone()
         if not course:
             raise TeachingError('COURSE_NOT_FOUND', '课程不存在', 404)
-        if course['teacher_id'] and course['teacher_id'] != user_id:
+        if course['teacher_id'] != user_id:
             raise TeachingError('COURSE_FORBIDDEN', '仅课程创建教师可操作', 403)
 
     def _swap_order(self, c, table, key, parent, row, order):
@@ -118,9 +121,9 @@ class TeachingService:
         self.publish_course(course_id, user_id)
         return self._publish_receipt(self._section_row(section_id))
 
-    def unpublish_section_course(self, section_id):
+    def unpublish_section_course(self, section_id, user_id=None):
         course_id = self._section_course_id(section_id)
-        self.unpublish_course(course_id)
+        self.unpublish_course(course_id, user_id)
         return self._section_summary(self._section_row(section_id))
 
     # Backward-compatible aliases for the retired section-level publish API.
@@ -149,11 +152,13 @@ class TeachingService:
 
     # -- courses -----------------------------------------------------------
 
-    def list_courses(self):
+    def list_courses(self, user_id=None):
         with self.db.connection() as c:
+            where = 'WHERE c.teacher_id=?' if user_id is not None else ''
             rows = c.execute('''SELECT c.*, t.name AS teacher_name FROM courses c
                 LEFT JOIN users t ON t.user_id=c.teacher_id
-                ORDER BY c.created_at, c.course_id''').fetchall()
+                ''' + where + ' ORDER BY c.created_at, c.course_id',
+                (user_id,) if user_id is not None else ()).fetchall()
         return [self._course_summary(row, row['teacher_name']) for row in rows]
 
     def create_course(self, data, user_id):
@@ -182,12 +187,13 @@ class TeachingService:
                 LEFT JOIN users t ON t.user_id=c.teacher_id WHERE c.course_id=?''', (course_id,)).fetchone()
         return self._course_summary(row, row['teacher_name'])
 
-    def get_course_tree(self, course_id):
+    def get_course_tree(self, course_id, user_id=None):
         with self.db.connection() as c:
             course = c.execute('''SELECT c.*, t.name AS teacher_name FROM courses c
                 LEFT JOIN users t ON t.user_id=c.teacher_id WHERE c.course_id=?''', (course_id,)).fetchone()
             if not course:
                 raise TeachingError('COURSE_NOT_FOUND', '课程不存在', 404)
+            self._require_owner(c, course_id, user_id, course)
             chapters = c.execute('SELECT * FROM chapters WHERE course_id=? ORDER BY sort_order, chapter_id', (course_id,)).fetchall()
             sections = c.execute('SELECT * FROM teaching_sections WHERE course_id=? ORDER BY chapter_id, sort_order, section_id', (course_id,)).fetchall()
         by_chapter = {}
@@ -270,17 +276,22 @@ class TeachingService:
 
     # -- binding -----------------------------------------------------------
 
-    def bind_videos(self, section_id, video_ids, required_video_ids, user_id=None):
-        required_video_ids = list(dict.fromkeys(required_video_ids))
+    def bind_videos(self, section_id, video_ids, required_video_ids=None, user_id=None):
         with self.db.transaction() as c:
             section = c.execute('SELECT * FROM teaching_sections WHERE section_id=?', (section_id,)).fetchone()
             if not section:
                 raise TeachingError('SECTION_NOT_FOUND', '小节不存在', 404)
             self._editable(c, section['course_id'], user_id)
+            bound_ids = json.loads(section['video_ids_json'])
+            previous_required = set(json.loads(section['required_video_ids_json']))
+            if required_video_ids is None:
+                previously_bound = set(bound_ids)
+                required_video_ids = [vid for vid in video_ids if vid not in previously_bound or vid in previous_required]
+            required_video_ids = list(dict.fromkeys(required_video_ids))
             self._validate_videos(c, video_ids, required_video_ids, section['course_id'])
             video_ids = list(dict.fromkeys(video_ids))
             revision = section['revision']
-            changed = video_ids != json.loads(section['video_ids_json']) or set(required_video_ids) != set(json.loads(section['required_video_ids_json']))
+            changed = video_ids != bound_ids or set(required_video_ids) != previous_required
             if changed and revision > 0:
                 revision += 1
             c.execute('DELETE FROM section_videos WHERE section_id=?', (section_id,))
@@ -339,8 +350,9 @@ class TeachingService:
             return None
         return json.loads(row['student_ids_json'])
 
-    def roster_detail(self, course_id):
+    def roster_detail(self, course_id, user_id=None):
         with self.db.connection() as c:
+            self._require_owner(c, course_id, user_id)
             row = c.execute('SELECT * FROM course_rosters WHERE course_id=?', (course_id,)).fetchone()
         if not row:
             return {'courseId': course_id, 'studentIds': None, 'configured': False}
@@ -455,8 +467,9 @@ class TeachingService:
         category = c.execute('SELECT * FROM course_categories WHERE category_id=?', (course['category_id'],)).fetchone()
         return 'category_id', category['category_id'], category
 
-    def list_points(self, course_id):
+    def list_points(self, course_id, user_id=None):
         with self.db.connection() as c:
+            self._require_owner(c, course_id, user_id)
             column, scope_id, scope = self._point_scope(c, course_id)
             rows = c.execute(f'SELECT * FROM knowledge_points WHERE {column}=? ORDER BY sort_order, point_id', (scope_id,)).fetchall()
         return {'courseId': course_id, 'knowledgeRevision': scope['knowledge_revision'], 'points': [{'pointId': r['point_id'], 'name': r['name'], 'sortOrder': r['sort_order']} for r in rows]}
@@ -469,13 +482,15 @@ class TeachingService:
             column, scope_id, scope = self._point_scope(c, course_id)
             if column == 'category_id':
                 return self._append_category_point(c, scope, name, user_id)
+            self._require_owner(c, course_id, user_id)
             point = self._insert_point(c, column, scope_id, name)
             c.execute('UPDATE courses SET knowledge_revision=knowledge_revision+1 WHERE course_id=?', (course_id,))
         return point
 
-    def set_points(self, course_id, points):
+    def set_points(self, course_id, points, user_id=None):
         now = utc_now()
         with self.db.transaction() as c:
+            self._require_owner(c, course_id, user_id)
             column, _, _ = self._point_scope(c, course_id)
             if column == 'category_id':
                 raise TeachingError('CATEGORY_POINTS_APPEND_ONLY', '类别知识点集只允许逐条新增', 409)
@@ -525,41 +540,37 @@ class TeachingService:
             if set(json.loads(section['video_ids_json'])) & set(video_ids):
                 c.execute('UPDATE sections SET revision=revision+1,updated_at=? WHERE section_id=?', (utc_now(),section['section_id']))
 
-    def video_points(self, video_id, course_id):
+    def video_points(self, video_id, course_id, user_id=None):
         with self.db.connection() as c:
-            _, _, scope = self._point_scope(c, course_id)
-            if not c.execute('SELECT 1 FROM videos WHERE video_id=?',(video_id,)).fetchone():
-                raise TeachingError('VIDEO_NOT_FOUND','视频不存在',404)
-        return {'videoId':video_id,'courseId':course_id,'knowledgeRevision':scope['knowledge_revision'],
-                'points':self.points_for_video(video_id,course_id)}
-
-    def set_video_points(self, video_id, point_ids, course_id):
-        point_ids = list(dict.fromkeys(point_ids))
-        with self.db.transaction() as c:
-            self._editable(c,course_id)
-            if not c.execute('SELECT 1 FROM videos WHERE video_id=?', (video_id,)).fetchone():
+            self._require_owner(c, course_id, user_id)
+            column, scope_id, scope = self._point_scope(c, course_id)
+            video = c.execute('SELECT category_id FROM videos WHERE video_id=?', (video_id,)).fetchone()
+            if not video:
                 raise TeachingError('VIDEO_NOT_FOUND', '视频不存在', 404)
-            column, scope_id, _ = self._point_scope(c, course_id)
-            valid = {r['point_id'] for r in c.execute(f'SELECT point_id FROM knowledge_points WHERE {column}=?',(scope_id,))}
-            if any(pid not in valid for pid in point_ids):
-                raise TeachingError('POINT_NOT_FOUND', '知识点不存在或不属于当前课程', 404)
-            old = {r['point_id'] for r in c.execute(f'SELECT vp.point_id FROM video_points vp JOIN knowledge_points p USING(point_id) WHERE vp.video_id=? AND p.{column}=?',(video_id,scope_id))}
-            if old != set(point_ids):
-                c.execute(f'DELETE FROM video_points WHERE video_id=? AND point_id IN (SELECT point_id FROM knowledge_points WHERE {column}=?)',(video_id,scope_id))
-                c.executemany('INSERT INTO video_points (video_id,point_id) VALUES (?,?)', [(video_id,pid) for pid in point_ids])
-                self._bump_mapping_sections(c,course_id,{video_id})
-        return self.video_points(video_id,course_id)
+            if column == 'category_id' and video['category_id'] != scope_id:
+                raise TeachingError('RESOURCE_CATEGORY_MISMATCH', '视频与课程必须属于同一类别', 409)
+        return {'videoId': video_id, 'courseId': course_id, 'knowledgeRevision': scope['knowledge_revision'],
+                **self._published_video_points(video_id)}
 
     def points_for_video(self, video_id, course_id=None):
+        if course_id is not None:
+            return self.video_points(video_id, course_id)['points']
+        return self._published_video_points(video_id)['points']
+
+    def _published_video_points(self, video_id):
         with self.db.connection() as c:
-            query = 'SELECT p.point_id,p.name FROM video_points vp JOIN knowledge_points p USING(point_id) WHERE vp.video_id=?'
-            params = (video_id,)
-            if course_id:
-                column, scope_id, _ = self._point_scope(c, course_id)
-                query += f' AND p.{column}=?'
-                params += (scope_id,)
-            rows = c.execute(query + ' ORDER BY p.category_id,p.course_id,p.sort_order,p.point_id', params).fetchall()
-        return [{'id': r['point_id'], 'name': r['name']} for r in rows]
+            result = c.execute("""SELECT result_id FROM video_understandings
+                WHERE video_id=? AND review_status='published'""", (video_id,)).fetchone()
+        if result is None:
+            return {'points': [], 'reason': '视频暂无 C 端正式发布结果'}
+        try:
+            payload = PublicationService(self.db).read_published(result['result_id'])
+            if 'video_knowledge_point_ids' not in payload:
+                return {'points': [], 'reason': '正式发布文件缺少整视频知识点 ID 字段，请核对 C 端发布版本'}
+            points = formal_points(payload)
+        except UploadError as error:
+            return {'points': [], 'reason': error.message}
+        return {'points': points, 'reason': None if points else '正式发布结果暂无可用的整视频知识点'}
 
     # -- gateway (A reads through here) ------------------------------------
 

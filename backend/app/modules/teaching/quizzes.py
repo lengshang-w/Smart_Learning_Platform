@@ -66,7 +66,7 @@ class QuizService:
             JOIN courses co ON co.course_id=s.course_id WHERE s.section_id=?''', (section_id,)).fetchone()
         if not row:
             raise TeachingError('SECTION_NOT_FOUND', '小节不存在', 404)
-        if row['teacher_id'] and row['teacher_id'] != user_id:
+        if row['teacher_id'] != user_id:
             raise TeachingError('COURSE_FORBIDDEN', '只能管理自己教授课程的测验', 403)
         return row
 

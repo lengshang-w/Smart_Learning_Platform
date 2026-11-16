@@ -41,7 +41,7 @@ class SectionPatch(Input):
 
 class VideoBindingInput(Input):
     video_ids: list[str] = Field(alias='videoIds', max_length=200)
-    required_video_ids: list[str] = Field(default_factory=list, alias='requiredVideoIds', max_length=200)
+    required_video_ids: list[str] | None = Field(default=None, alias='requiredVideoIds', max_length=200)
 
 
 class RequiredItemsInput(Input):
@@ -59,11 +59,6 @@ class PointSpec(Input):
 
 class PointsInput(Input):
     points: list[PointSpec] = Field(max_length=1000)
-
-
-class VideoPointsInput(Input):
-    course_id: str = Field(alias='courseId', min_length=1, max_length=128)
-    point_ids: list[str] = Field(alias='pointIds', max_length=1000)
 
 
 class PointCreate(Input):

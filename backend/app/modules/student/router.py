@@ -256,7 +256,7 @@ def apply_course(course_id: str, request: Request, user=Depends(student)):
 
 @router.get('/api/teacher/courses/{course_id}/join-requests')
 def join_requests(course_id: str, request: Request, user=Depends(teacher)):
-    return enrollment(request).requests(course_id)
+    return enrollment(request).requests(course_id, user['id'])
 
 
 @router.post('/api/teacher/courses/{course_id}/join-requests/{request_id}')
@@ -281,7 +281,7 @@ def leave_course(course_id: str, data: MembershipVersion, request: Request, user
 
 @router.get('/api/teacher/courses/{course_id}/members')
 def course_members(course_id: str, request: Request, user=Depends(teacher)):
-    return enrollment(request).members(course_id)
+    return enrollment(request).members(course_id, user['id'])
 
 
 @router.post('/api/teacher/courses/{course_id}/members')

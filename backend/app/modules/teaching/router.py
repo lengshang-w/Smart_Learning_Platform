@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends, Request, Query
 
 from ...core.auth import require_roles
 from .models import (CourseInput, CoursePatch, ChapterInput, ChapterPatch, SectionInput, SectionPatch,
-                     VideoBindingInput, RequiredItemsInput, RosterInput, PointsInput, VideoPointsInput, PointCreate,
+                     VideoBindingInput, RequiredItemsInput, RosterInput, PointsInput, PointCreate,
                      CategoryCreate, KnowledgeSetCreate, QuizAppendInput)
 
 router = APIRouter(prefix='/api/teacher', tags=['teaching'])
@@ -66,7 +66,7 @@ def append_category_point(category_id: str, data: PointCreate, request: Request,
 
 @router.get('/courses')
 def list_courses(request: Request, user=Depends(teacher)):
-    return {'items': service(request).list_courses()}
+    return {'items': service(request).list_courses(user['id'])}
 
 
 @router.post('/courses', status_code=201)
@@ -76,7 +76,7 @@ def create_course(data: CourseInput, request: Request, user=Depends(teacher)):
 
 @router.get('/courses/{course_id}/tree')
 def course_tree(course_id: str, request: Request, user=Depends(teacher)):
-    return service(request).get_course_tree(course_id)
+    return service(request).get_course_tree(course_id, user['id'])
 
 
 @router.patch('/courses/{course_id}')
@@ -123,7 +123,7 @@ def publish(section_id: str, request: Request, user=Depends(teacher)):
 @router.post('/sections/{section_id}/unpublish')
 def unpublish(section_id: str, request: Request, user=Depends(teacher)):
     """Legacy alias: sections have no independent publish state; unpublishes the owning course."""
-    return service(request).unpublish_section_course(section_id)
+    return service(request).unpublish_section_course(section_id, user['id'])
 
 
 @router.put('/courses/{course_id}/roster')
@@ -133,22 +133,17 @@ def set_roster(course_id: str, data: RosterInput, request: Request, user=Depends
 
 @router.get('/courses/{course_id}/roster')
 def roster(course_id: str, request: Request, user=Depends(teacher)):
-    return service(request).roster_detail(course_id)
+    return service(request).roster_detail(course_id, user['id'])
 
 
 @router.get('/courses/{course_id}/points')
 def points(course_id: str, request: Request, user=Depends(teacher)):
-    return service(request).list_points(course_id)
+    return service(request).list_points(course_id, user['id'])
 
 
 @router.put('/courses/{course_id}/points')
 def set_points(course_id: str, data: PointsInput, request: Request, user=Depends(teacher)):
-    return service(request).set_points(course_id, data.points)
-
-
-@router.put('/videos/{video_id}/points')
-def set_video_points(video_id: str, data: VideoPointsInput, request: Request, user=Depends(teacher)):
-    return service(request).set_video_points(video_id, data.point_ids, data.course_id)
+    return service(request).set_points(course_id, data.points, user['id'])
 
 
 @router.post('/courses/{course_id}/publish')
@@ -168,4 +163,4 @@ def add_point(course_id: str, data: PointCreate, request: Request, user=Depends(
 
 @router.get('/videos/{video_id}/points')
 def video_points(video_id: str, request: Request, courseId: str = Query(min_length=1, max_length=128), user=Depends(teacher)):
-    return service(request).video_points(video_id, courseId)
+    return service(request).video_points(video_id, courseId, user['id'])

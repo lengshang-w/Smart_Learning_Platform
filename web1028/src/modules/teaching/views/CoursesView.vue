@@ -19,8 +19,7 @@ const tab = ref(TABS[0])
 const loading = ref(false), error = ref('')
 const actionBusy = ref(false), actionError = ref('')
 const pickerOpen = ref(false)
-const knowledgeRevision = ref(0), mappingDialog = ref(null), mappingEditor = ref(null)
-const matchingPoints = computed(() => (mappingEditor.value?.points || []).filter(p => p.name.includes(mappingEditor.value.query.trim())))
+const pointsDialog = ref(null), publishedPoints = ref(null)
 const editor = ref(null)
 const editable = computed(() => tree.value && tree.value.status !== 'published')
 
@@ -31,9 +30,6 @@ const showNewChapter = ref(false), showNewSection = ref(false)
 
 // roster tab
 const rosterKey = ref(0)
-
-// points tab
-const points = ref([]), pointsText = ref(''), newPointName = ref(''), pointNotice = ref('')
 
 const selectedSection = computed(() => {
   if (!tree.value || !sectionId.value) return null
@@ -68,9 +64,8 @@ async function loadTree() {
   try { tree.value = await teachingRequest(`/api/teacher/courses/${courseId.value}/tree`) } catch (e) { error.value = e.message }
 }
 async function selectCourse(id) {
-  courseId.value = id; sectionId.value = ''; tree.value = null; newPointName.value = ''; pointNotice.value = ''
+  courseId.value = id; sectionId.value = ''; tree.value = null
   await loadTree()
-  await loadPoints()
 }
 function selectSection(id) { sectionId.value = id; actionError.value = '' }
 async function createCourse() {
@@ -107,20 +102,19 @@ async function createSection() {
 }
 function openPicker() { pickerOpen.value = true }
 async function receiveVideo(video) {
-  if (!selectedSection.value) return
+  if (!selectedSection.value || selectedSection.value.videoIds.includes(video.videoId)) return
   const videoIds = [...selectedSection.value.videoIds, video.videoId]
-  await saveVideos(videoIds, selectedSection.value.requiredVideoIds)
+  await saveVideos(videoIds)
 }
 async function removeVideo(videoId) {
   if (!selectedSection.value) return
   const videoIds = selectedSection.value.videoIds.filter(id => id !== videoId)
-  const required = selectedSection.value.requiredVideoIds.filter(id => id !== videoId)
-  await saveVideos(videoIds, required)
+  await saveVideos(videoIds)
 }
-async function saveVideos(videoIds, requiredVideoIds) {
+async function saveVideos(videoIds) {
   actionBusy.value = true; actionError.value = ''
   try {
-    await teachingRequest(`/api/teacher/sections/${sectionId.value}/videos`, { method: 'PUT', body: { videoIds, requiredVideoIds } })
+    await teachingRequest(`/api/teacher/sections/${sectionId.value}/videos`, { method: 'PUT', body: { videoIds } })
     await loadTree()
   } catch (e) { actionError.value = e.message } finally { actionBusy.value = false }
 }
@@ -135,69 +129,22 @@ async function toggleRequired(videoId) {
     await loadTree()
   } catch (e) { actionError.value = e.message } finally { actionBusy.value = false }
 }
-async function publish() {
-  actionBusy.value = true; actionError.value = ''
+async function viewPublishedPoints(videoId) {
+  const course = encodeURIComponent(courseId.value)
+  const video = encodeURIComponent(videoId)
+  publishedPoints.value = { title: videoTitle(videoId), loading: true, points: [], reason: '' }
+  const detail = publishedPoints.value
+  await nextTick()
+  pointsDialog.value.showModal()
   try {
-    await teachingRequest(`/api/teacher/sections/${sectionId.value}/publish`, { method: 'POST' })
-    await loadTree()
-  } catch (e) { actionError.value = e.message } finally { actionBusy.value = false }
-}
-async function unpublish() {
-  actionBusy.value = true; actionError.value = ''
-  try {
-    await teachingRequest(`/api/teacher/sections/${sectionId.value}/unpublish`, { method: 'POST' })
-    await loadTree()
-  } catch (e) { actionError.value = e.message } finally { actionBusy.value = false }
-}
-async function loadPoints() {
-  if (!courseId.value) { points.value = []; pointsText.value = ''; return }
-  try {
-    const data = await teachingRequest(`/api/teacher/courses/${courseId.value}/points`)
-    points.value = data.points || []
-    knowledgeRevision.value = data.knowledgeRevision
-    pointsText.value = points.value.map(p => p.name).join('\n')
-  } catch { points.value = []; pointsText.value = '' }
-}
-async function addPoint() {
-  if (!courseId.value || !newPointName.value.trim() || actionBusy.value) return
-  actionBusy.value = true; actionError.value = ''; pointNotice.value = ''
-  try {
-    await teachingRequest(`/api/teacher/courses/${courseId.value}/points`, { method: 'POST', body: { name: newPointName.value.trim() } })
-    newPointName.value = ''
-    await loadPoints()
-    pointNotice.value = '知识点已入库，视频理解的新分析任务将使用最新词表。'
-  } catch (e) { actionError.value = e.message } finally { actionBusy.value = false }
-}
-
-async function openMapping(videoId) {
-  mappingEditor.value = { videoId, courseId: courseId.value, title: videoTitle(videoId), points: [], selected: [], query: '', loading: true, saving: false, error: '' }
-  const editor = mappingEditor.value
-  await nextTick(); mappingDialog.value.showModal()
-  try {
-    const [catalog, saved] = await Promise.all([
-      teachingRequest(`/api/teacher/courses/${editor.courseId}/points`),
-      teachingRequest(`/api/teacher/videos/${videoId}/points?courseId=${encodeURIComponent(editor.courseId)}`),
-    ])
-    if (mappingEditor.value !== editor) return
-    editor.points = catalog.points
-    editor.selected = saved.points.map(p => p.id)
-    editor.revision = catalog.knowledgeRevision
-  } catch (e) { if (mappingEditor.value === editor) editor.error = e.message }
-  finally { if (mappingEditor.value === editor) editor.loading = false }
-}
-async function saveMapping() {
-  const editor = mappingEditor.value
-  if (!editor || editor.loading || editor.saving || !editable.value || editor.error) return
-  editor.saving = true
-  try {
-    await teachingRequest(`/api/teacher/videos/${editor.videoId}/points`, { method: 'PUT', body: { courseId: editor.courseId, pointIds: editor.selected } })
-    mappingDialog.value.close()
-    await loadTree()
-  } catch (e) { editor.error = e.message } finally { editor.saving = false }
-}
-function closeMapping(event) {
-  if (mappingEditor.value?.saving) { event?.preventDefault(); return }
-  mappingDialog.value.close()
+    const result = await teachingRequest(`/api/teacher/videos/${video}/points?courseId=${course}`)
+    detail.points = result.points
+    detail.reason = result.reason
+  } catch (error) {
+    detail.reason = error.message
+  } finally {
+    detail.loading = false
+  }
 }
 
 function editItem(kind, item) {
@@ -289,7 +236,8 @@ onMounted(async () => { await loadPublished(); await loadCategories(); await loa
           <ul v-else class="video-list">
             <li v-for="videoId in selectedSection.videoIds" :key="videoId">
               <div class="video-info"><strong>{{ videoTitle(videoId) }}</strong><small>{{ formatTime(videoMeta(videoId)?.durationMs) }}</small></div>
-              <label class="required-toggle"><input type="checkbox" :checked="selectedSection.requiredVideoIds.includes(videoId)" :disabled="actionBusy || !editable" @change="toggleRequired(videoId)" />必学</label>
+              <button class="text-link" @click="viewPublishedPoints(videoId)">查看正式知识点</button>
+              <label class="required-toggle"><input type="checkbox" :checked="selectedSection.requiredVideoIds.includes(videoId)" :disabled="actionBusy || !editable" @change="toggleRequired(videoId)" />{{ selectedSection.requiredVideoIds.includes(videoId) ? '必学' : '选学' }}</label>
               <button class="text-link danger" :disabled="actionBusy || !editable" @click="removeVideo(videoId)">移除</button>
             </li>
           </ul>
@@ -304,12 +252,27 @@ onMounted(async () => { await loadPublished(); await loadCategories(); await loa
       <JoinRequests :course-id="courseId" @changed="rosterKey++" />
     </section>
 
+    <dialog ref="pointsDialog" class="points-dialog" aria-labelledby="published-points-heading">
+      <template v-if="publishedPoints">
+        <h2 id="published-points-heading">{{ publishedPoints.title }} · 正式知识点</h2>
+        <p v-if="publishedPoints.loading" role="status">正在读取正式发布结果…</p>
+        <ul v-else-if="publishedPoints.points.length">
+          <li v-for="point in publishedPoints.points" :key="point.id">{{ point.name }}</li>
+        </ul>
+        <p v-else role="status">{{ publishedPoints.reason }}</p>
+      </template>
+      <form method="dialog"><button class="secondary-button">关闭</button></form>
+    </dialog>
     <VideoResourcePicker v-model="pickerOpen" :category-id="tree?.categoryId || ''" @confirm="receiveVideo" />
   </div>
 </template>
 
 <style scoped>
-.mapping-dialog{border:1px solid var(--line);border-radius:16px;padding:24px;width:min(680px,calc(100vw - 40px));max-height:85vh;overflow:auto;color:var(--ink)}.mapping-dialog::backdrop{background:rgba(20,30,50,.35)}.mapping-dialog h2{font-size:18px;margin-top:0}.mapping-search{display:grid;gap:8px;font-size:13px;margin:16px 0}.mapping-search input{padding:10px;border:1px solid var(--line);border-radius:8px;font:inherit}.mapping-dialog fieldset{border:1px solid var(--line);border-radius:8px;padding:12px}.mapping-dialog legend{font-size:13px}.mapping-options{display:grid;gap:12px;max-height:320px;overflow:auto}.mapping-options label{display:flex;gap:10px;align-items:start;font-size:14px;line-height:1.6}
+.points-dialog{border:1px solid var(--line);border-radius:16px;padding:24px;width:min(560px,calc(100vw - 40px));color:var(--ink)}
+.points-dialog::backdrop{background:rgba(20,30,50,.35)}
+.points-dialog h2{font-size:18px;margin-top:0}
+.points-dialog form{margin-top:16px}
+
 .point-add-form{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin:20px 0}.point-add-form label{display:grid;gap:8px;flex:1;min-width:180px;font-size:13px}.point-add-form input{padding:10px 12px;border:1px solid var(--line);border-radius:8px;font:inherit}.point-catalog{padding-left:26px;columns:2;column-gap:32px}.point-catalog li{padding:8px 4px;break-inside:avoid;font-size:14px;line-height:1.6}@media(max-width:700px){.point-catalog{columns:1}}
 .course-publication{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:20px;margin-bottom:16px}.course-publication p{font-size:12px;color:var(--muted);margin:8px 0 0}.course-publication>div{margin-right:auto}.edit-form{display:flex;align-items:end;flex-wrap:wrap;gap:12px;padding:20px;margin-bottom:16px}.edit-form label{display:grid;gap:8px;font-size:13px}.edit-form input{padding:10px;border:1px solid var(--line);border-radius:8px;font:inherit}
 .course-bar { padding: 16px 20px; display: flex; gap: 20px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 18px; }
