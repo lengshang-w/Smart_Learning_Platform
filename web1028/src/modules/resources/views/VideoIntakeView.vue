@@ -9,6 +9,8 @@ const analysisConfig = ref(null), tasks = ref([]), taskPage = ref(1), taskTotal 
 const categories = ref([]), categoryId = ref(''), categoryLoading = ref(true), categoryError = ref('')
 const candidatePool = computed(() => analysisConfig.value?.pools[0])
 const analysisBusy = ref(false), draft = ref(null)
+const draftAnalysisActive = computed(() => !!draft.value && tasks.value.some(task =>
+  task.videoId === draft.value.videoId && ['queued', 'running'].includes(task.status)))
 const requestKeys = new Map()
 let categoryGeneration = 0
 let polling = false
@@ -108,7 +110,27 @@ async function movePage(offset) { page.value += offset; await refresh() }
 async function refreshTasks() {
   const targetPage = taskPage.value
   const list = await request(`/analysis-tasks?page=${targetPage}&pageSize=10`)
-  if (taskPage.value === targetPage) { tasks.value = list.items; taskTotal.value = list.total }
+  if (taskPage.value === targetPage) {
+    tasks.value = list.items; taskTotal.value = list.total
+    if (draft.value) {
+      const replacement = list.items.find(task => task.videoId === draft.value.videoId && task.resultId && task.resultId !== draft.value.resultId)
+      if (replacement) draft.value = { resultId: replacement.resultId, videoId: replacement.videoId }
+    }
+  }
+}
+async function reanalyze(videoId) {
+  if (!categoryId.value || analysisBusy.value) return
+  if (!window.confirm('重新理解会再次请求模型，可能产生费用。新结果校验成功后将替换当前待审核草稿，继续？')) return
+  analysisBusy.value = true
+  if (!requestKeys.has(videoId)) requestKeys.set(videoId, crypto.randomUUID())
+  try {
+    await request(`/videos/${videoId}/analysis-tasks`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ requestKey: requestKeys.get(videoId), categoryId: categoryId.value }) })
+    requestKeys.delete(videoId); taskPage.value = 1
+    message.value = '重新理解任务已创建。原草稿会保留到新结果校验成功。'
+    await Promise.all([refreshTasks(), refreshVideos()])
+  } catch (error) { reportError(error) }
+  finally { analysisBusy.value = false }
 }
 async function analyze(video) {
   if (!categoryId.value || !candidatePool.value || !video.canAnalyze) return
@@ -216,10 +238,11 @@ onBeforeUnmount(() => { categoryGeneration += 1; clearInterval(taskTimer) })
       <div class="section-title"><h2>分析任务</h2><button class="secondary-button" @click="refreshTasks().catch(reportError)">刷新</button></div>
       <p>任务串行执行，每 3 秒更新状态。仅对限流或服务暂不可用有限重试；超时、断流和截断不自动重试。</p>
       <p v-if="!tasks.length">暂无分析任务</p>
-      <div v-for="task in tasks" :key="task.taskId" class="record"><div><strong>{{ task.title }} · {{ taskLabel(task.status) }}</strong><p>{{ task.calls.length }} 次模型请求<span v-if="task.errorMessage"> · {{ task.errorMessage }}</span></p><p v-for="call in task.calls" :key="call.callId">第 {{ call.callNo }} 次 · {{ callLabel(call.status) }}<span v-if="call.elapsedMs != null"> · {{ (call.elapsedMs / 1000).toFixed(1) }} 秒</span><span v-if="call.usage?.total_tokens != null"> · {{ call.usage.total_tokens }} tokens</span></p></div><div><button v-if="task.resultId" @click="showDraft(task)">播放核对与审核</button><template v-if="['failed', 'interrupted'].includes(task.status)"><button :disabled="analysisBusy" @click="taskAction(task, 'reparse')">重新解析已有响应</button><button :disabled="analysisBusy" @click="taskAction(task, 'retry')">重新请求模型</button></template></div></div>
+      <div v-for="task in tasks" :key="task.taskId" class="record"><div><strong>{{ task.title }} · {{ task.status === 'succeeded' && !task.resultId ? '历史理解已被替换' : taskLabel(task.status) }}</strong><p>{{ task.calls.length }} 次模型请求<span v-if="task.errorMessage"> · {{ task.errorMessage }}</span></p><p v-for="call in task.calls" :key="call.callId">第 {{ call.callNo }} 次 · {{ callLabel(call.status) }}<span v-if="call.elapsedMs != null"> · {{ (call.elapsedMs / 1000).toFixed(1) }} 秒</span><span v-if="call.usage?.total_tokens != null"> · {{ call.usage.total_tokens }} tokens</span></p></div><div><button v-if="task.resultId" @click="showDraft(task)">播放核对与审核</button><template v-if="['failed', 'interrupted'].includes(task.status)"><button :disabled="analysisBusy" @click="taskAction(task, 'reparse')">重新解析已有响应</button><button :disabled="analysisBusy" @click="taskAction(task, 'retry')">重新请求模型</button></template></div></div>
       <div class="pagination"><button :disabled="taskPage <= 1" @click="taskMove(-1)">上一页</button><span>第 {{ taskPage }} 页 · 共 {{ taskTotal }} 条</span><button :disabled="taskPage * 10 >= taskTotal" @click="taskMove(1)">下一页</button></div>
     </section>
-    <VideoReviewPanel v-if="draft" :key="draft.resultId" :result-id="draft.resultId" :category-id="categoryId" @changed="reviewChanged" />
+    <VideoReviewPanel v-if="draft" :key="draft.resultId" :result-id="draft.resultId" :category-id="categoryId"
+      :analysis-active="draftAnalysisActive" :reanalyzing="analysisBusy" @changed="reviewChanged" @reanalyze="reanalyze" />
     </div>
   </div>
 </template>

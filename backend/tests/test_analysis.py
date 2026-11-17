@@ -116,17 +116,59 @@ class AnalysisTests(unittest.TestCase):
             self.assertNotIn('https://', request.split('prompt')[0])
             self.assertEqual(c.execute('SELECT previous_task_id FROM video_analysis_tasks').fetchone()[0], None)
 
-    def test_idempotency_and_existing_understanding_prevent_new_tasks(self):
+    def test_successful_draft_can_be_reanalyzed_and_replaced(self):
         task_id = self.create()
         self.assertEqual(self.create(), task_id)
         with self.assertRaises(UploadError): self.create('different')
         self.service.process_one()
-        with self.assertRaises(UploadError): self.create('new')
-        with self.assertRaises(UploadError) as error:
-            self.create('new-confirmed', confirm_reanalysis=True)
-        self.assertEqual(error.exception.code, 'VIDEO_HAS_UNDERSTANDING')
+        old_result_id = self.service.task(task_id)['resultId']
+        old_draft = self.service.result(old_result_id)
+        replacement = reply()
+        body = json.loads(replacement['answer_text'])
+        body['segments'][0]['title'] = '重新理解的片段'
+        replacement['answer_text'] = json.dumps(body, ensure_ascii=False)
+        self.client.replies = [replacement]
+        new_task_id = self.create('new')
+        self.assertEqual(self.create('new'), new_task_id)
+        with self.db.connection() as c:
+            self.assertEqual(c.execute('SELECT previous_task_id FROM video_analysis_tasks WHERE task_id=?',
+                                       (new_task_id,)).fetchone()[0], task_id)
+        self.assertEqual(self.service.result(old_result_id)['content'], old_draft['content'])
+        self.service.process_one()
+        new_task = self.service.task(new_task_id)
+        self.assertEqual(new_task['status'], 'succeeded')
+        self.assertNotEqual(new_task['resultId'], old_result_id)
+        self.assertEqual(self.service.result(new_task['resultId'])['revision'], 2)
+        self.assertEqual(self.service.result(new_task['resultId'])['content']['segments'][0]['title'], '重新理解的片段')
+        with self.assertRaises(UploadError): self.service.result(old_result_id)
         with self.db.connection() as c:
             self.assertEqual(c.execute('SELECT count(*) FROM video_understandings').fetchone()[0], 1)
+            self.assertEqual(c.execute('SELECT count(*) FROM model_calls').fetchone()[0], 2)
+        self.assertIsNone(self.service.task(task_id)['resultId'])
+
+    def test_failed_reanalysis_keeps_old_draft_and_can_retry(self):
+        first = self.create()
+        self.service.process_one()
+        original = self.service.task(first)['resultId']
+        bad = reply(); bad['answer_text'] = 'not json'
+        self.client.replies = [bad, reply()]
+        second = self.create('second')
+        self.service.process_one()
+        self.assertEqual(self.service.task(second)['status'], 'failed')
+        self.assertEqual(self.service.result(original)['revision'], 1)
+        self.service.retry(second)
+        self.service.process_one()
+        self.assertEqual(self.service.task(second)['status'], 'succeeded')
+        self.assertEqual(self.service.result(self.service.task(second)['resultId'])['revision'], 2)
+
+    def test_published_understanding_rejects_new_analysis(self):
+        task_id = self.create()
+        self.service.process_one()
+        from backend.app.modules.resources.publication import PublicationService
+        PublicationService(self.db).publish(self.service.task(task_id)['resultId'], 'teacher-id', 1)
+        with self.assertRaises(UploadError) as error:
+            self.create('new')
+        self.assertEqual(error.exception.code, 'VIDEO_FROZEN')
 
     def test_no_pool_means_empty_candidates(self):
         self.create(pool=None)

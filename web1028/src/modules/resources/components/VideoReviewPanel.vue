@@ -4,8 +4,10 @@ const props = defineProps({
   resultId: { type: String, required: true },
   categoryId: { type: String, default: '' },
   publishedOnly: { type: Boolean, default: false },
+  analysisActive: { type: Boolean, default: false },
+  reanalyzing: { type: Boolean, default: false },
 })
-const emit = defineEmits(['changed'])
+const emit = defineEmits(['changed', 'reanalyze'])
 const detail = ref(null), player = ref(null), playback = ref(null), notice = ref('')
 const loadingUrl = ref(false), publishing = ref(false), confirmed = ref(false), selected = ref(null)
 const pendingSeekMs = ref(null), formal = ref(null)
@@ -100,7 +102,7 @@ onMounted(openReview)
     <button v-if="!loadingDetail && !detail" type="button" @click="openReview">重试</button>
     <template v-if="detail">
       <p>状态：{{ { draft: '待审核草稿', publishing: '发布未完成，可恢复', published: '已正式入库' }[detail.reviewStatus] }} · {{ detail.content.segments.length }} 个片段</p>
-      <p v-if="detail.reviewStatus === 'draft'">请核对原视频、片段起止时间及五个标注字段。不合格可保留草稿；本阶段暂不支持编辑。</p>
+      <p v-if="detail.reviewStatus === 'draft'">请核对原视频、片段起止时间及五个标注字段。不合格可保留草稿；可重新理解。</p>
       <p v-if="detail.reviewStatus === 'published'">发布内容已冻结 · {{ new Date(detail.publishedAt).toLocaleString() }}</p>
       <p v-if="detail.publishError" class="notice">{{ detail.publishError }}</p>
       <section class="video-knowledge" aria-label="整视频知识点"><h3>整视频知识点</h3><div v-if="detail.content.videoKnowledgePoints?.length" class="video-knowledge-tags"><span v-for="point in detail.content.videoKnowledgePoints" :key="point">{{ point }}</span></div><p v-else>{{ detail.content.videoKnowledgePoints ? '未匹配到合适知识点' : '本次结果未生成整视频知识点' }}</p></section>
@@ -121,7 +123,8 @@ onMounted(openReview)
       </article>
       <div v-if="detail.reviewStatus !== 'published'" class="review-actions">
         <label><input v-model="confirmed" type="checkbox" :disabled="publishing" />我已核对视频、片段时间和标注，确认审核通过</label>
-        <button class="primary-button" :disabled="!confirmed || publishing" @click="publish">{{ publishing ? '正在发布…' : detail.reviewStatus === 'publishing' ? '恢复发布' : '审核通过并正式入库' }}</button>
+        <button class="primary-button" :disabled="!confirmed || publishing || analysisActive" @click="publish">{{ publishing ? '正在发布…' : detail.reviewStatus === 'publishing' ? '恢复发布' : '审核通过并正式入库' }}</button>
+        <button v-if="detail.reviewStatus === 'draft' && !publishedOnly" :disabled="publishing || reanalyzing || analysisActive" @click="emit('reanalyze', detail.videoId)">{{ reanalyzing ? '正在创建任务…' : '重新理解' }}</button>
         <button v-if="detail.reviewStatus === 'draft'" :disabled="publishing" @click="confirmed = false; notice = '已保留未发布草稿，可稍后继续核对。'">暂不通过，保留草稿</button>
       </div>
     </template>
