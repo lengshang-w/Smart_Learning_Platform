@@ -4,7 +4,7 @@ import json
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import UploadFile
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from .category import can_manage_resource
 from .uploads import UploadError
@@ -230,6 +230,35 @@ def analysis_result(result_id: str, request: Request, user=Depends(teacher_user)
     if 'video_knowledge_points' in content:
         result['content']['videoKnowledgePoints'] = content['video_knowledge_points']
     return result
+
+
+class DraftSegmentInput(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    draftSegmentId: str | None = None
+    startMs: int = Field(ge=0, strict=True)
+    endMs: int = Field(ge=0, strict=True)
+    title: str = Field(min_length=1, max_length=200)
+    summary: str = Field(min_length=1, max_length=2000)
+    knowledgePoints: list[str]
+    teachingRoles: list[str]
+    presentationModes: list[str]
+
+
+class DraftEditRequest(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    revision: int = Field(ge=1, strict=True)
+    videoKnowledgePoints: list[str]
+    segments: list[DraftSegmentInput] = Field(min_length=1, max_length=1000)
+    acknowledgeLongGaps: bool = Field(default=False, strict=True)
+
+
+@router.put('/analysis-results/{result_id}/draft')
+def edit_analysis_result(result_id: str, data: DraftEditRequest, request: Request,
+                         user=Depends(teacher_user), categoryId: str | None = None):
+    resource_access(request, user, result_id, categoryId, kind='result', manage=True)
+    return request.app.state.analysis_service.edit(
+        result_id, user['id'], data.revision, data.videoKnowledgePoints,
+        data.segments, data.acknowledgeLongGaps)
 
 
 class PublishRequest(BaseModel):

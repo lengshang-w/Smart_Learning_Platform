@@ -1,5 +1,6 @@
 <script setup>
 import { onMounted, ref } from 'vue'
+import VideoDraftEditor from './VideoDraftEditor.vue'
 const props = defineProps({
   resultId: { type: String, required: true },
   categoryId: { type: String, default: '' },
@@ -9,7 +10,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['changed', 'reanalyze'])
 const detail = ref(null), player = ref(null), playback = ref(null), notice = ref('')
-const loadingUrl = ref(false), publishing = ref(false), confirmed = ref(false), selected = ref(null)
+const loadingUrl = ref(false), publishing = ref(false), confirmed = ref(false), selected = ref(null), editing = ref(false)
 const pendingSeekMs = ref(null), formal = ref(null)
 const loadingDetail = ref(true)
 const formatTime = ms => `${String(Math.floor(ms / 60000)).padStart(2, '0')}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`
@@ -69,6 +70,29 @@ function selectSegment(segment, index) {
   seekWhenReady()
   if (!playback.value && !loadingUrl.value) refreshPlayback()
 }
+function seekToMs(position) {
+  pendingSeekMs.value = position
+  seekWhenReady()
+  if (!playback.value && !loadingUrl.value) refreshPlayback()
+}
+function currentPlayerMs() {
+  return player.value?.readyState >= 1 && Number.isFinite(player.value.currentTime)
+    ? Math.round(player.value.currentTime * 1000) : null
+}
+function openEditor() {
+  if (!detail.value?.editOptions || !Number.isInteger(detail.value.durationMs)) {
+    notice.value = '编辑所需的候选项或视频时长未加载，请刷新页面并确认后端已更新。'
+    return
+  }
+  confirmed.value = false
+  editing.value = true
+  notice.value = ''
+}
+async function draftSaved() {
+  editing.value = false; confirmed.value = false
+  try { await loadDetail(); notice.value = '草稿已保存，请重新播放核对后确认发布。'; emit('changed') }
+  catch (error) { notice.value = error.message }
+}
 async function publish() {
   if (!confirmed.value || publishing.value) return
   if (!window.confirm('确认已核对原视频、片段时间与标注？发布后内容冻结，成为正式资源。')) return
@@ -102,18 +126,20 @@ onMounted(openReview)
     <button v-if="!loadingDetail && !detail" type="button" @click="openReview">重试</button>
     <template v-if="detail">
       <p>状态：{{ { draft: '待审核草稿', publishing: '发布未完成，可恢复', published: '已正式入库' }[detail.reviewStatus] }} · {{ detail.content.segments.length }} 个片段</p>
-      <p v-if="detail.reviewStatus === 'draft'">请核对原视频、片段起止时间及五个标注字段。不合格可保留草稿；可重新理解。</p>
+      <p v-if="detail.reviewStatus === 'draft'">请核对原视频、片段起止时间及标注；可编辑草稿或重新理解。</p>
       <p v-if="detail.reviewStatus === 'published'">发布内容已冻结 · {{ new Date(detail.publishedAt).toLocaleString() }}</p>
       <p v-if="detail.publishError" class="notice">{{ detail.publishError }}</p>
-      <section class="video-knowledge" aria-label="整视频知识点"><h3>整视频知识点</h3><div v-if="detail.content.videoKnowledgePoints?.length" class="video-knowledge-tags"><span v-for="point in detail.content.videoKnowledgePoints" :key="point">{{ point }}</span></div><p v-else>{{ detail.content.videoKnowledgePoints ? '未匹配到合适知识点' : '本次结果未生成整视频知识点' }}</p></section>
+      <section v-if="!editing" class="video-knowledge" aria-label="整视频知识点"><h3>整视频知识点</h3><div v-if="detail.content.videoKnowledgePoints?.length" class="video-knowledge-tags"><span v-for="point in detail.content.videoKnowledgePoints" :key="point">{{ point }}</span></div><p v-else>{{ detail.content.videoKnowledgePoints ? '未匹配到合适知识点' : '本次结果未生成整视频知识点' }}</p></section>
       <div class="review-player">
         <video v-if="playback?.playUrl" ref="player" :key="playback.playUrl" :src="playback.playUrl" controls preload="metadata"
           @loadedmetadata="seekWhenReady" @error="notice = '视频加载失败或地址已过期，请刷新播放地址后重试。'"></video>
         <button :disabled="loadingUrl" @click="refreshPlayback">{{ loadingUrl ? '正在获取…' : '刷新播放地址' }}</button>
         <p v-if="playback?.expiresAt">地址有效期至 {{ new Date(playback.expiresAt).toLocaleString() }}；点击片段复用当前地址。</p>
       </div>
-      <p v-for="(warning, index) in detail.content.warnings" :key="index" class="notice">{{ formatWarning(warning) }}</p>
-      <article v-for="(segment, index) in detail.content.segments" :key="segment.draftSegmentId" class="review-segment" :class="{ selected: selected === index }">
+      <VideoDraftEditor v-if="editing" :detail="detail" :category-id="categoryId" :get-current-time="currentPlayerMs" :seek-to="seekToMs"
+        @saved="draftSaved" @cancel="editing = false" />
+      <p v-for="(warning, index) in editing ? [] : detail.content.warnings" :key="index" class="notice">{{ formatWarning(warning) }}</p>
+      <article v-for="(segment, index) in editing ? [] : detail.content.segments" :key="segment.draftSegmentId" class="review-segment" :class="{ selected: selected === index }">
         <h3><button :aria-pressed="selected === index" @click="selectSegment(segment, index)">{{ index + 1 }}. {{ segment.title }} · {{ formatTime(segment.startMs) }}—{{ formatTime(segment.endMs) }}</button></h3>
         <p>概括：{{ segment.summary }}</p>
         <p>知识点：{{ segment.knowledgePoints.join('、') || '未匹配' }}</p>
@@ -122,9 +148,10 @@ onMounted(openReview)
         <p v-if="formal?.segments[index]">正式片段 ID：{{ formal.segments[index].segment_id }}</p>
       </article>
       <div v-if="detail.reviewStatus !== 'published'" class="review-actions">
-        <label><input v-model="confirmed" type="checkbox" :disabled="publishing" />我已核对视频、片段时间和标注，确认审核通过</label>
-        <button class="primary-button" :disabled="!confirmed || publishing || analysisActive" @click="publish">{{ publishing ? '正在发布…' : detail.reviewStatus === 'publishing' ? '恢复发布' : '审核通过并正式入库' }}</button>
-        <button v-if="detail.reviewStatus === 'draft' && !publishedOnly" :disabled="publishing || reanalyzing || analysisActive" @click="emit('reanalyze', detail.videoId)">{{ reanalyzing ? '正在创建任务…' : '重新理解' }}</button>
+        <label><input v-model="confirmed" type="checkbox" :disabled="publishing || editing" />我已核对视频、片段时间和标注，确认审核通过</label>
+        <button class="primary-button" :disabled="!confirmed || publishing || analysisActive || editing" @click="publish">{{ publishing ? '正在发布…' : detail.reviewStatus === 'publishing' ? '恢复发布' : '审核通过并正式入库' }}</button>
+        <button v-if="detail.reviewStatus === 'draft' && !publishedOnly && !editing" :disabled="publishing || reanalyzing || analysisActive" @click="openEditor">编辑草稿</button>
+        <button v-if="detail.reviewStatus === 'draft' && !publishedOnly" :disabled="publishing || reanalyzing || analysisActive || editing" @click="emit('reanalyze', detail.videoId)">{{ reanalyzing ? '正在创建任务…' : '重新理解' }}</button>
         <button v-if="detail.reviewStatus === 'draft'" :disabled="publishing" @click="confirmed = false; notice = '已保留未发布草稿，可稍后继续核对。'">暂不通过，保留草稿</button>
       </div>
     </template>

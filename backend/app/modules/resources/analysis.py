@@ -158,13 +158,91 @@ class AnalysisService:
 
     def result(self, result_id):
         with self.db.connection() as connection:
-            row = connection.execute('SELECT r.*,v.title FROM video_understandings r JOIN videos v USING(video_id) WHERE result_id=?', (result_id,)).fetchone()
+            row = connection.execute('''SELECT r.*,v.title,v.duration_ms,t.input_snapshot_json
+                FROM video_understandings r JOIN videos v USING(video_id)
+                JOIN video_analysis_tasks t ON t.task_id=r.source_task_id WHERE result_id=?''', (result_id,)).fetchone()
         if not row:
             raise UploadError('RESULT_NOT_FOUND', '分析结果不存在', 404)
-        return {'resultId': result_id, 'videoId': row['video_id'], 'taskId': row['source_task_id'],
+        result = {'resultId': result_id, 'videoId': row['video_id'], 'taskId': row['source_task_id'],
                 'reviewStatus': row['review_status'], 'revision': row['revision'], 'title': row['title'],
+                'durationMs': row['duration_ms'],
                 'publishError': row['publish_error'], 'publishedAt': row['published_at'],
                 'publishedBy': row['published_by'], 'content': json.loads(row['content_json'])}
+        if row['review_status'] == 'draft':
+            snapshot = json.loads(row['input_snapshot_json'])
+            result['editOptions'] = {
+                'knowledgePoints': snapshot.get('knowledge_candidates', []),
+                'teachingRoles': snapshot['teaching_roles'],
+                'presentationModes': snapshot['presentation_modes'],
+                'maxVideoKnowledgePoints': snapshot.get('max_video_knowledge_points', 3),
+                'maxLabelsPerField': snapshot.get('max_labels_per_field', 2),
+            }
+        return result
+
+    def edit(self, result_id, user_id, revision, video_points, segments, acknowledge_long_gaps):
+        def clock(ms):
+            return f'{ms // 3600000:02}:{ms // 60000 % 60:02}:{ms // 1000 % 60:02}.{ms % 1000:03}'
+
+        with self.db.transaction() as connection:
+            row = connection.execute('''SELECT r.*,v.duration_ms,t.input_snapshot_json
+                FROM video_understandings r JOIN videos v USING(video_id)
+                JOIN video_analysis_tasks t ON t.task_id=r.source_task_id WHERE r.result_id=?''', (result_id,)).fetchone()
+            if not row:
+                raise UploadError('RESULT_NOT_FOUND', '分析结果不存在', 404)
+            if row['review_status'] != 'draft':
+                raise UploadError('VIDEO_FROZEN', '仅待审核草稿允许编辑', 409)
+            if row['revision'] != revision:
+                raise UploadError('REVISION_CONFLICT', '草稿已变化，请刷新后重新编辑', 409)
+            if connection.execute("SELECT 1 FROM video_analysis_tasks WHERE video_id=? AND status IN ('queued','running')",
+                                  (row['video_id'],)).fetchone():
+                raise UploadError('TASK_ACTIVE', '重新理解正在进行，请等待完成后再编辑', 409)
+            content = json.loads(row['content_json'])
+            snapshot = json.loads(row['input_snapshot_json'])
+            existing_ids = {segment['draft_segment_id'] for segment in content['segments']}
+            used_ids, identifiers, submitted = set(), [], []
+            if not 1 <= len(segments) <= 1000:
+                raise UploadError('INVALID_DRAFT', '草稿至少保留一个片段，最多 1000 个', 422)
+            for index, segment in enumerate(segments, 1):
+                identifier = segment.draftSegmentId or str(uuid4())
+                if identifier not in existing_ids and segment.draftSegmentId is not None:
+                    raise UploadError('INVALID_SEGMENT_ID', f'片段 {index} 的标识不属于当前草稿', 422)
+                if identifier in used_ids:
+                    raise UploadError('DUPLICATE_SEGMENT_ID', f'片段 {index} 的标识重复', 422)
+                used_ids.add(identifier)
+                identifiers.append(identifier)
+                submitted.append({'start_time': clock(segment.startMs), 'end_time': clock(segment.endMs),
+                                  'title': segment.title, 'summary': segment.summary,
+                                  'knowledge_points': segment.knowledgePoints,
+                                  'teaching_roles': segment.teachingRoles,
+                                  'presentation_modes': segment.presentationModes})
+            original_warnings = [warning for warning in content['warnings']
+                                 if not warning.startswith(('时间留白 ', '末尾留白 '))]
+            try:
+                normalized = validate_answer(json.dumps({
+                    'status': 'ok', 'warnings': original_warnings,
+                    'video_knowledge_points': video_points, 'segments': submitted,
+                }, ensure_ascii=False), row['video_id'], row['duration_ms'], snapshot)
+            except AnalysisFailure as error:
+                raise UploadError('INVALID_DRAFT', error.message, 422) from error
+            gaps, previous_end = [], 0
+            for segment in normalized['segments']:
+                if segment['start_ms'] > previous_end:
+                    gaps.append({'startMs': previous_end, 'endMs': segment['start_ms'],
+                                 'durationMs': segment['start_ms'] - previous_end})
+                previous_end = segment['end_ms']
+            if previous_end < row['duration_ms']:
+                gaps.append({'startMs': previous_end, 'endMs': row['duration_ms'],
+                             'durationMs': row['duration_ms'] - previous_end})
+            if any(gap['durationMs'] > 15000 for gap in gaps) and not acknowledge_long_gaps:
+                raise UploadError('LONG_GAP_CONFIRM_REQUIRED', '存在超过 15 秒的留白，请确认后保存', 409, gaps=gaps)
+            for segment, identifier in zip(normalized['segments'], identifiers):
+                segment['draft_segment_id'] = identifier
+            now = utc_now()
+            connection.execute('''UPDATE video_understandings
+                SET content_json=?,revision=revision+1,updated_by=?,updated_at=?
+                WHERE result_id=? AND review_status='draft' AND revision=?''',
+                (json.dumps(normalized, ensure_ascii=False), user_id, now, result_id, revision))
+        return {'resultId': result_id, 'revision': revision + 1, 'gaps': gaps}
 
     def recover_interrupted(self):
         with self.db.transaction() as connection:
