@@ -11,6 +11,7 @@ class HabitBudgetTests(unittest.TestCase):
 
     def setUp(self):
         fixture.PathExecutionTests.setUp(self)
+        self.budget_override.stop()
         with self.db.transaction() as c:
             c.execute('DELETE FROM student_learning_targets')
 
@@ -26,16 +27,16 @@ class HabitBudgetTests(unittest.TestCase):
             return daily_budget(c,student,f'2026-11-{day:02d}')
 
     def test_actual_time_average_and_cold_start(self):
-        self.assertEqual(self.budget()['budgetMinutes'],30)
+        self.assertEqual(self.budget()['budgetMinutes'],120)
         for day,minutes in [(9,1),(10,2),(11,3)]:self.learn(day,minutes)
         result=self.budget()
-        self.assertEqual(result['budgetMinutes'],2)
+        self.assertEqual(result['budgetMinutes'],120)
         self.assertEqual(result['budgetEvidence']['sampleDays'],3)
         self.assertEqual(result['budgetEvidence']['averageMinutes'],2)
-        self.assertEqual(self.budget(student='demo-admin')['budgetMinutes'],30)
+        self.assertEqual(self.budget(student='demo-admin')['budgetMinutes'],120)
         self.clock=datetime(2026,11,12,12,tzinfo=TZ)
         plan=self.path.current('demo-student')
-        self.assertEqual(plan['budgetMinutes'],2)
+        self.assertEqual(plan['budgetMinutes'],120)
         with self.db.connection() as c:
             import json
             stored=json.loads(c.execute('SELECT content_json FROM student_learning_paths').fetchone()[0])
@@ -48,25 +49,37 @@ class HabitBudgetTests(unittest.TestCase):
         before=self.budget()
         self.learn(12,3)
         self.assertEqual(self.budget(),before)
-        self.assertEqual(before['budgetMinutes'],1)
-        self.assertEqual(self.budget(20)['budgetMinutes'],30)
+        self.assertEqual(before['budgetEvidence']['averageMinutes'],1)
+        self.assertEqual(before['budgetMinutes'],120)
+        self.assertEqual(self.budget(20)['budgetMinutes'],120)
+        self.assertEqual(self.budget(20)['budgetEvidence']['averageMinutes'],0)
 
-    def test_personal_target_caps_habit_and_future_target_not_used(self):
+    def test_personal_targets_do_not_override_budget_floor(self):
         for day in [9,10,11]:self.learn(day,2)
         with self.db.transaction() as c:
             c.execute("INSERT INTO student_learning_targets VALUES ('cap','demo-student','2026-11-12',1,'now')")
             c.execute("INSERT INTO student_learning_targets VALUES ('future','demo-student','2026-11-13',10,'now')")
         result=self.budget()
-        self.assertEqual(result['budgetMinutes'],1)
-        self.assertTrue(result['budgetEvidence']['cappedByTarget'])
-        self.assertEqual(self.budget(13)['budgetMinutes'],2)
+        self.assertEqual(result['budgetMinutes'],120)
+        self.assertFalse(result['budgetEvidence']['cappedByTarget'])
+        self.assertEqual(self.budget(13)['budgetMinutes'],120)
 
-    def test_known_zero_days_count_unknown_days_do_not(self):
+    def test_three_calendar_days_with_explicit_incomplete_coverage(self):
         self.learn(9,3)
         start=int(datetime(2026,11,10,tzinfo=TZ).timestamp()*1000)
         with self.db.transaction() as c:
             c.execute('INSERT INTO learning_collection_intervals VALUES (?,?)',(start,start+2*DAY_MS))
         result=self.budget()
-        self.assertEqual(result['budgetMinutes'],1)
+        self.assertEqual(result['budgetMinutes'],120)
+        self.assertEqual(result['budgetEvidence']['averageMinutes'],1)
         self.assertEqual(result['budgetEvidence']['sampleDays'],3)
         self.assertEqual(result['budgetEvidence']['partialDays'],1)
+
+    def test_average_above_floor_and_exact_window(self):
+        for day, minutes in [(8, 240), (9, 150), (10, 180), (11, 210)]:
+            self.learn(day, minutes)
+        result = self.budget()
+        self.assertEqual(result['budgetMinutes'], 180)
+        self.assertEqual(result['budgetEvidence']['averageMinutes'], 180)
+        self.assertEqual([d['date'] for d in result['budgetEvidence']['days']],
+                         ['2026-11-09', '2026-11-10', '2026-11-11'])

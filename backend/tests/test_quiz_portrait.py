@@ -84,5 +84,5 @@ class QuizPortraitTests(unittest.TestCase):
             self.assertEqual(response.json()['quiz']['value'],0)
             p=client.get('/api/teacher/students/demo-student/portrait')
             self.assertEqual(p.status_code,200,p.text)
-            self.assertNotIn('quizSummary',p.json())
-            self.assertEqual(next(a for a in p.json()['radar'] if a['key']=='quiz')['evidenceRefs'],[])
+            self.assertIn('quizSummary',p.json())
+            self.assertTrue(next(a for a in p.json()['radar'] if a['key']=='quiz')['ready'])

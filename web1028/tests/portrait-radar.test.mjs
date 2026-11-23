@@ -24,3 +24,15 @@ test('only five valid scores make a closed polygon', () => {
 test('titles are escaped for SVG and HTML embedding', () => {
   assert.doesNotMatch(buildRadarSvg([], { title: '<script>alert(1)</script>' }), /<script>/)
 })
+test('explicit defaults are visible and remain separate from measured scores', () => {
+  const metrics = AXES.map(axis => ({ ...axis, ready: false, value: null, isDefault: true, displayValue: 50 }))
+  const data = radarData(metrics)
+  assert.equal(data.filter(axis => axis.ready).length, 0)
+  assert.equal(data.filter(axis => axis.value === 50).length, 5)
+  const svg = buildRadarSvg(metrics)
+  assert.equal((svg.match(/data-score=/g) || []).length, 5)
+  assert.match(svg, /默认值/)
+  assert.doesNotMatch(svg, /data-radar-area/)
+  metrics[0] = { ...metrics[0], ready: true, value: 0, isDefault: false }
+  assert.equal(radarData(metrics)[0].value, 0)
+})

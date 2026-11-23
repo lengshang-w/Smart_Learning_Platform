@@ -12,6 +12,7 @@ from backend.app.modules.teaching.gateway import CourseTeachingGateway
 class PathExecutionTests(unittest.TestCase):
     def setUp(self):
         fixtures.PathwayTests.setUp(self)
+        self.budget_override = fixtures.use_target_budget(self)
         self.learning.now = lambda: int(self.clock.timestamp() * 1000)
         self.learning.teaching = CourseTeachingGateway(self.teaching)
         with self.db.transaction() as c:
@@ -96,8 +97,8 @@ class PathExecutionTests(unittest.TestCase):
         self.assertEqual(plan['tasks'][0]['execution']['positionMs'],1000)
 
     def test_midnight_clips_intervals_and_does_not_count_checked_yesterday(self):
-        self.clock=datetime(2026,11,11,23,59,59,tzinfo=TZ)
         plan=self.path.current('demo-student')
+        self.clock=datetime(2026,11,11,23,59,59,tzinfo=TZ)
         self.path.current('demo-student',toggle=NS(taskKey=plan['tasks'][0]['taskKey'],checked=True,revision=plan['revision']))
         session=self.start()
         self.clock+=timedelta(seconds=2)

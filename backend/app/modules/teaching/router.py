@@ -9,6 +9,35 @@ from .models import (CourseInput, CoursePatch, ChapterInput, ChapterPatch, Secti
 router = APIRouter(prefix='/api/teacher', tags=['teaching'])
 teacher = require_roles('teacher')
 from .tasks import TaskService,TaskInput
+from .stage_goals import CourseGoalService, CourseGoalInput
+from fastapi import HTTPException
+
+@router.get('/courses/{course_id}/stage-goals')
+def course_stage_goals(course_id: str, request: Request, user=Depends(teacher)):
+    return CourseGoalService(request.app.state.database).list(course_id, user['id'])
+
+
+@router.put('/courses/{course_id}/stage-goals/{goal_id}')
+def save_stage_goal(course_id: str, goal_id: str, data: CourseGoalInput, request: Request, user=Depends(teacher)):
+    return CourseGoalService(request.app.state.database).save(course_id, user['id'], goal_id, data)
+
+
+@router.get('/courses/{course_id}/stage-goals/{goal_id}/students')
+def stage_goal_students(course_id: str, goal_id: str, request: Request,
+                        page: int = Query(1, ge=1), pageSize: int = Query(20, ge=1, le=100), user=Depends(teacher)):
+    goals = CourseGoalService(request.app.state.database).list(course_id, user['id'])['items']
+    goal = next((g for g in goals if g['goalId']==goal_id), None)
+    if not goal:
+        raise HTTPException(404, '目标不存在')
+    with request.app.state.database.connection() as c:
+        rows = c.execute("SELECT u.user_id,u.name FROM course_memberships m JOIN users u ON u.user_id=m.student_id WHERE m.course_id=? AND m.status='active' AND u.role='student' ORDER BY u.user_id", (course_id,)).fetchall()
+    items = []
+    for row in rows[(page-1)*pageSize:page*pageSize]:
+        plan = request.app.state.pathway_service.current(row['user_id'])
+        progress = next((g for g in plan['weeklyGoals']['items'] if g.get('goalId')=='teacher:'+goal_id), None)
+        items.append(dict(studentId=row['user_id'], name=row['name'], progress=progress))
+    return dict(items=items,total=len(rows),page=page,pageSize=pageSize,goal=goal)
+
 
 @router.get('/courses/{course_id}/tasks')
 def course_tasks(course_id: str,request: Request,user=Depends(teacher)):

@@ -1,3 +1,4 @@
+from .quiz_time import intervals as quiz_intervals, evidence as quiz_time_evidence
 import hashlib
 import json
 import time
@@ -9,6 +10,7 @@ from fastapi import HTTPException
 from .contracts import TeachingGateway
 from .portrait_rules import RULE_VERSION, ACTIVE_DAY_MS, PortraitGateway, behavior_scores
 from .quiz_analytics import personal as quiz_personal
+from .advanced_portrait import calculate as advanced_portrait
 
 DAY_MS = 86400000
 LOCAL_TZ = timezone(timedelta(hours=8))
@@ -268,6 +270,10 @@ class LearningService:
         now = self.now()
         today = datetime.fromtimestamp(now / 1000, LOCAL_TZ).replace(hour=0, minute=0, second=0, microsecond=0)
         start = int((today - timedelta(days=29)).timestamp() * 1000)
+        video_ranges = [(i['start_ms'], i['end_ms']) for i in intervals]
+        with self.db.connection() as c:
+            quiz_rows = quiz_intervals(c, student_id)
+        intervals = list(intervals) + quiz_rows
         ranges = [(i['start_ms'], i['end_ms']) for i in intervals]
         duration = union_duration(ranges, start, now)
         refs = [e['event_id'] for e in events if e['observed_ms'] >= start]
@@ -323,16 +329,40 @@ class LearningService:
                       'activeDays7': active_days, 'activeDayThresholdMinutes': 10,
                       'activeDaysWindowStart': completed_days[0]['date'], 'activeDaysWindowEnd': completed_days[-1]['date'],
                       'todayDurationMs': trend[-1]['studyDurationMs'], 'last30CompleteDaysDurationMs': union_duration(ranges, int(today.timestamp() * 1000) - 30 * DAY_MS, int(today.timestamp() * 1000))},
-            'diagnosis': {'source': 'rule', 'text': f'近30天记录了{round(duration / 60000, 2)}分钟有效视频学习。测验与探究数据不足，暂不判断综合能力或风险。'},
-            'evidenceRefs': refs[-20:], 'limitations': ['助手学习不计入画像', '完成标记不等于已掌握', '未接入测验与探究评分', '仅统计平台可观测的视频学习，不代表专注度', '7天有效学习日是观察事实，不是规律性评分', '个人画像不是课程画像，不生成五维总分']}
-        value['ruleVersion']='learning-portrait-v2.1'
+            'diagnosis': {'source': 'rule', 'text': f'近30天记录了{round(duration / 60000, 2)}分钟有效学习（视频与测验活动区间去重）。测验与探究数据不足，暂不判断综合能力或风险。'},
+            'evidenceRefs': refs[-20:], 'limitations': ['助手学习不计入画像', '完成标记不等于已掌握', '未接入测验与探究评分', '仅统计平台可观测的视频与测验活动，不代表专注度', '7天有效学习日是观察事实，不是规律性评分', '个人画像不是课程画像，不生成五维总分']}
+        value['ruleVersion']='learning-portrait-v2.4'
+        value['quizTimeEvidence'] = quiz_time_evidence(quiz_rows, now)
+        value['stats']['videoDurationMs'] = union_duration(video_ranges, end=now)
+        value['stats']['quizDurationMs'] = union_duration([(i['start_ms'], i['end_ms']) for i in quiz_rows], end=now)
+        value['asOf'] = iso(max([int(datetime.fromisoformat(value['asOf'].replace('Z','+00:00')).timestamp()*1000)] + [i['end_ms'] for i in quiz_rows]))
         value['quizSummary']=quiz_summary
         value['asOf']=max([value['asOf']]+[r['submittedAt'] for r in quiz_summary['tests']])
         value['scopeLabel']='个人视频学习与近30天正式测验'
         value['weaknesses']=[p for p in quiz_summary['points'] if p['status']=='failed']
         value['risk']['reasons']=['尚无经过验证的综合风险规则']
-        value['diagnosis']['text']=f'近30天记录了{round(duration / 60000, 2)}分钟有效视频学习。正式测验表现见测验维度，综合能力与风险暂不判定。'
+        value['diagnosis']['text']=f'近30天记录了{round(duration / 60000, 2)}分钟有效学习（视频与测验活动区间去重）。正式测验表现见测验维度，综合能力与风险暂不判定。'
         value['limitations']=[x for x in value['limitations'] if x!='未接入测验与探究评分']+['测验表现不等于完整知识掌握；探究评分尚未接入']
+        knowledge, inquiry = advanced_portrait(self, student_id,
+            iso(int((today - timedelta(days=89)).timestamp()*1000)), iso(now))
+        for summary in (knowledge, inquiry):
+            summary['axis']['windowEnd'] = iso(int((today + timedelta(days=1)).timestamp()*1000))
+        value['knowledgeSummary'], value['inquirySummary'] = knowledge, inquiry
+        for item in radar:
+            if item['key'] == 'knowledge':
+                item.update(knowledge['axis'])
+            if item['key'] == 'inquiry':
+                item.update(inquiry['axis'])
+        value['scopeLabel'] = '个人学习行为、正式测验与学生提交的探究过程'
+        value['limitations'][-1] = '知识掌握与探究量规阈值为课设拟定参数，尚未经实证验证'
+        value['limitations'].append('综合题暂缺分知识点评分，仅单知识点题进入知识掌握；同题取近90天最新有效提交，重复作答不增加独立题目数')
+        value['limitations'].append('探究深度当前按结构化过程证据完整度估计，内容正确性与创新质量尚需进一步验证')
+        for item in radar:
+            item.update(displayValue=item['value'] if item['ready'] else 50,
+                        isDefault=not item['ready'], defaultValue=50,
+                        displayLabel='实测计算值' if item['ready'] else '默认值·证据不足')
+        for summary, key in ((knowledge, 'knowledge'), (inquiry, 'inquiry')):
+            summary['axis'] = next(item for item in radar if item['key']==key).copy()
         # Include content, frozen mappings, plan versions and calculated time-bound outputs.
         # Repeated reads reuse snapshots; time passing across a meaningful boundary does not.
         snapshot_key = digest({'events': events, 'intervals': intervals, 'completed': sorted(completed),
@@ -345,7 +375,7 @@ class LearningService:
             version = c.execute('SELECT COALESCE(MAX(version),0)+1 FROM student_portrait_snapshots WHERE student_id=?', (student_id,)).fetchone()[0]
             value.update(snapshotId=str(uuid.uuid4()), version=version, computedAt=iso(now))
             c.execute('INSERT INTO student_portrait_snapshots VALUES (?,?,?,?,?,?,?)',
-                      (value['snapshotId'], student_id, version, value['computedAt'], RULE_VERSION, snapshot_key, encode(value)))
+                      (value['snapshotId'], student_id, version, value['computedAt'], value['ruleVersion'], snapshot_key, encode(value)))
         return value
 
     def home(self, student_id):
@@ -369,13 +399,16 @@ class LearningService:
         return {'stats': portrait['stats'], 'completion': metric(reason='各课程进度分别提供，请读取 courses'), 'learningPosition': position,
                 'recent': recent, 'profileSummary': portrait['diagnosis'], 'snapshotId': portrait['snapshotId'], 'tasks': [], 'courses': course_summaries}
 
-    def students(self, page=1, page_size=20):
+    def students(self, teacher_id, page=1, page_size=20):
+        from .teacher_scope import VISIBLE_STUDENT
         with self.db.connection() as c:
-            total = c.execute("SELECT count(*) FROM users WHERE role='student'").fetchone()[0]
-            rows = c.execute("SELECT user_id AS id,name,username FROM users WHERE role='student' ORDER BY id LIMIT ? OFFSET ?", (page_size, (page - 1) * page_size)).fetchall()
+            c.execute('BEGIN')
+            total = c.execute(f'SELECT count(*) FROM users u WHERE {VISIBLE_STUDENT}', (teacher_id,)).fetchone()[0]
+            rows = c.execute(f'SELECT u.user_id AS id,u.name,u.username FROM users u WHERE {VISIBLE_STUDENT} ORDER BY id LIMIT ? OFFSET ?',
+                             (teacher_id, page_size, (page - 1) * page_size)).fetchall()
         return {'page': page, 'pageSize': page_size, 'total': total,
                 'items': [{'studentId': row['id'], 'name': row['name'], 'username': row['username'], **self.home(row['id'])['stats']} for row in rows],
-                'scopeNote': '当前为平台学生列表；课程和班级数据范围校验按本周约定暂缓'}
+                'scopeNote': '仅显示您所属课程的有效成员，同一学生去重显示；画像与学习统计为学生个人整体口径。'}
 
     def course_progress(self, course_id, only_student=None):
         # Read arrangement, roster and completion facts in one SQLite snapshot.
@@ -398,6 +431,7 @@ class LearningService:
             all_intervals = [dict(r) for r in c.execute('''SELECT s.student_id,s.section_id,s.opened_at,i.start_ms,i.end_ms FROM learning_intervals i
                 JOIN learning_events e USING(event_id) JOIN learning_sessions s USING(session_id)
                 WHERE s.course_id=? AND s.source='course' ''',(course_id,))]
+            all_intervals += quiz_intervals(c, course=course_id)
             names = {r['id']: r['name'] for r in c.execute("SELECT user_id AS id,name FROM users WHERE role='student'")}
             chapter_rows = [dict(r) for r in c.execute('SELECT chapter_id,title FROM chapters WHERE course_id=? ORDER BY sort_order,chapter_id',(course_id,))]
             section_rows = [dict(r) for r in c.execute('SELECT section_id,chapter_id,title FROM sections WHERE course_id=? ORDER BY chapter_id,sort_order,section_id',(course_id,))]
@@ -412,7 +446,7 @@ class LearningService:
                         'title': r.get('title',r['video_id']), 'sectionTitle': r.get('section_title',r['section_id']),
                         'completed': (r['section_id'],r['video_id']) in facts} for r in required]
             done = sum(d['completed'] for d in details)
-            items.append({'studentId': student_id, 'name': names.get(student_id,student_id), 'started': bool(rows),
+            items.append({'studentId': student_id, 'name': names.get(student_id,student_id), 'started': bool(rows) or any(r['student_id']==student_id for r in all_intervals),
                 'videoCount': len({e['video_id'] for e in rows}),
                 'studyDurationMs': union_duration([(r['start_ms'],r['end_ms']) for r in all_intervals if r['student_id']==student_id]),
                 'completion': metric(done/len(required) if supported else None,reason),
@@ -432,6 +466,7 @@ class LearningService:
             started_sections.setdefault(e['student_id'], set()).add(e['section_id'])
         section_intervals = {}
         for r in all_intervals:
+            started_sections.setdefault(r['student_id'], set()).add(r['section_id'])
             section_intervals.setdefault(r['student_id'], {}).setdefault(r['section_id'], []).append((r['start_ms'], r['end_ms']))
 
         def scope(section_ids):
@@ -471,7 +506,7 @@ class LearningService:
                 evs = [e for e in rows if e['student_id'] == student_id]
                 facts = {(e['section_id'], e['video_id']) for e in evs if e['completion_event']}
                 done = sum((r['section_id'], r['video_id']) in facts for r in req)
-                students.append({'studentId': student_id, 'name': names.get(student_id, student_id), 'started': bool(evs),
+                students.append({'studentId': student_id, 'name': names.get(student_id, student_id), 'started': bool(evs) or bool(section_intervals.get(student_id, {}).get(sid)),
                                  'studyDurationMs': union_duration([(r['start_ms'], r['end_ms']) for r in all_intervals
                                                                     if r['student_id'] == student_id and r['section_id'] == sid]),
                                  'recent7DurationMs': union_duration([(r['start_ms'], r['end_ms']) for r in all_intervals

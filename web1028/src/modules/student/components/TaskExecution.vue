@@ -5,7 +5,8 @@ const minutes = ms => (ms / 60000).toFixed(1)
 </script>
 <template>
   <div v-if="item.execution" class="task-execution">
-    <template v-if="item.execution.trackingAvailable">
+    <template v-if="item.quizId"><p>本测验今日有效作答 {{ minutes(item.execution.effectiveMs || 0) }} 分钟。预计时长按每题2分钟安排；完成以正式提交为准，达到时长不会自动完成。</p></template>
+    <template v-else-if="item.execution.trackingAvailable">
       <p v-if="item.scheduleDay === item.execution.dayKey">今日建议范围 {{ formatTime(item.plannedStartMs) }}—{{ formatTime(item.plannedEndMs) }} <span>（按 1 倍速估算，不限制播放）</span></p>
       <p>视频续播位置 {{ formatTime(item.execution.positionMs) }} · 本小节此视频今日有效观看 <strong>{{ minutes(item.execution.effectiveMs) }} 分钟</strong></p>
       <template v-if="!item.checked && item.execution.remainingMs != null">

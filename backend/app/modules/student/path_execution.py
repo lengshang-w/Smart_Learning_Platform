@@ -3,6 +3,7 @@ from datetime import datetime, timedelta
 
 from .portrait_rules import TZ
 from .service import union_duration
+from .quiz_time import intervals as quiz_intervals
 
 
 class PathExecution:
@@ -18,12 +19,17 @@ class PathExecution:
         for r in rows:
             grouped.setdefault((r['course_id'], r['section_id'], r['video_id']), []).append((r['start_ms'], r['end_ms']))
         self.durations = {key: union_duration(ranges, start, end) for key, ranges in grouped.items()}
-        self.total = union_duration([(r['start_ms'], r['end_ms']) for r in rows], start, end)
+        quiz_rows = quiz_intervals(connection, student)
+        self.quiz_durations = {qid: union_duration([(r['start_ms'], r['end_ms']) for r in quiz_rows if r['quiz_id']==qid], start, end)
+                               for qid in {r['quiz_id'] for r in quiz_rows}}
+        self.total = union_duration([(r['start_ms'], r['end_ms']) for r in list(rows)+quiz_rows], start, end)
         # The existing player shares a saved position across usages of the same video.
         # Time credit, unlike the position, remains scoped to course + section + video.
         self.positions = dict(connection.execute('SELECT video_id,position_ms FROM video_progress WHERE student_id=?', (student,)))
 
     def spent(self, item):
+        if item.get('quizId'):
+            return self.quiz_durations.get(item['quizId'], 0)
         return self.durations.get((item.get('courseId'), item.get('sectionId'), item.get('videoId')), 0)
 
     def schedule(self, item, minutes, previous=None):
@@ -46,7 +52,7 @@ class PathExecution:
         tasks = []
         for task in plan['tasks']:
             item = dict(task)
-            tracked = bool(item.get('videoId'))
+            tracked = bool(item.get('videoId') or item.get('quizId'))
             today = item.get('scheduleDay') == self.day
             actual = self.spent(item) if tracked else 0
             target = round(item['plannedMinutes'] * 60000)

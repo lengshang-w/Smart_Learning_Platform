@@ -12,7 +12,8 @@ export function radarData(metrics = []) {
   return AXES.map(axis => {
     const item = metrics.find(item => item.key === axis.key)
     const ready = item?.ready === true && Number.isFinite(item.value) && item.value >= 0 && item.value <= 100
-    return { ...axis, ready, value: ready ? item.value : null, reason: item?.reason || '尚无可用评分' }
+    const isDefault = !ready && item?.isDefault === true && Number.isFinite(item.displayValue) && item.displayValue >= 0 && item.displayValue <= 100
+    return { ...axis, ready, isDefault, value: ready ? item.value : isDefault ? item.displayValue : null, reason: item?.reason || '尚无可用评分' }
   })
 }
 export function buildRadarSvg(metrics, { title = '五维学习画像', subtitle = '个人画像 · 各维度独立解释' } = {}) {
@@ -21,15 +22,15 @@ export function buildRadarSvg(metrics, { title = '五维学习画像', subtitle 
   const spokes = axes.map((_, i) => `<line x1="360" y1="286" x2="${point(i, 166)[0]}" y2="${point(i, 166)[1]}" stroke="#dee5ef"/>`).join('')
   const area = count === 5 ? `<polygon data-radar-area="true" points="${axes.map((axis, i) => pair(point(i, 166 * axis.value / 100))).join(' ')}" fill="#4267cc" fill-opacity=".14" stroke="#4267cc" stroke-width="2.5"/>` : ''
   const dots = axes.map((axis, i) => {
-    if (!axis.ready) return ''
+    if (!axis.ready && !axis.isDefault) return ''
     const [x, y] = point(i, 166 * axis.value / 100)
     const line = count < 5 ? `<line x1="360" y1="286" x2="${x}" y2="${y}" stroke="#4267cc" stroke-width="2.5"/>` : ''
-    return `${line}<circle data-score="${escape(axis.key)}" cx="${x}" cy="${y}" r="5" fill="#4267cc" stroke="white" stroke-width="2"><title>${escape(axis.label)}：${axis.value.toFixed(1)} / 100</title></circle>`
+    return `${line}<circle data-score="${escape(axis.key)}" cx="${x}" cy="${y}" r="5" fill="${axis.isDefault ? '#c17c25' : '#4267cc'}" stroke="white" stroke-width="2"><title>${escape(axis.label)}：${axis.value.toFixed(1)} / 100${axis.isDefault ? ' 默认值·证据不足' : ''}</title></circle>`
   }).join('')
   const labels = axes.map((axis, i) => {
     const [x, y] = point(i, 218)
-    return `<text x="${x}" y="${y}" text-anchor="middle" fill="#25334d" font-size="16" font-weight="600">${escape(axis.label)}</text><text data-label="${axis.key}" x="${x}" y="${y + 23}" text-anchor="middle" font-size="14" fill="${axis.ready ? '#4267cc' : '#7b8799'}">${axis.ready ? axis.value.toFixed(1) + ' / 100' : '— 待验证'}</text>`
+    return `<text x="${x}" y="${y}" text-anchor="middle" fill="#25334d" font-size="16" font-weight="600">${escape(axis.label)}</text><text data-label="${axis.key}" x="${x}" y="${y + 23}" text-anchor="middle" font-size="14" fill="${axis.ready ? '#4267cc' : '#7b8799'}">${axis.ready ? axis.value.toFixed(1) + ' / 100' : axis.isDefault ? axis.value.toFixed(1) + ' 默认值' : '— 待验证'}</text>`
   }).join('')
-  const note = count === 5 ? '各轴均为 0–100 分；不计算综合总分，不用面积排名。' : count ? `${count}/5 项可计算 · 仅标出有效数值，缺失维度不补零、不闭合。` : '暂无可计算的维度 · 学习记录仍可在下方查看。'
+  const note = axes.some(a => a.isDefault) ? `${count}/5 项可计算 · 橙色点为默认展示值，证据不足。` : count === 5 ? '各轴均为 0–100 分；不计算综合总分，不用面积排名。' : count ? `${count}/5 项可计算 · 仅标出有效数值，缺失维度不补零、不闭合。` : '暂无可计算的维度 · 学习记录仍可在下方查看。'
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 540" role="img" aria-label="${escape(title + '。' + axes.map(a => `${a.label}：${a.ready ? a.value.toFixed(1) : '待验证'}`).join('；'))}"><rect width="720" height="540" rx="18" fill="#fbfcff"/><g font-family="Microsoft YaHei, PingFang SC, sans-serif"><text x="28" y="30" font-size="18" font-weight="600" fill="#25334d">${escape(title)}</text><text x="28" y="51" font-size="12" fill="#67748a">${escape(subtitle)}</text>${rings}${spokes}${area}${dots}${labels}<text x="360" y="520" text-anchor="middle" fill="#67748a" font-size="12">${note}</text></g></svg>`
 }

@@ -6,6 +6,9 @@ from pydantic import BaseModel, ConfigDict, Field
 from typing import Literal
 from .enrollment import EnrollmentService
 from .quizzes import StudentQuizService
+from .inquiry import InquiryInput, catalog as inquiry_catalog, submit as inquiry_submit
+from .stage_goals import StageGoalInput
+from .quiz_time import ActivityInput, record as record_quiz_activity
 
 
 class QuizStartInput(BaseModel):
@@ -54,6 +57,18 @@ student = require_roles('student')
 teacher = require_roles('teacher')
 
 
+@router.get('/api/student/inquiry-tasks')
+def inquiry_tasks(request: Request, user=Depends(student)):
+    return inquiry_catalog(request.app.state.database, user['id'])
+
+
+@router.post('/api/student/inquiry-tasks/{task_id}/submissions')
+def submit_inquiry_task(task_id: str, data: InquiryInput, request: Request, user=Depends(student)):
+    return inquiry_submit(request.app.state.database, user['id'], task_id, data)
+
+
+
+
 def quizzes(request):
     return StudentQuizService(request.app.state.database)
 
@@ -73,6 +88,11 @@ def read_quiz(attempt_id: str, request: Request, user=Depends(student)):
     return quizzes(request).get(user['id'],attempt_id)
 
 
+@router.post('/api/student/quiz-attempts/{attempt_id}/activity')
+def quiz_activity(attempt_id: str, data: ActivityInput, request: Request, user=Depends(student)):
+    return record_quiz_activity(request.app.state.database, user['id'], attempt_id, data)
+
+
 @router.put('/api/student/quiz-attempts/{attempt_id}/answers')
 def save_quiz(attempt_id: str, data: QuizWriteInput, request: Request, user=Depends(student)):
     return quizzes(request).write(user['id'],attempt_id,data)
@@ -90,6 +110,13 @@ class PathTaskInput(BaseModel):
     revision: int = Field(ge=1,strict=True)
 
 
+class WeeklyGoalInput(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    weekKey: str = Field(pattern=r'^\d{4}-\d{2}-\d{2}$')
+    courseId: str = Field(min_length=1, max_length=128)
+    selected: bool = Field(strict=True)
+
+
 @router.get('/api/student/learning-path')
 def learning_path(request: Request, user=Depends(student)):
     return request.app.state.pathway_service.current(user['id'])
@@ -105,14 +132,32 @@ def check_path_task(data: PathTaskInput, request: Request, user=Depends(student)
     return request.app.state.pathway_service.current(user['id'],toggle=data)
 
 
+@router.put('/api/student/learning-path/weekly-goals')
+def set_weekly_goal(data: WeeklyGoalInput, request: Request, user=Depends(student)):
+    return request.app.state.pathway_service.current(user['id'], goal_update=data)
+
+
+@router.post('/api/student/learning-path/stage-goals/{goal_id}/preview')
+def preview_stage_goal(goal_id: str, data: StageGoalInput, request: Request, user=Depends(student)):
+    if not goal_id.strip() or len(goal_id)>128:
+        raise HTTPException(422, '阶段目标编号无效')
+    return request.app.state.pathway_service.current(user['id'], stage_update=(goal_id, data), preview=True)
+
+
+@router.put('/api/student/learning-path/stage-goals/{goal_id}')
+def set_stage_goal(goal_id: str, data: StageGoalInput, request: Request, user=Depends(student)):
+    if not goal_id.strip() or len(goal_id)>128:
+        raise HTTPException(422, '阶段目标编号无效')
+    return request.app.state.pathway_service.current(user['id'], stage_update=(goal_id, data))
+
+
 def service(request):
     return request.app.state.learning_service
 
 
-def check_student(request, student_id):
-    with service(request).db.connection() as c:
-        if not c.execute("SELECT 1 FROM users WHERE user_id=? AND role='student'", (student_id,)).fetchone():
-            raise HTTPException(404, '学生不存在')
+def check_student(request, student_id, teacher_id):
+    from .teacher_scope import require_student
+    require_student(service(request).db, teacher_id, student_id)
 
 
 def portrait(request, student_id, snapshot_id=None):
@@ -180,36 +225,30 @@ def own_detail(event_id: str, request: Request, user=Depends(student)):
 
 @router.get('/api/teacher/students')
 def students(request: Request, page: int = Query(1, ge=1), pageSize: int = Query(20, ge=1, le=100), user=Depends(teacher)):
-    return service(request).students(page, pageSize)
+    return service(request).students(user['id'], page, pageSize)
 
 
 @router.get('/api/teacher/students/{student_id}/portrait')
 def student_portrait(student_id: str, request: Request, snapshotId: str | None = None, user=Depends(teacher)):
-    check_student(request, student_id)
-    result=portrait(request, student_id, snapshotId)
-    # Personal snapshots contain cross-course history. Teacher quiz data is course-scoped below.
-    result.pop('quizSummary',None)
-    result['weaknesses']=[]
-    for axis in result['radar']:
-        if axis['key']=='quiz':axis.update(ready=False,value=None,status='unavailable',evidenceRefs=[],evidenceCount=0,reason='请通过本人课程的测验学情接口查看')
-    return result
+    check_student(request, student_id, user['id'])
+    return portrait(request, student_id, snapshotId)
 
 
 @router.get('/api/teacher/students/{student_id}/portrait-history')
 def student_history(student_id: str, request: Request, user=Depends(teacher)):
-    check_student(request, student_id)
+    check_student(request, student_id, user['id'])
     return history(request, student_id)
 
 
 @router.get('/api/teacher/students/{student_id}/evidence')
 def student_evidence(student_id: str, request: Request, page: int = Query(1, ge=1), pageSize: int = Query(20, ge=1, le=100), user=Depends(teacher)):
-    check_student(request, student_id)
+    check_student(request, student_id, user['id'])
     return service(request).evidence(student_id, page, pageSize)
 
 
 @router.get('/api/teacher/students/{student_id}/evidence/{event_id}')
 def student_detail(student_id: str, event_id: str, request: Request, user=Depends(teacher)):
-    check_student(request, student_id)
+    check_student(request, student_id, user['id'])
     return service(request).evidence(student_id, event_id=event_id)['items'][0]
 
 

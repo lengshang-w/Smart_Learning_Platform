@@ -9,6 +9,7 @@ from fastapi import HTTPException
 from ...core.database import utc_now
 from ..teaching.membership import require_active
 from ..teaching.quizzes import QuestionBank
+from .quiz_unlock import section_evidence, active_attempt
 
 
 def encode(value):
@@ -42,9 +43,15 @@ class StudentQuizService:
             for q in quizzes:
                 attempts = [self.summary(r) for r in c.execute('''SELECT * FROM quiz_attempts
                     WHERE student_id=? AND quiz_id=? ORDER BY started_at DESC,attempt_id DESC''', (student, q['quiz_id']))]
+                gate = section_evidence(c, student, course, q['section_id'])
+                opened = active_attempt(c, student, q['quiz_id'])
+                continuing = opened is not None
+                frozen = json.loads(opened['paper_snapshot_json']) if opened else None
                 result.append(dict(quizId=q['quiz_id'], sectionId=q['section_id'], title=q['title'],
-                    sectionTitle=q['section_title'], questionCount=q['item_count'], totalMaxScore=q['max_score'],
-                    ready=q['item_count']>0, attempts=attempts))
+                    sectionTitle=q['section_title'], questionCount=len(frozen['items']) if frozen else q['item_count'],
+                    totalMaxScore=opened['total_max_score'] if opened else q['max_score'],
+                    ready=continuing or (q['item_count']>0 and gate['unlocked']),
+                    unlock=gate, resumable=continuing, attempts=attempts))
             return dict(courseId=course, items=result)
 
     @staticmethod
@@ -106,6 +113,9 @@ class StudentQuizService:
                     c.execute("UPDATE quiz_attempts SET request_aliases_json=json_insert(request_aliases_json,'$[#]',?) WHERE attempt_id=?", (request_key,opened['attempt_id']))
                     return self.present(opened)
                 c.execute("UPDATE quiz_attempts SET validity='invalid' WHERE attempt_id=?", (opened['attempt_id'],))
+            gate = section_evidence(c, student, context['course_id'], context['section_id'])
+            if not gate['unlocked']:
+                raise HTTPException(409, f"请先完成本小节全部视频（已完成 {gate['completedVideos']}/{gate['videoCount']}）")
             rows = c.execute('SELECT * FROM quiz_items WHERE quiz_id=? ORDER BY sort_order,question_id', (quiz,)).fetchall()
             if not rows:
                 raise HTTPException(409, '本测验尚未配置题目')
@@ -134,6 +144,7 @@ class StudentQuizService:
                 chapterId=context['chapter_id'],sectionId=context['section_id'],sectionTitle=context['section_title'],
                 courseVersion=course['published_version'],sectionRevision=context['section_revision'],
                 membershipRevision=member,quizUpdatedAt=context['updated_at'],items=items,
+                unlockEvidence=gate,
                 gradingRule='choice-v1: single exact; multiple exact/full, nonempty correct subset/half, otherwise zero')
             attempt = str(uuid4())
             c.execute('''INSERT INTO quiz_attempts(attempt_id,student_id,quiz_id,request_key,started_at,paper_snapshot_json,total_max_score)

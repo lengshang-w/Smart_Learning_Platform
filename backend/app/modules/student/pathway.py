@@ -1,14 +1,20 @@
 """Explainable recommendations; no completion mark is treated as mastery."""
+from copy import deepcopy
 import hashlib
 import json
 from datetime import datetime, timedelta
 from fastapi import HTTPException
 from .portrait_rules import TZ
 from ..resources.formal_points import formal_points
+from ..resources.uploads import UploadError
 from .assessments import AssessmentGateway
 from .path_execution import PathExecution
 from .habit_budget import daily_budget
 from .deadlines import student_tasks
+from .weekly_goals import course_work, weekly_goals
+from .course_sequence import describe_sequence
+from .stage_goals import annotate, save as save_stage, progress as stage_progress
+from .week_schedule import deadline_at, forecast_week, rank
 from ...core.database import utc_now
 
 
@@ -24,7 +30,7 @@ class KnowledgePathGateway:
     """Server-side adapter. IDs must belong to C's formal knowledge-point namespace.
 
     assessments: {pointId: "passed"|"failed"}, latest finalized assessment only.
-    successors: {pointId: [successorId]}, complete prerequisite graph for supplied IDs.
+    Legacy successors is ignored: this release follows the course directory order.
     None means source unavailable, not an empty set of failures or prerequisites.
     """
     def read(self, student):
@@ -44,70 +50,71 @@ class PathwayService:
         for student in students:
             self.current(student)
 
-    def inputs(self, c, student, today, now=None):
+    def inputs(self, c, student, today, now, week, goal_update=None):
         budget = daily_budget(c,student,today)
-        rows = c.execute("""SELECT co.course_id,co.name,s.section_id,s.chapter_id,v.video_id,v.title,
-            v.duration_ms,sv.is_required,m.revision AS member_revision
+        rows = c.execute("""SELECT co.course_id,co.name,s.section_id,s.title AS section_title,s.chapter_id,v.video_id,v.title,
+            ch.sort_order AS chapter_order,s.sort_order AS section_order,v.duration_ms,sv.is_required,m.revision AS member_revision,r.review_status
             FROM course_memberships m JOIN courses co USING(course_id)
             JOIN chapters ch USING(course_id) JOIN sections s ON s.chapter_id=ch.chapter_id
             JOIN section_videos sv USING(section_id) JOIN videos v USING(video_id)
-            JOIN video_understandings r USING(video_id)
+            LEFT JOIN video_understandings r USING(video_id)
             WHERE m.student_id=? AND m.status='active' AND co.status='published'
-            AND r.review_status='published'
-            ORDER BY co.course_id,ch.sort_order,s.sort_order,sv.sort_order,v.video_id""",(student,)).fetchall()
+            ORDER BY co.course_id,ch.sort_order,ch.chapter_id,s.sort_order,s.section_id,sv.sort_order,v.video_id""",(student,)).fetchall()
         completed = {(r[0],r[1]) for r in c.execute(
             'SELECT video_id,scope_key FROM learning_completions WHERE student_id=?',(student,))}
+
+        def is_completed(course_id, section_id, video_id):
+            return (video_id, encode([course_id, section_id])) in completed
+
         scheduled = [json.loads(r[0]) for r in c.execute(
             'SELECT content_json FROM student_path_tasks WHERE student_id=?', (student,))]
         today_scopes = {(t.get('courseId'), t.get('sectionId'), t.get('videoId'))
                         for t in scheduled if t.get('scheduleDay') == today}
         knowledge = self.gateway.read(student)
-        assessments, graph = knowledge.get('assessments'), knowledge.get('successors')
-        assessments = assessments if isinstance(assessments,dict) else None
-        graph = graph if isinstance(graph,dict) else None
-        failed = {k for k,v in (assessments or {}).items() if v=='failed'}
-        passed = {k for k,v in (assessments or {}).items() if v=='passed'}
-        predecessors = {}
-        for parent, children in (graph or {}).items():
-            for child in children: predecessors.setdefault(child,set()).add(parent)
-        unlocked = {child for child, parents in predecessors.items() if parents <= passed and child not in passed and child not in failed}
+        assessments = knowledge.get('assessments')
+        assessments = assessments if isinstance(assessments, dict) else None
         candidates, courses, unavailable = [], {}, 0
+        goal_catalog = {}
         cache = {}
         for row in rows:
             r = dict(row)
+            done = is_completed(r['course_id'], r['section_id'], r['video_id'])
+            catalog_item = dict(courseId=r['course_id'], courseTitle=r['name'], title=r['title'],
+                chapterId=r['chapter_id'], chapterOrder=r['chapter_order'], sectionOrder=r['section_order'], durationMs=r['duration_ms'],
+                sectionId=r['section_id'], videoId=r['video_id'], completed=done, available=False)
+            goal_catalog[(r['section_id'], r['video_id'])] = catalog_item
+            if r['review_status'] != 'published':
+                continue
             course_scores=knowledge.get('courseAssessments',{}).get(r['course_id'],assessments or {})
             failed={k for k,v in course_scores.items() if v=='failed'}
-            passed={k for k,v in course_scores.items() if v=='passed'}
-            unlocked={child for child,parents in predecessors.items() if parents<=passed and child not in passed and child not in failed}
             courses.setdefault(r['course_id'],dict(courseId=r['course_id'],title=r['name'],reason='已加入且已发布的课程'))
             if r['video_id'] not in cache:
                 try: cache[r['video_id']] = self.learning.formal_video(r['video_id'])
-                except HTTPException as exc:
-                    if exc.status_code not in (404,409,503): raise
+                except (HTTPException, UploadError) as exc:
+                    status = exc.status_code if isinstance(exc, HTTPException) else exc.status
+                    if status not in (404,409,503): raise
                     cache[r['video_id']] = None
             formal = cache[r['video_id']]
             if formal is None:
                 unavailable += 1
                 continue
             points = formal_points(formal)
+            catalog_item['points'] = points
             ids = {p['id'] for p in points}
             weak = sorted(ids & failed)
-            next_points = sorted(ids & unlocked)
-            done = (r['video_id'],encode([r['course_id'],r['section_id']])) in completed
-            if done and not weak and not next_points and (r['course_id'],r['section_id'],r['video_id']) not in today_scopes: continue
-            kind = 'review' if weak else 'successor' if next_points else 'course'
-            reason = '最近测验未通过，优先复习' if weak else '前置知识点测验已通过，建议学习后继' if next_points else '按课程目录继续学习；掌握情况待评估'
-            # A failed prerequisite blocks recommending its successor as ordinary course study.
-            blocked = any(predecessors.get(pid,set()) - passed for pid in ids if pid in predecessors)
-            if blocked and not weak: continue
+            if done and not weak and (r['course_id'],r['section_id'],r['video_id']) not in today_scopes: continue
+            kind = 'review' if weak else 'course'
+            reason = '最近测验未通过，优先复习；低分不阻断后续课程' if weak else '按课程目录顺序推进；课程顺序不代表知识点依赖或已掌握'
+            catalog_item['available'] = True
             item = dict(courseId=r['course_id'],chapterId=r['chapter_id'],sectionId=r['section_id'],
-                videoId=r['video_id'],title=r['title'],courseTitle=r['name'],kind=kind,reason=reason,
-                points=points,focusPointIds=weak or next_points,durationMinutes=max(1,round(r['duration_ms']/60000)),
+                videoId=r['video_id'],title=r['title'],courseTitle=r['name'],sectionTitle=r['section_title'],kind=kind,reason=reason,
+                points=points,focusPointIds=weak,durationMinutes=max(1,round(r['duration_ms']/60000)),
                 durationMs=r['duration_ms'],courseCompleted=done,memberRevision=r['member_revision'])
             item['activityKey']=digest([item['courseId'],item['sectionId'],item['videoId'],kind,item['focusPointIds']])
             # Checking a daily slice must not suppress the remaining long video for a whole week.
             item['taskKey']=digest([item['activityKey'],today])
-            item['priority']=0 if weak else 1 if next_points else 2 if r['is_required'] else 3
+            item['priority']=0 if weak else 2 if r['is_required'] else 3
+            catalog_item['taskKey'] = item['taskKey']
             candidates.append(item)
         reports=knowledge.get('assessmentSummary',[])
         for report in reports:
@@ -126,7 +133,7 @@ class PathwayService:
                         durationMinutes=10,durationEstimated=True,priority=0,assessmentEvidence=[point])
                     item['taskKey']=digest([item['courseId'],point['pointId'],'knowledge-review'])
                     candidates.append(item)
-        deadlines=student_tasks(c,student,now or self.now())
+        deadlines=student_tasks(c,student,now)
         for task in deadlines:
             if task['completed']:continue
             urgent=task['urgency'] in ('overdue','soon')
@@ -136,26 +143,58 @@ class PathwayService:
                 dueAt=task['dueAt'],urgency=task['urgency'],durationMinutes=task['estimatedMinutes'],durationEstimated=True,
                 priority=-2 if task['urgency']=='overdue' else -1 if urgent else 1,points=[],focusPointIds=[]))
             courses.setdefault(task['courseId'],dict(courseId=task['courseId'],title=task['courseTitle'],reason='有教师布置的课程任务'))
-        candidates.sort(key=lambda item:(item['priority'],item.get('dueAt') or '',min((p['percentage'] for p in item.get('assessmentEvidence',[])),default=100)))
+        goals, goal_options, quizzes = weekly_goals(c, student, week, goal_catalog, goal_update)
+        for quiz in quizzes:
+            quiz['taskKey'] = 'weekly-quiz:' + quiz['quizId']
+            quiz['durationMinutes'] = 2 * quiz['questionCount']
+            if not quiz['completed'] and quiz['questionCount']:
+                candidates.append({
+                    **quiz, 'kind': 'quiz', 'durationEstimated': True,
+                    'priority': 2, 'points': [],
+                    'reason': '本小节视频已完成后，优先提交测验',
+                })
+        annotate(goals, candidates)
+        targeted_courses = {goal['courseId'] for goal in goals['items'] if goal.get('goalId') and goal['available']}
+        candidates = [item for item in candidates if item['courseId'] not in targeted_courses
+                      or not item.get('videoId') or item.get('weeklyGoal') or item['kind']=='review'
+                      or (item.get('courseCompleted') and (item['courseId'],item['sectionId'],item['videoId']) in today_scopes)]
+        queues = course_work(goals, goal_catalog, quizzes)
+        queued = {item.get('taskKey') for queue in queues.values() for item in queue}
+        candidates = [item for item in candidates if not item.get('quizId') or item['taskKey'] in queued]
+        for item in candidates:
+            item['courseSequence'] = item['taskKey'] in queued
+        candidates.sort(key=lambda item: rank(item, now))
         for report in reports:
             if report['tests']:
                 courses.setdefault(report['courseId'],dict(courseId=report['courseId'],title=report['courseTitle'],reason='结合课程测验结果安排复习'))
         return dict(**budget,
                     courses=list(courses.values()),candidates=candidates,
                     knowledge=knowledge,unavailableVideos=unavailable,deadlines=deadlines,
-                    missing=[label for label,value in [('测验欠缺依据',assessments if assessments is not None else ({} if any(r['points'] for r in reports) else None)),('知识点后继关系',graph)] if value is None])
+                    missing=[label for label,value in [('测验欠缺依据',assessments if assessments is not None else ({} if any(r['points'] for r in reports) else None))] if value is None],
+                    weeklyGoals=goals, courseWork=queues,
+                    courseSequence=describe_sequence(c, goal_options, goal_catalog, quizzes, queues),
+                    completedQuizzes=[quiz['quizId'] for quiz in quizzes if quiz['completed']]), goal_options
 
-    def current(self, student, force=False, toggle=None):
+    def current(self, student, force=False, toggle=None, goal_update=None, stage_update=None, preview=False):
         now=self.now().astimezone(TZ)
         day=now.date().isoformat()
         week=(now.date()-timedelta(days=now.weekday())).isoformat()
+        if goal_update is not None and goal_update.weekKey != week:
+            raise HTTPException(409, '本周已切换，请重新读取学习目标')
         with self.db.transaction() as c:
-            inputs=self.inputs(c,student,day,now)
-            fingerprint=digest({'executionVersion':1, **inputs})
+            before_goal = None
+            if preview and stage_update:
+                row = c.execute('SELECT * FROM student_stage_goals WHERE student_id=? AND goal_id=?', (student, stage_update[0])).fetchone()
+                if row:
+                    before_goal = dict(courseId=row['course_id'], chapterIds=json.loads(row['chapter_ids_json']), dueDate=row['due_date'], revision=row['revision'])
+            if stage_update:
+                save_stage(c, student, stage_update[0], stage_update[1], now)
+            inputs, goal_options = self.inputs(c, student, day, now, week, goal_update)
+            fingerprint=digest({'executionVersion':2, **inputs})
             execution=PathExecution(c,student,day)
             old=c.execute('SELECT * FROM student_learning_paths WHERE student_id=?',(student,)).fetchone()
             old_tasks=[dict(r) for r in c.execute('SELECT * FROM student_path_tasks WHERE student_id=?',(student,))]
-            changed=force or not old or old['day_key']!=day or old['input_hash']!=fingerprint
+            changed=preview or force or not old or old['day_key']!=day or old['input_hash']!=fingerprint
             if toggle is not None:
                 if not old or toggle.revision!=old['revision']:
                     raise HTTPException(409,'路径版本已变化，请刷新后重新勾选')
@@ -168,50 +207,133 @@ class PathwayService:
                     raise HTTPException(409,'推荐依据已变化，请先刷新')
                 match['checked']=int(toggle.checked)
                 content=json.loads(match['content_json'])
+                if content.get('quizId') or content.get('confirmedCompletion'):
+                    raise HTTPException(409, '该任务的状态由正式学习记录更新')
                 if content.get('teacherTaskId'):
                     current=next((t for t in inputs['deadlines'] if t['taskId']==content['teacherTaskId']),None)
                     if not current or current['revision']!=content['taskRevision']:
                         raise HTTPException(409,'教师任务已修改或撤销，请刷新')
                     c.execute('INSERT OR REPLACE INTO student_task_receipts VALUES (?,?,?,?)',
                         (current['taskId'],student,int(toggle.checked),utc_now()))
-                    inputs=self.inputs(c,student,day,now)
-                    fingerprint=digest({'executionVersion':1, **inputs})
+                    inputs, goal_options = self.inputs(c, student, day, now, week)
+                    fingerprint=digest({'executionVersion':2, **inputs})
                 content['checkedDay']=day if toggle.checked else None
                 match['content_json']=encode(content)
                 changed=True
-            if not changed: return execution.present(json.loads(old['content_json']))
+            if not changed:
+                return {**execution.present(json.loads(old['content_json'])), 'weeklyGoalOptions': goal_options}
             same_week=old and old['week_key']==week
             checked={t['task_key']:json.loads(t['content_json']) for t in old_tasks if t['checked'] and same_week}
-            selected=[]
+            active_quizzes = {i['quizId'] for i in inputs['candidates'] if i.get('resumable')}
+            checked = {key: item for key, item in checked.items() if item.get('quizId') not in active_quizzes}
             previous={t['task_key']:json.loads(t['content_json']) for t in old_tasks}
-            remaining=max(0,inputs['budgetMinutes']-sum(t.get('plannedMinutes',0) for t in checked.values() if t.get('checkedDay')==day))
-            for item in inputs['candidates']:
-                if item['taskKey'] in checked: continue
-                if remaining<=0: break
+            completed_work = {item['taskKey'] for item in inputs['candidates'] if item.get('courseCompleted')}
+            completed_work.update('weekly-quiz:' + quiz for quiz in inputs['completedQuizzes'])
+            for key, prior in previous.items():
+                if key in completed_work and (prior.get('weeklyGoal') or prior.get('quizId')) and prior.get('scheduleDay') == day:
+                    checked[key] = {**checked.get(key, prior), **({'courseCompleted': True} if prior.get('videoId') else {}), 'checkedDay': day, 'confirmedCompletion': True}
+
+            def today_slot(item, room, left):
                 prior=previous.get(item['taskKey'])
-                if prior and prior.get('scheduleDay')==day and prior.get('memberRevision')==item.get('memberRevision'):
+                if (prior and prior.get('scheduleDay') == day
+                        and prior.get('memberRevision') == item.get('memberRevision')
+                        and prior.get('taskRevision') == item.get('taskRevision')
+                        and prior.get('questionCount') == item.get('questionCount')):
                     needed=prior['plannedMinutes']
+                    if item.get('weeklyGoal') and item.get('videoId'):
+                        needed = max(needed, (item['durationMs'] - prior['plannedStartMs']) / 60000)
                 elif item.get('videoId'):
-                    position=min(execution.positions.get(item['videoId'],0),item['durationMs'])
-                    left=item['durationMs']-position if position<item['durationMs'] else item['durationMs']
-                    needed=(left+execution.spent(item))/60000
+                    needed=left + execution.spent(item)/60000
                 else:
-                    needed=item['durationMinutes']
-                allocation=min(remaining,needed)
-                selected.append({**item,**execution.schedule(item,allocation,prior),'checked':False})
-                remaining-=allocation
-            tasks=[{**item,'checked':True} for item in checked.values()]+selected
+                    needed=left
+                allocation=min(needed,room)
+                if allocation <= 0 or (item.get('quizId') and allocation < needed):
+                    return None
+                return execution.schedule(item,allocation,prior)
+
+            goal_courses = {goal['courseId'] for goal in inputs['weeklyGoals']['items'] if goal['available']}
+            checked_tasks = [
+                {**item, 'checked': True, 'weeklyGoal': bool(
+                    (item.get('videoId') or item.get('quizId')) and item['courseId'] in goal_courses),
+                 'deadlineAt': deadline_at(item,item['scheduleDay'])}
+                for item in checked.values()
+            ]
+            week_schedule = forecast_week(now, max(day, inputs['weeklyGoals']['planEnd']), inputs['budgetMinutes'],
+                checked_tasks, inputs['candidates'], inputs['courseWork'], execution, today_slot,
+                self.prior_course_minutes(c, student, week, day))
+            previous_goals = json.loads(old['content_json']).get('weeklyGoals', {}).get('items', []) if old else []
+            for goal in inputs['weeklyGoals']['items']:
+                prior = next((g for g in previous_goals if (g.get('goalId'), g['courseId'], g.get('source', 'student')) ==
+                              (goal.get('goalId'), goal['courseId'], goal['source'])), None)
+                goal['contentChanged'] = bool(prior and prior.get('revision') == goal.get('revision') and
+                    (prior.get('contentChanged') or prior.get('scopeRevision') not in (None, goal['scopeRevision'])))
+            stage_progress(inputs['weeklyGoals'], week_schedule, now)
+            # Additional forecast estimates a recovery date; original deadlines never change.
+            if any(g['status'] in ('at_risk', 'overdue') for g in inputs['weeklyGoals']['items']):
+                recovery_end = (datetime.fromisoformat(max(day, inputs['weeklyGoals']['planEnd'])).date()+timedelta(days=30)).isoformat()
+                recovery = forecast_week(now, recovery_end, inputs['budgetMinutes'], checked_tasks,
+                    inputs['candidates'], inputs['courseWork'], execution, today_slot,
+                    self.prior_course_minutes(c, student, week, day))
+                extended = deepcopy(inputs['weeklyGoals'])
+                stage_progress(extended, recovery, now)
+                for goal, future in zip(inputs['weeklyGoals']['items'], extended['items']):
+                    if goal['status'] in ('at_risk', 'overdue'):
+                        goal['estimatedFinishDate'] = future['estimatedFinishDate']
+                        goal['recoveryForecastEnd'] = recovery_end
+            for goal in inputs['weeklyGoals']['items']:
+                goal['remainingVideos'] = goal['videoCount'] - goal['completedVideos']
+                goal['remainingQuizzes'] = goal['quizCount'] - goal['completedQuizzes']
+                goal['teacherConstraints'] = [dict(goalId=g['goalId'], title=g.get('title') or g['courseTitle'], dueDate=g['dueDate'])
+                    for g in inputs['weeklyGoals']['items'] if g['source']=='teacher' and g['courseId']==goal['courseId']
+                    and (not goal.get('chapterIds') or not g.get('chapterIds') or set(goal['chapterIds']) & set(g['chapterIds']))]
+
+            selected = [item for item in week_schedule['days'][0]['items']
+                        if not item['checked'] and not item.get('previewOnly')]
+            tasks=checked_tasks+selected
+            course_heads = {queue[0].get('taskKey') for queue in inputs['courseWork'].values() if queue}
             result=dict(revision=(old['revision']+1 if old else 1),generatedAt=now.isoformat(),
                 dayKey=day,weekKey=week,budgetMinutes=inputs['budgetMinutes'],budgetSource=inputs['budgetSource'],
                 budgetEvidence=inputs['budgetEvidence'],
                 deadlines=inputs['deadlines'],
-                tasks=tasks,courses=inputs['courses'],videos=[i for i in inputs['candidates'] if i.get('videoId')][:20],
+                weeklyGoals=inputs['weeklyGoals'],
+                weekSchedule=week_schedule,
+                courseSequence=inputs['courseSequence'],
+                tasks=tasks,courses=inputs['courses'],videos=[
+                    item for item in inputs['candidates'] if item.get('videoId')
+                    and (not item.get('courseSequence') or item['taskKey'] in course_heads)
+                ][:20],
                 assessmentSummary=inputs['knowledge'].get('assessmentSummary',[]),
-                missing=inputs['missing'],unavailableVideos=inputs['unavailableVideos'],strategy='explainable-rules-v1')
+                missing=inputs['missing'],unavailableVideos=inputs['unavailableVideos'],strategy='course-sequence-v1')
             c.execute('DELETE FROM student_path_tasks WHERE student_id=?',(student,))
             c.executemany('INSERT INTO student_path_tasks VALUES (?,?,?,?)',
                           [(student,t['taskKey'],encode(t),int(t['checked'])) for t in tasks])
             c.execute('INSERT OR REPLACE INTO student_learning_paths VALUES (?,?,?,?,?,?)',
                       (student,result['revision'],day,week,fingerprint,encode(result)))
             c.execute('INSERT INTO student_path_history VALUES (?,?,?)',(student,result['revision'],encode(result)))
-        return execution.present(result)
+            if preview:
+                result['adjustmentPreview'] = dict(before=before_goal,
+                    after=next((g for g in result['weeklyGoals']['items'] if g.get('goalId')==stage_update[0]), None),
+                    cancelled=not stage_update[1].selected,
+                    teacherGoals=[g for g in result['weeklyGoals']['items'] if g['source']=='teacher'],
+                    inputHash=fingerprint)
+                c.rollback()  # Roll back goal, history and plan together; preview has no durable side effects.
+
+        return {**execution.present(result), 'weeklyGoalOptions': goal_options}
+
+    @staticmethod
+    def prior_course_minutes(connection, student, week, today):
+        """Use only the final saved plan for each elapsed day of the current week."""
+        rows = connection.execute("""SELECT content_json FROM student_path_history
+            WHERE student_id=? AND revision IN (
+                SELECT max(revision) FROM student_path_history WHERE student_id=?
+                AND json_extract(content_json, '$.dayKey') BETWEEN ? AND ?
+                AND json_extract(content_json, '$.dayKey') != ?
+                GROUP BY json_extract(content_json, '$.dayKey'))""", (student, student, week, today, today))
+        minutes = {}
+        for (content,) in rows:
+            plan = json.loads(content)
+            for item in plan['tasks']:
+                if item.get('courseSequence', item.get('weeklyGoal')) and item['scheduleDay'] == plan['dayKey']:
+                    course = item['courseId']
+                    minutes[course] = minutes.get(course, 0) + item['plannedMinutes']
+        return minutes

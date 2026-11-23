@@ -174,7 +174,7 @@ class LearningTests(unittest.TestCase):
                       ('legacy', 'demo-student', 1, '2026-10-31T00:00:00.000Z', 'video-evidence-v1.1', 'a'*64, json.dumps(legacy)))
         current = self.learning.portrait('demo-student')
         self.assertEqual(current['version'], 2)
-        self.assertEqual(current['ruleVersion'], 'learning-portrait-v2.1')
+        self.assertEqual(current['ruleVersion'], 'learning-portrait-v2.4')
         self.assertIsNone(current['radar'][0]['value'])
         with self.db.connection() as c:
             self.assertEqual(json.loads(c.execute("SELECT content_json FROM student_portrait_snapshots WHERE snapshot_id='legacy'").fetchone()[0]), legacy)
@@ -213,6 +213,11 @@ class LearningTests(unittest.TestCase):
         self.assertEqual(union_duration([(0, 10), (5, 20), (25, 30)], 7, 27), 15)
 
     def test_http_auth_student_isolation_and_teacher_reuse(self):
+        from backend.app.modules.student.enrollment import EnrollmentService
+        from backend.app.modules.teaching.service import TeachingService
+        with self.db.transaction() as c:
+            c.execute("UPDATE courses SET teacher_id='demo-teacher' WHERE course_id='course-1'")
+        EnrollmentService(self.db, TeachingService(self.db)).add('course-1', 'demo-student', 'demo-teacher')
         app = create_app(self.db.settings, resource_store=self.store, analysis_client=self.model, start_worker=False)
         with TestClient(app) as client:
             self.assertEqual(client.get('/api/student/home').status_code, 401)
@@ -238,7 +243,8 @@ class LearningTests(unittest.TestCase):
             target = client.get('/api/teacher/students/demo-student/portrait').json()
             self.assertEqual(own['stats'], target['stats'])
             self.assertEqual(own['snapshotId'], target['snapshotId'])
-            self.assertNotIn('quizSummary',target)
+            self.assertEqual(target['quizSummary'], own['quizSummary'])
+            self.assertEqual(target['radar'], own['radar'])
             self.assertFalse(next(a for a in target['radar'] if a['key']=='quiz')['ready'])
             self.assertEqual(client.get('/api/teacher/students/nonexistent/portrait').status_code, 404)
             self.assertEqual(client.get('/api/teacher/students/demo-student/portrait', params={'snapshotId': own['snapshotId']}).json(), target)

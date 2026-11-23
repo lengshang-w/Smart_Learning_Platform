@@ -1,0 +1,53 @@
+import assert from 'node:assert/strict'
+import { createRequire } from 'node:module'
+const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright')
+const browser = await chromium.launch({channel:'msedge',headless:false})
+const base='http://127.0.0.1:8032'
+try {
+  const context=await browser.newContext({viewport:{width:1440,height:1000}})
+  const page=await context.newPage(), errors=[]
+  page.on('pageerror', error=>errors.push(error.message))
+  assert.equal((await page.request.post(base+'/api/auth/login',{data:{username:'student',password:'Student123!',role:'student'}})).status(),200)
+  const path=await (await page.request.get(base+'/api/student/learning-path')).json()
+  assert.equal(path.weeklyGoals.items.length,0)
+  assert.ok(path.tasks.some(t=>t.quizId && !t.checked),'no goal must still offer an unlocked quiz')
+  await page.goto(base+'/#/student/course-content')
+  await page.locator('.chapter-card summary').first().click()
+  await page.getByRole('button',{name:'开始测验',exact:true}).click()
+  await page.locator('.question').first().waitFor()
+  await page.bringToFront()
+  await page.locator('.question').first().getByRole('radio',{name:'乙',exact:true}).check()
+  await page.waitForFunction(()=>document.hasFocus() && document.visibilityState==='visible')
+  await page.waitForTimeout(16500)
+  const portrait=async()=> (await page.request.get(base+'/api/student/student-twin')).json()
+  const active=await portrait()
+  assert.ok(active.stats.quizDurationMs>=10000,'real HTTP heartbeats must create actual time')
+  assert.equal(active.stats.studyDurationMs,active.stats.quizDurationMs)
+  const other=await context.newPage();await other.goto('about:blank');await other.bringToFront()
+  await page.waitForFunction(()=>document.visibilityState==='hidden' || !document.hasFocus())
+  await page.waitForTimeout(1000)
+  const stopped=await portrait()
+  await page.waitForTimeout(16500)
+  assert.equal((await portrait()).stats.quizDurationMs,stopped.stats.quizDurationMs,'background must not add time')
+  await other.close();await page.bringToFront()
+  page.on('dialog',d=>d.accept())
+  await page.getByRole('button',{name:'提交并查看结果',exact:true}).click()
+  await page.getByText('已提交 · 得分 5 / 12.5',{exact:true}).waitFor()
+  await page.goto(base+'/#/student/student-twin')
+  // Route name is discovered from the app's navigation when required below.
+  if (!await page.getByRole('heading',{name:'让每一项判断都有依据',exact:true}).count()) {
+    await page.getByRole('link',{name:'学生画像',exact:true}).first().click()
+  }
+  await page.getByRole('heading',{name:'测验活动时长依据',exact:true}).waitFor()
+  assert.ok(await page.locator('svg').evaluateAll(nodes=>nodes.some(el=>getComputedStyle(el).display!=='none' && el.getBoundingClientRect().width>0)))
+  assert.equal(await page.getByText(/这是旧规则历史快照/).count(),0)
+  await page.screenshot({path:'../.runtime/qa/quiz-time-portrait.png',fullPage:true})
+  const student=await portrait()
+  const teacher=await browser.newContext()
+  await teacher.request.post(base+'/api/auth/login',{data:{username:'teacher',password:'Teacher123!',role:'teacher'}})
+  const visible=await teacher.request.get(base+'/api/teacher/students/demo-student/portrait')
+  assert.equal(visible.status(),200)
+  assert.equal((await visible.json()).stats.studyDurationMs,student.stats.studyDurationMs)
+  assert.deepEqual(errors,[])
+  console.log(JSON.stringify({visibleEdge:true,quizDurationMs:student.stats.quizDurationMs,backgroundPaused:true,teacherReadback:true}))
+} finally { await browser.close() }

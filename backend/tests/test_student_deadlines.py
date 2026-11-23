@@ -16,6 +16,7 @@ class StudentDeadlineTests(unittest.TestCase):
                 (id,self.cid,title or id,'完成课程任务',due,20,'active',1,'demo-teacher','now','now'))
 
     def test_priority_and_reminders_survive_small_budget(self):
+        fixture.use_target_budget(self)
         for id,hours in [('later',100),('soon',48),('overdue',-1),('earlier',2)]:self.task(id,hours)
         with self.db.transaction() as c:
             c.execute("INSERT INTO student_learning_targets VALUES ('tiny','demo-student','2026-01-01',1,'now')")

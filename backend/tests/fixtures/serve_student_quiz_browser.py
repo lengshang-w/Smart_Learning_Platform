@@ -14,6 +14,12 @@ if __name__=='__main__':
     fixture=StudentQuizTests()
     fixture.setUp()
     try:
+        if '--locked' in sys.argv:
+            from test_teaching import seed_video
+            seed_video(fixture.db, 'locked-video', published=True)
+            fixture.teaching.unpublish_course(fixture.cid)
+            fixture.teaching.bind_videos(fixture.sid, ['locked-video'], ['locked-video'])
+            fixture.teaching.publish_course(fixture.cid, fixture.teacher)
         # q2 has its own real canonical point so partial credit creates a 50% weakness.
         with fixture.db.transaction() as c:
             point=c.execute("SELECT point_id FROM knowledge_points WHERE category_id='linear-algebra-test' AND point_id NOT IN (SELECT point_id FROM question_knowledge_points) LIMIT 1").fetchone()[0]

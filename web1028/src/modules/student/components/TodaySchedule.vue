@@ -41,16 +41,19 @@ defineExpose({ reload })
     <p v-if="error" role="alert">安排读取或保存失败：{{ error }} <button @click="reload" :disabled="busy">重试</button></p>
     <template v-if="plan">
       <DeadlineReminders v-if="!target" :plan="plan" />
-      <p v-if="!target" class="today-summary">{{ plan.dayKey }} · 今日预算 {{ plan.budgetMinutes }} 分钟（{{plan.budgetSource}}） · 今日有效学习 <strong>{{ (plan.today.effectiveMs / 60000).toFixed(1) }} 分钟</strong> · 还差 {{ (plan.today.remainingMs / 60000).toFixed(1) }} 分钟</p>
+      <p v-if="!target" class="today-summary">{{ plan.dayKey }} · 每日排期预算 {{ plan.budgetMinutes }} 分钟（{{plan.budgetSource}}） · 今日有效学习 <strong>{{ (plan.today.effectiveMs / 60000).toFixed(1) }} 分钟</strong> · 还差 {{ (plan.today.remainingMs / 60000).toFixed(1) }} 分钟</p>
       <p v-if="!target">安排 {{ plan.today.scheduledMinutes }} 分钟 · {{ plan.today.pendingCount }} 项待处理 · {{ plan.today.checkedCount }} 项已勾选。勾选不会增加学习时长，也不代表掌握。</p>
       <p v-if="!items.length">今天暂无安排，可先加入课程，或查看完整学习路径。</p>
       <article v-for="item in items" :key="item.taskKey" :class="{ checked: item.checked }">
-        <label><input type="checkbox" :checked="item.checked" :disabled="busy" @change="toggle(item, $event)"><strong>{{ item.title }}</strong></label>
-        <p>{{ item.courseTitle }} · 安排 {{ Number(item.plannedMinutes.toFixed(1)) }} 分钟 {{ item.checked ? '· 已勾选' : '' }}</p>
+        <label v-if="!item.quizId && !item.confirmedCompletion"><input type="checkbox" :checked="item.checked" :disabled="busy" @change="toggle(item, $event)"><strong>{{ item.title }}</strong></label>
+        <strong v-else>{{ item.title }}<template v-if="item.quizId"> · 测验</template></strong>
+        <p>{{ item.courseTitle }} · 安排 {{ Number(item.plannedMinutes.toFixed(1)) }} 分钟 <template v-if="item.checked">· {{ item.confirmedCompletion ? (item.quizId ? '已提交' : '已完成') : '已勾选' }}</template></p>
+        <p v-if="item.deadlineAt">截止 {{ item.deadlineAt.slice(0, 16).replace('T', ' ') }}</p>
         <TaskExecution :item="item" />
-        <router-link v-if="!target && !item.checked" :to="location(item)">{{ item.videoId ? (item.execution.positionMs > 0 ? '继续学习 →' : '开始学习 →') : '查看复习资料 →' }}</router-link>
+        <router-link v-if="!target && item.quizId && !item.checked" to="/student/learning">前往学习路径作答 →</router-link>
+        <router-link v-else-if="!target && !item.checked" :to="location(item)">{{ item.videoId ? (item.execution.positionMs > 0 ? '继续学习 →' : '开始学习 →') : '查看复习资料 →' }}</router-link>
       </article>
-      <p class="note">有效时长以已保存的观看记录为准；播放中约每 15 秒保存。视频位置跨课程共享，任务时长按课程、小节和视频分别统计。</p>
+      <p class="note">有效时长取已保存的视频与测验活动区间的并集，约每15秒同步。视频位置跨课程共享，任务时长按课程、小节和视频分别统计。</p>
     </template>
     <p v-else-if="busy" role="status">正在读取今日安排…</p>
   </section>

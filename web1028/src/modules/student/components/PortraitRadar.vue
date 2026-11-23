@@ -13,7 +13,7 @@ function download() {
 <template>
   <section class="panel radar-section" aria-label="五维学习画像雷达图">
     <div class="radar-image" v-html="svg"></div>
-    <div class="radar-guide"><span class="eyebrow">LEARNING PORTRAIT</span><h2>看清状态，也看清依据</h2><p class="radar-count"><strong>{{ readyCount }}</strong> / 5 项可计算</p><p>知识掌握和测验表现反映评估结果；投入与规律性描述学习行为；探究深度依赖任务评阅。</p><p>“待验证”不是零分。图形不提供综合排名，不用观看时长推断掌握程度。</p><button class="secondary-button" @click="download">导出 SVG</button></div>
+    <div class="radar-guide"><span class="eyebrow">LEARNING PORTRAIT</span><h2>看清状态，也看清依据</h2><p class="radar-count"><strong>{{ readyCount }}</strong> / 5 项可计算</p><p>知识掌握和测验表现反映评估结果；投入与规律性描述学习行为；探究深度根据学生提交的结构化过程记录计算。</p><p>橙色点为证据不足时的默认展示值。各维度独立解释，参数为课设拟定参数。</p><button class="secondary-button" @click="download">导出 SVG</button></div>
   </section>
 </template>
 <style scoped>

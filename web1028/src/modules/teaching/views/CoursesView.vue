@@ -4,10 +4,11 @@ import { useRoute } from 'vue-router'
 import { teachingRequest } from '../api.js'
 import AppIcon from '../../../components/AppIcon.vue'
 import CourseMembers from '../components/CourseMembers.vue'
+import CourseStageGoals from '../components/CourseStageGoals.vue'
 import JoinRequests from '../components/JoinRequests.vue'
 import VideoResourcePicker from '../../resources/components/VideoResourcePicker.vue'
 
-const TABS = ['课程资源绑定', '班级与学生']
+const TABS = ['课程资源绑定', '班级与学生', '阶段目标']
 const route = useRoute()
 const uncategorized = 'uncategorized'
 
@@ -294,6 +295,7 @@ onMounted(async () => {
       </div>
 
       <!-- 班级与学生 -->
+      <section v-else-if="tab === '阶段目标'" class="panel form-panel"><CourseStageGoals :key="courseId" :course-id="courseId" :chapters="tree.chapters" /></section>
       <section v-else-if="tab === '班级与学生'" class="panel form-panel">
         <CourseMembers :key="rosterKey" :course-id="courseId" />
         <JoinRequests :course-id="courseId" @changed="rosterKey++" />

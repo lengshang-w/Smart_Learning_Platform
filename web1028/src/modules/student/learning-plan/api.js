@@ -3,6 +3,10 @@ import { learningRequest } from '../learning/api.js'
 export const getLearningPath = () => learningRequest('/api/student/learning-path')
 export const refreshLearningPath = () => learningRequest('/api/student/learning-path/refresh', {})
 export const checkLearningTask = (taskKey, checked, revision) => learningRequest('/api/student/learning-path/tasks', { taskKey, checked, revision })
+export const setWeeklyLearningGoal = (weekKey, courseId, selected) =>
+  learningRequest('/api/student/learning-path/weekly-goals', { weekKey, courseId, selected }, { method: 'PUT' })
+export const startPathQuiz = (quizId, requestKey) =>
+  learningRequest(`/api/student/quizzes/${encodeURIComponent(quizId)}/attempts`, { requestKey })
 
 // Current framework reads real learning context only. Never calls the old mock API.
 export async function loadPathContext(options = {}) {
@@ -24,3 +28,7 @@ export function requestReplan(courseId, options = {}) {
   if (typeof courseId !== 'string' || !courseId.trim()) throw new Error('请先选择课程。')
   return learningRequest('/api/learning-plan/replan', { courseId }, options)
 }
+
+export const setStageGoal = (id, data) => learningRequest('/api/student/learning-path/stage-goals/' + encodeURIComponent(id), data, { method: 'PUT' })
+
+export const previewStageGoal = (id, data) => learningRequest(`/api/student/learning-path/stage-goals/${encodeURIComponent(id)}/preview`, data)

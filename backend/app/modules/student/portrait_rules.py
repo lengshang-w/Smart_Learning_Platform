@@ -87,5 +87,5 @@ def behavior_scores(ranges, plan, now):
                 item.update(status='insufficient', reason='已结束的计划学习日不足 5 天')
                 continue
             value = active / len(planned) * 100
-        item.update(value=round(value, 1), ready=True, status='ready', reason='按历史有效计划及去重视频学习区间计算')
+        item.update(value=round(value, 1), ready=True, status='ready', reason='按历史有效计划及去重视频、测验活动区间计算')
     return results
