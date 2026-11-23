@@ -4,7 +4,7 @@ import re
 from uuid import uuid4
 
 DATA = Path(__file__).with_name('data')
-PROMPT_VERSION = 'video-segmentation-v5'
+PROMPT_VERSION = 'video-segmentation-v6'
 
 
 class AnalysisFailure(Exception):
@@ -20,7 +20,17 @@ def load_labels():
 
 def build_prompt(snapshot):
     candidates = {name: snapshot[name] for name in ('knowledge_points', 'teaching_roles', 'presentation_modes')}
-    return ('程序验证的视频总时长为 ' + str(snapshot.get('duration_ms', '未知')) + ' ms。\n' +
+    duration_ms = snapshot.get('duration_ms')
+    if isinstance(duration_ms, int) and duration_ms >= 0:
+        seconds, millis = divmod(duration_ms, 1000)
+        hours, remainder = divmod(seconds, 3600)
+        minutes, seconds = divmod(remainder, 60)
+        duration = f'{hours:02d}:{minutes:02d}:{seconds:02d}'
+        if millis:
+            duration += f'.{millis:03d}'
+    else:
+        duration = '未知'
+    return ('程序验证的视频总时长为 ' + duration + '。所有片段的 end_time 不得晚于此时间。\n' +
             (DATA / 'analysis_prompt.txt').read_text(encoding='utf-8').replace(
                 '{{CANDIDATES}}', json.dumps(candidates, ensure_ascii=False)))
 

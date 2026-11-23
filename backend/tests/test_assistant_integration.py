@@ -2,17 +2,28 @@ import tempfile
 import threading
 import unittest
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 import httpx
 
 from fastapi.testclient import TestClient
 from backend.app.core.config import Settings
 from backend.app.main import create_app
-from backend.app.modules.assistant.service import AssistantError, AssistantService
+from backend.app.modules.assistant.service import AssistantError, AssistantService, load_assistant
 from lxh_code.mycode.llm import ModelError
 
 
 class AssistantIntegrationTests(unittest.TestCase):
+    def test_default_factory_embeds_knowledge_without_a_vision_client(self):
+        modules = {name: Mock() for name in ("config", "resources", "embedding", "knowledge_rag", "llm", "assistant")}
+        settings = modules["config"].Settings.return_value
+        with patch("backend.app.modules.assistant.service.import_module",
+                   side_effect=lambda name: modules[name.rsplit(".", 1)[1]]):
+            load_assistant()
+        modules["llm"].ChatClient.assert_called_once_with(settings)
+        modules["knowledge_rag"].prepare_knowledge.assert_called_once_with(
+            modules["knowledge_rag"].load_knowledge.return_value,
+            modules["embedding"].QwenEmbedder.return_value, settings)
+
     def test_original_model_error_keeps_actionable_stage_and_http_status(self):
         original = '子问题拆分阶段失败：百炼调用失败（HTTP 401），请检查密钥、地域和模型权限'
         service = AssistantService(Mock(side_effect=ModelError(original)))

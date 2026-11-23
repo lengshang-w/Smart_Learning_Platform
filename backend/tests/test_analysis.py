@@ -4,6 +4,7 @@ from pathlib import Path
 import tempfile
 import time
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
@@ -26,6 +27,20 @@ def reply(status='ok'):
         'teaching_roles': ['概念解释'], 'presentation_modes': ['公式与符号演算'],
     }]}, ensure_ascii=False), 'complete': True, 'finish_reason': 'stop', 'chunks': [],
         'usage': {'total_tokens': 100}, 'provider_request_id': 'test-request'}
+
+
+def two_segment_reply():
+    raw = reply()
+    answer = json.loads(raw['answer_text'])
+    first = answer['segments'][0]
+    first['end_time'] = '00:00:30'
+    second = copy.deepcopy(first)
+    second['start_time'] = '00:00:30'
+    second['end_time'] = '00:01:00'
+    second['title'] = '后半段'
+    answer['segments'].append(second)
+    raw['answer_text'] = json.dumps(answer, ensure_ascii=False)
+    return raw
 
 
 class FakeModel:
@@ -116,17 +131,125 @@ class AnalysisTests(unittest.TestCase):
             self.assertNotIn('https://', request.split('prompt')[0])
             self.assertEqual(c.execute('SELECT previous_task_id FROM video_analysis_tasks').fetchone()[0], None)
 
-    def test_idempotency_and_existing_understanding_prevent_new_tasks(self):
+    def test_successful_draft_can_be_reanalyzed_and_replaced(self):
         task_id = self.create()
         self.assertEqual(self.create(), task_id)
         with self.assertRaises(UploadError): self.create('different')
         self.service.process_one()
-        with self.assertRaises(UploadError): self.create('new')
-        with self.assertRaises(UploadError) as error:
-            self.create('new-confirmed', confirm_reanalysis=True)
-        self.assertEqual(error.exception.code, 'VIDEO_HAS_UNDERSTANDING')
+        old_result_id = self.service.task(task_id)['resultId']
+        old_draft = self.service.result(old_result_id)
+        replacement = reply()
+        body = json.loads(replacement['answer_text'])
+        body['segments'][0]['title'] = '重新理解的片段'
+        replacement['answer_text'] = json.dumps(body, ensure_ascii=False)
+        self.client.replies = [replacement]
+        new_task_id = self.create('new')
+        self.assertEqual(self.create('new'), new_task_id)
+        with self.db.connection() as c:
+            self.assertEqual(c.execute('SELECT previous_task_id FROM video_analysis_tasks WHERE task_id=?',
+                                       (new_task_id,)).fetchone()[0], task_id)
+        self.assertEqual(self.service.result(old_result_id)['content'], old_draft['content'])
+        self.service.process_one()
+        new_task = self.service.task(new_task_id)
+        self.assertEqual(new_task['status'], 'succeeded')
+        self.assertNotEqual(new_task['resultId'], old_result_id)
+        self.assertEqual(self.service.result(new_task['resultId'])['revision'], 2)
+        self.assertEqual(self.service.result(new_task['resultId'])['content']['segments'][0]['title'], '重新理解的片段')
+        with self.assertRaises(UploadError): self.service.result(old_result_id)
         with self.db.connection() as c:
             self.assertEqual(c.execute('SELECT count(*) FROM video_understandings').fetchone()[0], 1)
+            self.assertEqual(c.execute('SELECT count(*) FROM model_calls').fetchone()[0], 2)
+        self.assertIsNone(self.service.task(task_id)['resultId'])
+
+    def test_failed_reanalysis_keeps_old_draft_and_can_retry(self):
+        first = self.create()
+        self.service.process_one()
+        original = self.service.task(first)['resultId']
+        bad = reply(); bad['answer_text'] = 'not json'
+        self.client.replies = [bad, reply()]
+        second = self.create('second')
+        self.service.process_one()
+        self.assertEqual(self.service.task(second)['status'], 'failed')
+        self.assertEqual(self.service.result(original)['revision'], 1)
+        self.service.retry(second)
+        self.service.process_one()
+        self.assertEqual(self.service.task(second)['status'], 'succeeded')
+        self.assertEqual(self.service.result(self.service.task(second)['resultId'])['revision'], 2)
+
+    def test_teacher_can_merge_edit_and_publish_draft(self):
+        self.client.replies = [two_segment_reply()]
+        task_id = self.create()
+        self.service.process_one()
+        result_id = self.service.task(task_id)['resultId']
+        detail = self.service.result(result_id)
+        self.assertEqual(len(detail['editOptions']['knowledgePoints']), 18)
+        first = detail['content']['segments'][0]
+        segment = SimpleNamespace(draftSegmentId=first['draft_segment_id'], startMs=0, endMs=60000,
+                                  title='合并后的片段', summary=first['summary'],
+                                  knowledgePoints=first['knowledge_points'], teachingRoles=first['teaching_roles'],
+                                  presentationModes=first['presentation_modes'])
+        saved = self.service.edit(result_id, 'teacher-id', 1, ['逆矩阵的定义'], [segment], False)
+        self.assertEqual(saved['revision'], 2)
+        updated = self.service.result(result_id)
+        self.assertEqual(len(updated['content']['segments']), 1)
+        self.assertEqual(updated['content']['segments'][0]['title'], '合并后的片段')
+        self.assertEqual(updated['content']['video_knowledge_points'], ['逆矩阵的定义'])
+        from backend.app.modules.resources.publication import PublicationService
+        self.assertEqual(PublicationService(self.db).publish(result_id, 'teacher-id', 2)['reviewStatus'], 'published')
+
+    def test_deletion_requires_confirmation_for_long_gap_and_preserves_revision_on_failure(self):
+        self.client.replies = [two_segment_reply()]
+        task_id = self.create()
+        self.service.process_one()
+        result_id = self.service.task(task_id)['resultId']
+        first = self.service.result(result_id)['content']['segments'][0]
+        segment = SimpleNamespace(draftSegmentId=first['draft_segment_id'], startMs=0, endMs=30000,
+                                  title=first['title'], summary=first['summary'],
+                                  knowledgePoints=first['knowledge_points'], teachingRoles=first['teaching_roles'],
+                                  presentationModes=first['presentation_modes'])
+        with self.assertRaises(UploadError) as missing_confirmation:
+            self.service.edit(result_id, 'teacher-id', 1, [], [segment], False)
+        self.assertEqual(missing_confirmation.exception.code, 'LONG_GAP_CONFIRM_REQUIRED')
+        self.assertEqual(missing_confirmation.exception.extra['gaps'][0]['durationMs'], 30000)
+        self.assertEqual(self.service.result(result_id)['revision'], 1)
+        self.assertEqual(self.service.edit(result_id, 'teacher-id', 1, [], [segment], True)['revision'], 2)
+        updated = self.service.result(result_id)
+        self.assertIn('末尾留白 30000—60000 ms，需人工核对', updated['content']['warnings'])
+        with self.assertRaises(UploadError) as stale:
+            self.service.edit(result_id, 'teacher-id', 1, [], [segment], True)
+        self.assertEqual(stale.exception.code, 'REVISION_CONFLICT')
+
+    def test_new_segment_gets_id_and_frozen_candidates_are_enforced(self):
+        task_id = self.create()
+        self.service.process_one()
+        result_id = self.service.task(task_id)['resultId']
+        original = self.service.result(result_id)['content']['segments'][0]
+        first = SimpleNamespace(draftSegmentId=original['draft_segment_id'], startMs=0, endMs=30000,
+                                title=original['title'], summary=original['summary'],
+                                knowledgePoints=original['knowledge_points'], teachingRoles=original['teaching_roles'],
+                                presentationModes=original['presentation_modes'])
+        second = SimpleNamespace(draftSegmentId=None, startMs=30000, endMs=60000,
+                                 title='新增片段', summary='补充后半段教学内容。',
+                                 knowledgePoints=['非冻结候选'], teachingRoles=[], presentationModes=[])
+        with self.assertRaises(UploadError) as invalid:
+            self.service.edit(result_id, 'teacher-id', 1, [], [first, second], False)
+        self.assertEqual(invalid.exception.code, 'INVALID_DRAFT')
+        self.assertEqual(self.service.result(result_id)['revision'], 1)
+        second.knowledgePoints = ['逆矩阵的定义']
+        self.assertEqual(self.service.edit(result_id, 'teacher-id', 1, [], [first, second], False)['revision'], 2)
+        updated = self.service.result(result_id)['content']['segments']
+        self.assertEqual(updated[0]['draft_segment_id'], original['draft_segment_id'])
+        self.assertNotEqual(updated[1]['draft_segment_id'], original['draft_segment_id'])
+        self.assertEqual(updated[1]['duration_ms'], 30000)
+
+    def test_published_understanding_rejects_new_analysis(self):
+        task_id = self.create()
+        self.service.process_one()
+        from backend.app.modules.resources.publication import PublicationService
+        PublicationService(self.db).publish(self.service.task(task_id)['resultId'], 'teacher-id', 1)
+        with self.assertRaises(UploadError) as error:
+            self.create('new')
+        self.assertEqual(error.exception.code, 'VIDEO_FROZEN')
 
     def test_no_pool_means_empty_candidates(self):
         self.create(pool=None)

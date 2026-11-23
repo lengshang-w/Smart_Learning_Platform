@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, ref, nextTick } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { teachingRequest } from '../api.js'
 import AppIcon from '../../../components/AppIcon.vue'
 import CourseMembers from '../components/CourseMembers.vue'
@@ -10,6 +10,7 @@ import VideoResourcePicker from '../../resources/components/VideoResourcePicker.
 
 const TABS = ['课程资源绑定', '班级与学生', '阶段目标']
 const route = useRoute()
+const router = useRouter()
 const uncategorized = 'uncategorized'
 
 const courses = ref([])
@@ -17,7 +18,6 @@ const categoryId = ref('')
 const courseId = ref('')
 const tree = ref(null)
 const sectionId = ref('')
-const published = ref([])
 const tab = ref(TABS[0])
 const loading = ref(false), error = ref('')
 const actionBusy = ref(false), actionError = ref('')
@@ -44,7 +44,7 @@ const selectedSection = computed(() => {
   for (const chapter of tree.value.chapters) for (const section of chapter.sections) if (section.sectionId === sectionId.value) return section
   return null
 })
-const videoMeta = id => published.value.find(v => v.videoId === id)
+const videoMeta = id => selectedSection.value?.videoDetails?.[id]
 const videoTitle = id => videoMeta(id)?.title || id
 const formatTime = ms => (ms == null ? '--:--' : `${String(Math.floor(ms / 60000)).padStart(2, '0')}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`)
 const statusLabel = { draft: '草稿', published: '已发布', closed: '已下架' }
@@ -53,10 +53,6 @@ async function loadCourses() {
   const data = await teachingRequest('/api/teacher/courses')
   courses.value = data.items || []
   if (courseId.value) await loadTree()
-}
-async function loadPublished() {
-  try { const data = await teachingRequest('/api/resources/published-videos?page=1&pageSize=100&keyword='); published.value = data.items || [] }
-  catch { published.value = [] }
 }
 async function loadTree() {
   const request = ++treeRequest
@@ -121,6 +117,13 @@ async function createSection() {
     newSectionTitle.value = ''; showNewSection.value = false
     await loadTree()
   } catch (e) { actionError.value = e.message } finally { actionBusy.value = false }
+}
+function uploadToSection() {
+  const chapter = tree.value.chapters.find(item => item.chapterId === selectedSection.value.chapterId)
+  router.push({ path: '/teacher/video-intake', query: {
+    categoryId: tree.value.categoryId, courseId: courseId.value, sectionId: sectionId.value,
+    courseName: tree.value.name, chapterTitle: chapter.title, sectionTitle: selectedSection.value.title,
+  } })
 }
 function openPicker() { pickerOpen.value = true }
 async function receiveVideo(video) {
@@ -194,7 +197,6 @@ async function changeCoursePublication() {
 }
 
 onMounted(async () => {
-  loadPublished()
   loading.value = true
   try {
     const [data] = await Promise.all([teachingRequest('/api/teacher/course-categories'), loadCourses()])
@@ -279,8 +281,13 @@ onMounted(async () => {
         <section class="panel binding-panel">
           <template v-if="selectedSection">
             <div class="section-heading"><div><h2>{{ selectedSection.title }}</h2><p class="sub">状态：{{ statusLabel[selectedSection.status] }} · 发布版本 V{{ selectedSection.publishedVersion }}</p></div></div>
-            <div class="binding-toolbar"><h3>小节资源</h3><div class="actions"><router-link class="secondary-button" :to="`/teacher/sections/${selectedSection.sectionId}/quiz`">查看测验</router-link><button class="secondary-button" :disabled="actionBusy || !editable" @click="openPicker">选择视频</button></div></div>
-            <p v-if="!selectedSection.videoIds.length" class="empty-hint">尚未绑定视频。点击「选择视频」从正式视频库中选择。</p>
+            <div class="binding-toolbar"><h3>视频资源</h3><div class="actions">
+              <button class="secondary-button" :disabled="actionBusy || !editable || !tree.categoryId" @click="uploadToSection">上传视频</button>
+              <button class="secondary-button" :disabled="actionBusy || !editable" @click="openPicker">选择已有视频</button>
+            </div></div>
+            <p v-if="!editable" class="sub">课程下架后可调整视频。</p>
+            <p v-else-if="!tree.categoryId" class="sub">课程归入类别后可从小节上传视频。</p>
+            <p v-if="!selectedSection.videoIds.length" class="empty-hint">尚未绑定视频。</p>
             <ul v-else class="video-list">
               <li v-for="videoId in selectedSection.videoIds" :key="videoId">
                 <div class="video-info"><strong>{{ videoTitle(videoId) }}</strong><small>{{ formatTime(videoMeta(videoId)?.durationMs) }}</small></div>
@@ -289,6 +296,10 @@ onMounted(async () => {
                 <button class="text-link danger" :disabled="actionBusy || !editable" @click="removeVideo(videoId)">移除</button>
               </li>
             </ul>
+            <div class="binding-toolbar"><h3>测验资源</h3>
+              <router-link class="secondary-button" :to="{ path: `/teacher/sections/${selectedSection.sectionId}/quiz`, query: { courseId } }">{{ selectedSection.quizTitle ? '查看／编辑测验' : '创建测验' }}</router-link>
+            </div>
+            <p class="sub">{{ selectedSection.quizTitle || '尚未配置小节测验' }}</p>
           </template>
           <p v-else class="empty-hint">在左侧选择一个小节，查看并配置其资源绑定。</p>
         </section>

@@ -1,4 +1,4 @@
-"""Lazy, single-instance integration; the original RAG implementation is unchanged."""
+"""Lazy, single-instance integration of knowledge-point RAG and resource retrieval."""
 from importlib import import_module
 import logging
 import threading
@@ -10,7 +10,6 @@ def load_assistant():
     package = 'lxh_code.mycode'
     settings = import_module(f'{package}.config').Settings()
     settings.validate()
-    from dataclasses import replace
     resources_module = import_module(f'{package}.resources')
     embedding = import_module(f'{package}.embedding')
     knowledge_module = import_module(f'{package}.knowledge_rag')
@@ -20,8 +19,7 @@ def load_assistant():
     embedder = embedding.QwenEmbedder(settings)
     vectors = embedding.resource_vectors(resources, embedder, settings)
     knowledge = knowledge_module.load_knowledge(settings.knowledge_path)
-    vision = client_class(replace(settings, chat_model=settings.vision_model))
-    knowledge_vectors = knowledge_module.prepare_knowledge(knowledge, embedder, client, vision, settings)
+    knowledge_vectors = knowledge_module.prepare_knowledge(knowledge, embedder, settings)
     return import_module(f'{package}.assistant').LearningAssistant(
         resources, vectors, embedder, client, settings, knowledge, knowledge_vectors)
 

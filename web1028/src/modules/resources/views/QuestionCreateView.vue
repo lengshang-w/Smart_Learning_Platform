@@ -5,11 +5,37 @@ import { teachingRequest } from '../../teaching/api.js'
 import { resourceRequest } from '../api.js'
 
 const route = useRoute(), router = useRouter()
+const target = ref(null), targetError = ref(''), maxScore = ref(''), requestId = ref(crypto.randomUUID())
+const successDialog = ref(null)
+const courseTarget = computed(() => !!route.query.sectionId)
+async function loadTarget() {
+  if (!courseTarget.value) return
+  try {
+    const data = await teachingRequest(`/api/teacher/sections/${encodeURIComponent(route.query.sectionId)}/quiz`)
+    if (data.courseId !== route.query.courseId || data.categoryId !== route.query.categoryId
+      || (route.query.quizId && data.quiz?.quizId !== route.query.quizId)) throw new Error('目标测验已变化，请返回测验重新进入。')
+    target.value = data
+  } catch (caught) { targetError.value = caught.message }
+}
+function returnToQuiz() {
+  router.push({ path: `/teacher/sections/${route.query.sectionId}/quiz`, query: { courseId: route.query.courseId } })
+}
+function continueCreating() {
+  successDialog.value.close()
+  questionType.value = ''; stem.value = ''; explanation.value = ''; options.value = []
+  correctIds.value = []; pointIds.value = []; pointSearch.value = ''; maxScore.value = ''
+  previewing.value = false; error.value = ''; notice.value = ''; requestId.value = crypto.randomUUID()
+}
 const categories = ref([]), categoryId = ref(''), categoryDetail = ref(null)
 const questionType = ref(''), stem = ref(''), explanation = ref('')
 const options = ref([]), correctIds = ref([]), pointIds = ref([]), pointSearch = ref('')
 const previewing = ref(false), busy = ref(false), error = ref(''), notice = ref('')
 const points = computed(() => categoryDetail.value?.knowledgeSet?.points || [])
+const outsidePoints = computed(() => {
+  if (!target.value) return []
+  const allowed = new Set(target.value.learningScope?.points.map(point => point.pointId) || [])
+  return points.value.filter(point => pointIds.value.includes(point.pointId) && !allowed.has(point.pointId))
+})
 const visiblePoints = computed(() => points.value.filter(point => point.name.includes(pointSearch.value.trim())))
 let categoryGeneration = 0
 const makeOption = () => ({ optionId: crypto.randomUUID(), text: '' })
@@ -54,6 +80,8 @@ function togglePoint(id) {
     ? pointIds.value.filter(value => value !== id) : [...pointIds.value, id]
 }
 function validate() {
+  if (courseTarget.value && (!target.value || targetError.value)) return targetError.value || '正在核对目标测验，请稍后再试。'
+  if (courseTarget.value && (!Number.isFinite(maxScore.value) || maxScore.value <= 0)) return '请填写大于 0 的本次测验分值。'
   if (!categoryId.value || !categoryDetail.value) return '请先选择有效的课程类别。'
   if (!questionType.value) return '请选择题型。'
   if (!stem.value.trim()) return '请填写题干。'
@@ -78,11 +106,14 @@ async function confirm() {
   busy.value = true
   try {
     const saved = await resourceRequest('/questions', { method: 'POST', body: {
+      ...(courseTarget.value ? { sectionId: route.query.sectionId, courseId: target.value.courseId,
+        quizId: target.value.quiz?.quizId, maxScore: maxScore.value, questionId: requestId.value } : {}),
       categoryId: categoryId.value, questionType: questionType.value, stem: stem.value.trim(),
       options: options.value.map(option => ({ optionId: option.optionId, text: option.text.trim() })),
       correctOptionIds: correctIds.value, knowledgePointIds: pointIds.value,
       explanation: explanation.value.trim() || null, confirmed: true,
     } })
+    if (courseTarget.value) { successDialog.value.showModal(); return }
     await router.push({ path: '/teacher/resources', query: {
       tab: '题目', categoryId: categoryId.value, questionId: saved.questionId,
     } })
@@ -94,6 +125,7 @@ function backToLibrary() {
 }
 onMounted(async () => {
   try {
+    await loadTarget()
     categories.value = (await teachingRequest('/api/teacher/course-categories')).items
     const requested = String(route.query.categoryId || '')
     if (requested && categories.value.some(category => category.categoryId === requested)) await chooseCategory(requested)
@@ -103,10 +135,15 @@ onMounted(async () => {
 
 <template>
   <div class="question-create">
-    <header class="page-heading"><div><h1>新建题目</h1><p>核对后确认入库，正式题目内容不可修改。</p></div><button type="button" class="secondary" @click="backToLibrary">返回正式资源库</button></header>
+    <header class="page-heading"><div><h1>新建题目</h1><p>核对后确认入库，正式题目内容不可修改。</p></div><button type="button" class="secondary" @click="courseTarget ? returnToQuiz() : backToLibrary()">{{ courseTarget ? '返回测验' : '返回正式资源库' }}</button></header>
+    <dialog ref="successDialog" class="success-dialog"><p>题目已入库并添加到原小节测验。</p><div class="actions"><button class="secondary" @click="returnToQuiz">返回</button><button class="secondary" @click="continueCreating">继续新建题目</button></div></dialog>
+    <p v-if="target" class="muted">新题目将添加到《{{ target.courseName }}》／{{ target.sectionTitle }}／{{ target.quiz?.title || '小节测验' }}。</p>
+    <p v-if="targetError" class="error" role="alert">{{ targetError }}</p>
     <section class="panel editor">
       <label for="question-category">课程类别</label>
-      <select id="question-category" :value="categoryId" :disabled="busy" @change="chooseCategory($event.target.value)"><option value="">请选择课程类别</option><option v-for="category in categories" :key="category.categoryId" :value="category.categoryId">{{ category.name }}</option></select>
+      <select id="question-category" :value="categoryId" :disabled="busy || courseTarget" @change="chooseCategory($event.target.value)"><option value="">请选择课程类别</option><option v-for="category in categories" :key="category.categoryId" :value="category.categoryId">{{ category.name }}</option></select>
+      <label v-if="courseTarget" for="quiz-score">本次测验分值</label>
+      <input v-if="courseTarget" id="quiz-score" v-model.number="maxScore" type="number" min="0.0001" step="any" :disabled="busy" required />
       <template v-if="categoryId && categoryDetail">
         <label for="question-type">题型</label>
         <select id="question-type" :value="questionType" :disabled="busy" @change="chooseType($event.target.value)"><option value="">请选择题型</option><option value="single_choice">单选题</option><option value="multiple_choice">多选题</option></select>
@@ -121,7 +158,9 @@ onMounted(async () => {
           </div>
           <p v-if="notice" role="status" class="notice">{{ notice }}</p>
           <div class="section-head point-head"><h2>知识点</h2><span class="muted">已选 {{ pointIds.length }} 个</span></div>
-          <input v-model="pointSearch" placeholder="筛选当前类别知识点" aria-label="筛选知识点">
+          <p v-if="outsidePoints.length" class="notice" role="status">对绑定的课程位置，题目知识超过了范围 · {{ outsidePoints.map(point => point.name).join('、') }}</p>
+          <p v-if="target?.learningScope?.message" class="muted">{{ target.learningScope.message }}</p>
+          <input v-model="pointSearch"  placeholder="筛选当前类别知识点" aria-label="筛选知识点">
           <div v-if="!categoryDetail.knowledgeSet" class="muted">当前类别尚未创建知识点集。</div>
           <div v-else-if="!points.length" class="muted">当前类别暂无知识点。</div>
           <div v-else class="point-list"><label v-for="point in visiblePoints" :key="point.pointId"><input type="checkbox" :checked="pointIds.includes(point.pointId)" :disabled="busy" @change="togglePoint(point.pointId)">{{ point.name }}</label></div>
@@ -132,6 +171,7 @@ onMounted(async () => {
           <h2>题目预览</h2><p class="muted">{{ typeLabel }} · {{ categoryDetail.name }}</p>
           <p class="stem">{{ stem.trim() }}</p>
           <ol class="preview-options"><li v-for="(option, index) in options" :key="option.optionId" :class="{ correct: correctIds.includes(option.optionId) }"><span>{{ optionLabel(index) }}.</span> {{ option.text.trim() }} <strong v-if="correctIds.includes(option.optionId)">正确答案</strong></li></ol>
+          <p v-if="outsidePoints.length" class="notice">对绑定的课程位置，题目知识超过了范围 · {{ outsidePoints.map(point => point.name).join('、') }}</p>
           <p><strong>知识点：</strong>{{ points.filter(point => pointIds.includes(point.pointId)).map(point => point.name).join('、') }}</p>
           <p><strong>解析：</strong>{{ explanation.trim() || '未提供' }}</p>
           <div class="actions"><button type="button" :disabled="busy" @click="previewing = false">返回修改</button><button type="button" class="primary" :disabled="busy" @click="confirm">{{ busy ? '正在入库…' : '确认入库' }}</button></div>
@@ -143,5 +183,10 @@ onMounted(async () => {
 </template>
 
 <style scoped>
+.success-dialog{width:min(440px,calc(100vw - 40px));padding:24px;border:1px solid var(--line);border-radius:14px;background:#fff;color:var(--ink);box-shadow:0 20px 64px #24213a26}
+.success-dialog::backdrop{background:#27283f55}
+.success-dialog p{margin:0;font-size:14px;line-height:1.8}
+.success-dialog .actions{flex-wrap:wrap}
+
 .question-create{display:grid;gap:16px;max-width:980px}.page-heading{display:flex;justify-content:space-between;align-items:center;gap:16px}.page-heading p,.muted{color:var(--muted);font-size:13px}.editor{padding:24px;display:grid;gap:12px}.editor>label{font-weight:650;font-size:13px;margin-top:8px}.editor>select,.editor>input,.editor>textarea{width:100%;max-width:680px}.editor input:not([type=checkbox]):not([type=radio]),.editor select,.editor textarea{padding:10px;border:1px solid var(--line);border-radius:7px;background:white;font:inherit}.section-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:16px}.section-head h2,.preview h2{font-size:17px;margin:0}.option-row{display:flex;align-items:center;gap:10px}.option-row>input:not([type=checkbox]):not([type=radio]){flex:1;min-width:0}.option-row button,.section-head button,.actions button,.secondary{padding:9px 12px;border:1px solid var(--line);background:white;border-radius:7px}.option-row button:disabled,.section-head button:disabled{opacity:.45}.point-head{margin-top:22px}.point-list{max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:10px;display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:6px}.point-list label{display:flex;align-items:center;gap:7px;font-size:13px}.actions{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}.actions .primary{background:#2364ad;border-color:#2364ad;color:white}.preview{display:grid;gap:12px;margin-top:16px}.preview p{margin:0;line-height:1.7}.stem{font-weight:650;white-space:pre-wrap}.preview-options{list-style:none;padding:0;margin:0;display:grid;gap:8px}.preview-options li{padding:10px;background:#f7f9fc;border-radius:7px}.preview-options li.correct{background:#e9f6ed}.preview-options li span{display:inline-block;min-width:24px}.preview-options strong{margin-left:12px;color:#19713b;font-size:12px}.notice{color:#925c00;font-size:13px}.error{color:#a22;font-size:13px}@media(max-width:650px){.editor{padding:16px}.page-heading{align-items:flex-start;flex-direction:column}.option-row{flex-wrap:wrap}.option-row>input:not([type=checkbox]):not([type=radio]){flex-basis:70%}}
 </style>

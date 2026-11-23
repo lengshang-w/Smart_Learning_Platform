@@ -195,7 +195,15 @@ class TeachingService:
                 raise TeachingError('COURSE_NOT_FOUND', '课程不存在', 404)
             self._require_owner(c, course_id, user_id, course)
             chapters = c.execute('SELECT * FROM chapters WHERE course_id=? ORDER BY sort_order, chapter_id', (course_id,)).fetchall()
-            sections = c.execute('SELECT * FROM teaching_sections WHERE course_id=? ORDER BY chapter_id, sort_order, section_id', (course_id,)).fetchall()
+            sections = c.execute("""SELECT s.*,q.title AS quiz_title FROM teaching_sections s
+                LEFT JOIN quizzes q USING(section_id) WHERE s.course_id=? ORDER BY chapter_id, s.sort_order, section_id""",
+                                 (course_id,)).fetchall()
+            resources = c.execute("""SELECT sv.section_id,v.video_id,v.title,v.duration_ms FROM section_videos sv
+                JOIN sections s USING(section_id) JOIN videos v USING(video_id) WHERE s.course_id=?""", (course_id,)).fetchall()
+        metadata = {}
+        for video in resources:
+            metadata.setdefault(video['section_id'], {})[video['video_id']] = {
+                'title': video['title'], 'durationMs': video['duration_ms']}
         by_chapter = {}
         for section in sections:
             by_chapter.setdefault(section['chapter_id'], []).append(section)
@@ -206,7 +214,9 @@ class TeachingService:
             'status': course['status'], 'publishedVersion': course['published_version'],
             'chapters': [{
                 'chapterId': chapter['chapter_id'], 'title': chapter['title'], 'sortOrder': chapter['sort_order'],
-                'sections': [self._section_summary(s) for s in by_chapter.get(chapter['chapter_id'], [])],
+                'sections': [{**self._section_summary(s), 'quizTitle': s['quiz_title'],
+                              'videoDetails': metadata.get(s['section_id'], {})}
+                             for s in by_chapter.get(chapter['chapter_id'], [])],
             } for chapter in chapters],
         }
 
@@ -275,6 +285,46 @@ class TeachingService:
         return self._section_summary(row)
 
     # -- binding -----------------------------------------------------------
+
+    @staticmethod
+    def section_upload_target(c, section_id):
+        row = c.execute("""SELECT s.section_id AS sectionId,s.title AS sectionTitle,
+            ch.title AS chapterTitle,co.course_id AS courseId,co.name AS courseName,
+            co.category_id AS categoryId FROM sections s JOIN chapters ch USING(chapter_id)
+            JOIN courses co ON co.course_id=s.course_id WHERE s.section_id=?""", (section_id,)).fetchone()
+        if not row:
+            raise TeachingError('SECTION_NOT_FOUND', '目标小节不存在', 404)
+        return dict(row)
+
+    def check_upload_target(self, section_id, course_id, category_id, user_id):
+        with self.db.connection() as c:
+            target = self.section_upload_target(c, section_id)
+            self._editable(c, target['courseId'], user_id)
+            if target['courseId'] != course_id or target['categoryId'] != category_id:
+                raise TeachingError('SECTION_CONTEXT_MISMATCH', '目标小节与所选课程或类别不一致', 409)
+
+    def finish_pending_binding(self, video_id):
+        with self.db.transaction() as c:
+            video = c.execute('SELECT pending_section_id,uploaded_by,category_id FROM videos WHERE video_id=?',
+                              (video_id,)).fetchone()
+            section_id = video['pending_section_id']
+            if section_id is None:
+                return None
+            target = self.section_upload_target(c, section_id)
+            self._editable(c, target['courseId'], video['uploaded_by'])
+            if target['categoryId'] != video['category_id']:
+                raise TeachingError('RESOURCE_CATEGORY_MISMATCH', '视频与课程类别不一致', 409)
+            self._validate_videos(c, [video_id], [video_id], target['courseId'])
+            exists = c.execute('SELECT 1 FROM section_videos WHERE section_id=? AND video_id=?',
+                               (section_id, video_id)).fetchone()
+            if not exists:
+                c.execute("""INSERT INTO section_videos (section_id,video_id,sort_order,is_required)
+                    SELECT ?,?,coalesce(max(sort_order),0)+1,1 FROM section_videos WHERE section_id=?""",
+                          (section_id, video_id, section_id))
+                c.execute("""UPDATE sections SET revision=CASE WHEN revision>0 THEN revision+1 ELSE 0 END,
+                    updated_at=? WHERE section_id=?""", (utc_now(), section_id))
+            c.execute('UPDATE videos SET pending_section_id=NULL WHERE video_id=?', (video_id,))
+            return target
 
     def bind_videos(self, section_id, video_ids, required_video_ids=None, user_id=None):
         with self.db.transaction() as c:
