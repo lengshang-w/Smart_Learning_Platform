@@ -1,6 +1,7 @@
 """Teacher-only question bank endpoints owned by C."""
 
 from typing import Literal
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
@@ -29,6 +30,11 @@ class QuestionCreate(BaseModel):
     knowledge_point_ids: list[str] = Field(alias='knowledgePointIds')
     explanation: str | None = None
     confirmed: bool
+    section_id: str | None = Field(default=None, alias='sectionId', min_length=1, max_length=128)
+    course_id: str | None = Field(default=None, alias='courseId', min_length=1, max_length=128)
+    quiz_id: str | None = Field(default=None, alias='quizId', min_length=1, max_length=128)
+    max_score: float | None = Field(default=None, alias='maxScore', gt=0, lt=1e100, allow_inf_nan=False)
+    question_id: UUID | None = Field(default=None, alias='questionId')
 
 
 def service(request: Request):

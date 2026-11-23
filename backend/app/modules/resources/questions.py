@@ -125,7 +125,37 @@ class QuestionService:
                 (category_id, *point_ids)).fetchone()[0]
             if count != len(point_ids):
                 raise UploadError('INVALID_POINTS', '所选知识点不存在或不属于当前类别，请重新选择', 422)
-            question_id = str(uuid4())
+            section_id = getattr(data, 'section_id', None)
+            if section_id:
+                from ..teaching.quizzes import QuizService
+                from ..teaching.models import QuizItemInput
+                quizzes = QuizService(self.database)
+                context = quizzes.context(connection, section_id, user_id)
+                if context['course_id'] != data.course_id or context['category_id'] != category_id:
+                    raise UploadError('QUIZ_CONTEXT_MISMATCH', '目标小节、课程或类别不一致', 409)
+                if data.max_score is None or data.question_id is None:
+                    raise UploadError('QUIZ_SCORE_REQUIRED', '请填写本次测验分值并重新提交', 422)
+                quiz = connection.execute('SELECT quiz_id FROM quizzes WHERE section_id=?', (section_id,)).fetchone()
+                if data.quiz_id and (not quiz or quiz['quiz_id'] != data.quiz_id):
+                    raise UploadError('QUIZ_CONTEXT_MISMATCH', '目标测验已变化，请返回测验页重试', 409)
+            elif any(getattr(data, key, None) is not None for key in ('course_id','quiz_id','max_score','question_id')):
+                raise UploadError('SECTION_REQUIRED', '缺少目标小节', 422)
+            question_id = str(data.question_id) if section_id else str(uuid4())
+            existing = connection.execute('SELECT * FROM questions WHERE question_id=?', (question_id,)).fetchone()
+            if existing:
+                existing_points = {r[0] for r in connection.execute(
+                    'SELECT point_id FROM question_knowledge_points WHERE question_id=?', (question_id,))}
+                link = connection.execute("""SELECT i.max_score FROM quiz_items i JOIN quizzes q USING(quiz_id)
+                    WHERE q.section_id=? AND i.question_id=?""", (section_id, question_id)).fetchone()
+                same = (existing['uploaded_by'] == user_id and existing['category_id'] == category_id
+                        and existing['question_type'] == data.question_type and existing['stem'] == stem
+                        and json.loads(existing['options_json']) == options
+                        and json.loads(existing['answer_json']) == {'correct_option_ids': answers}
+                        and existing['explanation'] == explanation and existing_points == set(point_ids)
+                        and link and link['max_score'] == data.max_score)
+                if not same:
+                    raise UploadError('QUESTION_REQUEST_CONFLICT', '本次请求已保存不同内容，请返回测验核对', 409)
+                return self.get(question_id)
             connection.execute('''INSERT INTO questions (question_id,category_id,uploaded_by,question_type,
                 stem,options_json,answer_json,explanation,grading_method,confirmed_by,confirmed_at)
                 VALUES (?,?,?,?,?,?,?,?,?,?,?)''',
@@ -135,4 +165,7 @@ class QuestionService:
                  explanation, None, user_id, utc_now()))
             connection.executemany('''INSERT INTO question_knowledge_points (question_id,point_id)
                 VALUES (?,?)''', [(question_id, point_id) for point_id in point_ids])
+            if section_id:
+                quizzes.append(section_id, user_id, [QuizItemInput(questionId=question_id, maxScore=data.max_score)],
+                               connection=connection)
         return self.get(question_id)

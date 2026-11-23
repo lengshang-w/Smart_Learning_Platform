@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Request, Query
 from ...core.auth import require_roles
 from .models import (CourseInput, CoursePatch, ChapterInput, ChapterPatch, SectionInput, SectionPatch,
                      VideoBindingInput, RequiredItemsInput, RosterInput, PointsInput, PointCreate,
-                     CategoryCreate, KnowledgeSetCreate, QuizAppendInput)
+                     CategoryCreate, KnowledgeSetCreate, QuizAppendInput, QuizItemInput)
 
 router = APIRouter(prefix='/api/teacher', tags=['teaching'])
 teacher = require_roles('teacher')
@@ -30,13 +30,26 @@ def section_quiz(section_id: str, request: Request, user=Depends(teacher)):
 
 @router.get('/sections/{section_id}/quiz/questions')
 def quiz_questions(section_id: str, request: Request, keyword: str = Query(default='', max_length=200),
-                   page: int = Query(default=1, ge=1), pageSize: int = Query(default=20, ge=1, le=50), user=Depends(teacher)):
-    return request.app.state.quiz_service.candidates(section_id, user['id'], keyword, page, pageSize)
+                   page: int = Query(default=1, ge=1), pageSize: int = Query(default=20, ge=1, le=50), withinScope: bool = True, user=Depends(teacher)):
+    return request.app.state.quiz_service.candidates(section_id, user['id'], keyword, page, pageSize, withinScope)
 
 
 @router.post('/sections/{section_id}/quiz/items', status_code=201)
 def append_quiz_items(section_id: str, data: QuizAppendInput, request: Request, user=Depends(teacher)):
     return request.app.state.quiz_service.append(section_id, user['id'], data.items)
+
+
+@router.patch('/sections/{section_id}/quiz/items/{question_id}')
+def update_quiz_item(section_id: str, question_id: str, data: QuizItemInput, request: Request, user=Depends(teacher)):
+    if data.question_id != question_id:
+        from .errors import TeachingError
+        raise TeachingError('QUESTION_ID_MISMATCH', '题目标识不一致', 422)
+    return request.app.state.quiz_service.update_item(section_id, user['id'], question_id, data.max_score)
+
+
+@router.delete('/sections/{section_id}/quiz/items/{question_id}')
+def remove_quiz_item(section_id: str, question_id: str, request: Request, user=Depends(teacher)):
+    return request.app.state.quiz_service.update_item(section_id, user['id'], question_id)
 
 
 @router.get('/course-categories')

@@ -1,9 +1,13 @@
 """Section quizzes and a read-only adapter for C's confirmed question bank."""
+from contextlib import nullcontext
 import json
 from uuid import uuid4
 
 from ...core.database import utc_now
 from .errors import TeachingError
+from ..resources.publication import PublicationService
+from ..resources.formal_points import formal_points
+from ..resources.uploads import UploadError
 
 
 class QuestionBank:
@@ -70,6 +74,51 @@ class QuizService:
             raise TeachingError('COURSE_FORBIDDEN', '只能管理自己教授课程的测验', 403)
         return row
 
+    def learning_scope(self, c, section_id):
+        videos = c.execute('''SELECT DISTINCT u.result_id,v.video_id,v.title FROM sections target
+            JOIN chapters target_ch ON target_ch.chapter_id=target.chapter_id
+            JOIN chapters ch ON ch.course_id=target.course_id
+            JOIN sections s ON s.chapter_id=ch.chapter_id
+            JOIN section_videos sv ON sv.section_id=s.section_id AND sv.is_required=1
+            JOIN videos v ON v.video_id=sv.video_id
+            JOIN courses co ON co.course_id=target.course_id AND v.category_id=co.category_id
+            JOIN video_understandings u ON u.video_id=v.video_id AND u.review_status='published'
+            WHERE target.section_id=? AND
+                (ch.sort_order,ch.chapter_id,s.sort_order,s.section_id) <=
+                (target_ch.sort_order,target_ch.chapter_id,target.sort_order,target.section_id)''',
+                           (section_id,)).fetchall()
+        points = {}
+        missing = []
+        publisher = PublicationService(self.db)
+        for video in videos:
+            try:
+                values = formal_points(publisher.read_published(video['result_id']))
+            except UploadError:
+                values = []
+            if not values:
+                missing.append(video['title'])
+            for point in values:
+                exists = c.execute('''SELECT 1 FROM knowledge_points p JOIN courses co
+                    ON co.category_id=p.category_id JOIN sections s ON s.course_id=co.course_id
+                    WHERE s.section_id=? AND p.point_id=?''', (section_id, point['id'])).fetchone()
+                if exists:
+                    points[point['id']] = point['name']
+        messages = []
+        if not points:
+            messages.append('当前学习范围为空，请检查截至本小节的正式必学视频及其整视频知识点。')
+        if missing:
+            messages.append('以下必学视频缺少有效的正式整视频知识点：' + '、'.join(missing))
+        return {'points': [{'pointId': key, 'name': name} for key, name in points.items()],
+                'message': ' '.join(messages)}
+
+    @staticmethod
+    def mark_scope(details, scope):
+        allowed = {point['pointId'] for point in scope['points']}
+        for item in details.values():
+            outside = [point for point in item['knowledgePoints'] if point['pointId'] not in allowed]
+            item['outOfScope'] = bool(outside) or not item['knowledgePoints']
+            item['outOfScopePoints'] = outside
+
     def view(self, section_id, user_id):
         with self.db.connection() as c:
             context = self.context(c, section_id, user_id)
@@ -77,7 +126,9 @@ class QuizService:
             items = c.execute('SELECT * FROM quiz_items WHERE quiz_id=? ORDER BY sort_order,question_id',
                               (quiz['quiz_id'],)).fetchall() if quiz else []
             details = self.bank.details(c, [r['question_id'] for r in items], context['category_id'])
-            return {'sectionId': section_id, 'sectionTitle': context['title'], 'courseId': context['course_id'],
+            scope = self.learning_scope(c, section_id)
+            self.mark_scope(details, scope)
+            return {'learningScope': scope, 'sectionId': section_id, 'sectionTitle': context['title'], 'courseId': context['course_id'],
                     'courseName': context['course_name'], 'categoryId': context['category_id'],
                     'editable': True, 'questionBank': self.bank.status(c),
                     'quiz': {'quizId': quiz['quiz_id'], 'title': quiz['title'],
@@ -87,7 +138,7 @@ class QuizService:
                         'sortOrder': r['sort_order'], 'maxScore': r['max_score']} for r in items],
                     'totalScore': sum(r['max_score'] for r in items)}
 
-    def candidates(self, section_id, user_id, keyword='', page=1, page_size=20):
+    def candidates(self, section_id, user_id, keyword='', page=1, page_size=20, within_scope=True):
         with self.db.connection() as c:
             context = self.context(c, section_id, user_id)
             status = self.bank.status(c)
@@ -97,22 +148,35 @@ class QuizService:
             clause = "category_id=? AND stem LIKE ? ESCAPE '\\'"
             escaped = keyword.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')
             params = (context['category_id'], f'%{escaped}%')
+            scope = self.learning_scope(c, section_id)
+            if within_scope:
+                allowed = [point['pointId'] for point in scope['points']]
+                if not allowed or not status['knowledgeReady']:
+                    return {'items': [], 'total': 0, 'page': page, 'pageSize': page_size,
+                            'questionBank': status, 'message': scope['message'] or '当前没有学习范围内的题目。'}
+                slots = ','.join('?' for _ in allowed)
+                clause += f''' AND EXISTS(SELECT 1 FROM question_knowledge_points qp
+                    WHERE qp.question_id=questions.question_id)
+                    AND NOT EXISTS(SELECT 1 FROM question_knowledge_points qp
+                    WHERE qp.question_id=questions.question_id AND qp.point_id NOT IN ({slots}))'''
+                params += tuple(allowed)
             total = c.execute(f'SELECT count(*) FROM questions WHERE {clause}', params).fetchone()[0]
             ids = [r[0] for r in c.execute(f'SELECT question_id FROM questions WHERE {clause} ORDER BY question_id LIMIT ? OFFSET ?',
                                           (*params, page_size, (page - 1) * page_size))]
             details = self.bank.details(c, ids, context['category_id'])
+            self.mark_scope(details, scope)
             assigned = {r[0] for r in c.execute('''SELECT i.question_id FROM quiz_items i JOIN quizzes q USING(quiz_id)
                 WHERE q.section_id=?''', (section_id,))}
             return {'items': [{**details[qid], 'assigned': qid in assigned} for qid in ids],
-                    'total': total, 'page': page, 'pageSize': page_size, 'questionBank': status, 'message': status['message']}
+                    'total': total, 'page': page, 'pageSize': page_size, 'questionBank': status, 'message': scope['message'] or status['message']}
 
-    def append(self, section_id, user_id, items):
+    def append(self, section_id, user_id, items, connection=None):
         ids = [item.question_id for item in items]
         if len(ids) != len(set(ids)):
             raise TeachingError('DUPLICATE_QUESTION', '同一道题不能重复添加', 409)
         # Quiz maintenance is allowed for the course's teacher after publication too.
         # BEGIN IMMEDIATE serializes append order, quiz creation, and publication.
-        with self.db.transaction() as c:
+        with (nullcontext(connection) if connection is not None else self.db.transaction()) as c:
             context = self.context(c, section_id, user_id)
             if not context['category_id']:
                 raise TeachingError('CATEGORY_REQUIRED', '请先为课程绑定类别', 409)
@@ -135,5 +199,37 @@ class QuizService:
                           [(quiz_id, item.question_id, last + index + 1, item.max_score) for index, item in enumerate(items)])
             c.execute('UPDATE quizzes SET updated_at=? WHERE quiz_id=?', (now, quiz_id))
             c.execute('UPDATE sections SET revision=CASE WHEN revision>0 THEN revision+1 ELSE 0 END,updated_at=? WHERE section_id=?', (now, section_id))
+            c.execute('UPDATE courses SET updated_at=? WHERE course_id=?', (now, context['course_id']))
+        return None if connection is not None else self.view(section_id, user_id)
+
+    def update_item(self, section_id, user_id, question_id, max_score=None):
+        with self.db.transaction() as c:
+            context = self.context(c, section_id, user_id)
+            quiz = c.execute('SELECT quiz_id FROM quizzes WHERE section_id=?', (section_id,)).fetchone()
+            if not quiz or not c.execute('SELECT 1 FROM quiz_items WHERE quiz_id=? AND question_id=?',
+                                        (quiz['quiz_id'], question_id)).fetchone():
+                raise TeachingError('QUIZ_ITEM_NOT_FOUND', '测验中未找到该题目', 404)
+            if max_score is None:
+                c.execute('DELETE FROM quiz_items WHERE quiz_id=? AND question_id=?', (quiz['quiz_id'], question_id))
+                rows = c.execute('SELECT question_id FROM quiz_items WHERE quiz_id=? ORDER BY sort_order',
+                                 (quiz['quiz_id'],)).fetchall()
+                # Move out of the existing order range before compacting unique positions.
+                offset = c.execute('SELECT coalesce(max(sort_order),0)+1 FROM quiz_items WHERE quiz_id=?',
+                                   (quiz['quiz_id'],)).fetchone()[0]
+                c.execute('UPDATE quiz_items SET sort_order=sort_order+? WHERE quiz_id=?', (offset, quiz['quiz_id']))
+                for index, row in enumerate(rows, 1):
+                    c.execute('UPDATE quiz_items SET sort_order=? WHERE quiz_id=? AND question_id=?',
+                              (index, quiz['quiz_id'], row['question_id']))
+            else:
+                current = c.execute('SELECT max_score FROM quiz_items WHERE quiz_id=? AND question_id=?',
+                                    (quiz['quiz_id'], question_id)).fetchone()[0]
+                if current == max_score:
+                    return self.view(section_id, user_id)
+                c.execute('UPDATE quiz_items SET max_score=? WHERE quiz_id=? AND question_id=?',
+                          (max_score, quiz['quiz_id'], question_id))
+            now = utc_now()
+            c.execute('UPDATE quizzes SET updated_at=? WHERE quiz_id=?', (now, quiz['quiz_id']))
+            c.execute('UPDATE sections SET revision=CASE WHEN revision>0 THEN revision+1 ELSE 0 END,updated_at=? WHERE section_id=?',
+                      (now, section_id))
             c.execute('UPDATE courses SET updated_at=? WHERE course_id=?', (now, context['course_id']))
         return self.view(section_id, user_id)
