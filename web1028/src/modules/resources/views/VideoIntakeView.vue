@@ -1,7 +1,29 @@
 <script setup>
+import { useRoute, useRouter } from 'vue-router'
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import { teachingRequest } from '../../teaching/api.js'
 import VideoReviewPanel from '../components/VideoReviewPanel.vue'
+const route = useRoute(), router = useRouter()
+const uploadTarget = computed(() => route.query.sectionId && route.query.courseId ? route.query : null)
+const boundTarget = ref(null), bindingDialog = ref(null), fileInput = ref(null)
+function showBound(target) {
+  boundTarget.value = target
+  bindingDialog.value.showModal()
+}
+function returnToCourse() {
+  const { courseId, sectionId } = boundTarget.value
+  router.push({ path: '/teacher/courses', query: { courseId, sectionId } })
+}
+async function continueUploading() {
+  const target = boundTarget.value
+  await router.replace({ path: '/teacher/video-intake', query: target })
+  bindingDialog.value.close()
+  boundTarget.value = null
+  file.value = null
+  if (fileInput.value) fileInput.value.value = ''
+  title.value = ''; progress.value = 0; result.value = null; draft.value = null; message.value = ''
+  window.scrollTo(0, 0)
+}
 const file = ref(null), title = ref(''), busy = ref(false), progress = ref(0)
 const message = ref(''), result = ref(null), pending = ref([]), videos = ref([]), config = ref(null)
 const page = ref(1), total = ref(0)
@@ -71,6 +93,10 @@ async function upload() {
   if (config.value && file.value.size > config.value.maxBytes) { message.value = '视频超过上传大小上限'; return }
   busy.value = true; progress.value = 0; message.value = ''; result.value = null
   const form = new FormData(); form.append('file', file.value); form.append('title', title.value); form.append('categoryId', categoryId.value)
+  if (uploadTarget.value) {
+    form.append('courseId', uploadTarget.value.courseId)
+    form.append('sectionId', uploadTarget.value.sectionId)
+  }
   try {
     result.value = await new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest()
@@ -174,6 +200,9 @@ watch(categoryId, () => {
   total.value = 0; taskTotal.value = 0
   refresh()
 }, { flush: 'sync' })
+watch(() => route.query.categoryId, id => {
+  if (uploadTarget.value) categoryId.value = String(id || '')
+}, { immediate: true })
 onMounted(() => {
   loadCategories()
   taskTimer = setInterval(async () => {
@@ -189,9 +218,15 @@ onBeforeUnmount(() => { categoryGeneration += 1; clearInterval(taskTimer) })
 <template>
   <div class="page-container upload-page">
     <header><h1>视频理解</h1><p>上传视频，创建后台分析任务并查看结构化草稿。草稿不会自动审核或正式发布。</p></header>
+    <dialog ref="bindingDialog">
+      <p>视频与课程绑定成功，是否返回课程组织？</p>
+      <button class="secondary-button" @click="returnToCourse">返回</button>
+      <button class="primary-button" @click="continueUploading">继续上传视频</button>
+    </dialog>
+    <p v-if="uploadTarget" class="notice">本次上传的视频发布后将绑定到《{{ uploadTarget.courseName }}》／{{ uploadTarget.chapterTitle }}／{{ uploadTarget.sectionTitle }}。</p>
     <section class="panel upload-panel">
       <label>请选择课程类别
-        <select v-model="categoryId" :disabled="categoryLoading || busy || analysisBusy">
+        <select v-model="categoryId" :disabled="!!uploadTarget || categoryLoading || busy || analysisBusy">
           <option value="" disabled>{{ categoryLoading ? '正在加载课程类别…' : '请选择课程类别' }}</option>
           <option v-for="category in categories" :key="category.categoryId" :value="category.categoryId">{{ category.name }}</option>
         </select>
@@ -206,7 +241,7 @@ onBeforeUnmount(() => { categoryGeneration += 1; clearInterval(taskTimer) })
       <p>单文件上限 {{ config ? Math.floor(config.maxBytes / 1024 / 1024) : 500 }} MiB，时长不超过 60 分钟。重复文件仅提示，不重复上传或分析。</p>
       <p v-if="config && !config.ossConfigured" class="notice">OSS 密钥尚未配置，请在本机 backend/.env 填写后重启 Python 后端。</p>
       <form @submit.prevent="upload">
-        <label>视频文件<input type="file" accept=".mp4,video/mp4" :disabled="busy" required @change="choose" /></label>
+        <label>视频文件<input ref="fileInput" type="file" accept=".mp4,video/mp4" :disabled="busy" required @change="choose" /></label>
         <label>视频名称<input v-model="title" maxlength="200" :disabled="busy" required /></label>
         <button class="primary-button" type="submit" :disabled="busy || !file || !config?.ossConfigured">{{ busy ? '正在处理…' : '上传并保存' }}</button>
       </form>
@@ -242,7 +277,7 @@ onBeforeUnmount(() => { categoryGeneration += 1; clearInterval(taskTimer) })
       <div class="pagination"><button :disabled="taskPage <= 1" @click="taskMove(-1)">上一页</button><span>第 {{ taskPage }} 页 · 共 {{ taskTotal }} 条</span><button :disabled="taskPage * 10 >= taskTotal" @click="taskMove(1)">下一页</button></div>
     </section>
     <VideoReviewPanel v-if="draft" :key="draft.resultId" :result-id="draft.resultId" :category-id="categoryId"
-      :analysis-active="draftAnalysisActive" :reanalyzing="analysisBusy" @changed="reviewChanged" @reanalyze="reanalyze" />
+      :analysis-active="draftAnalysisActive" :reanalyzing="analysisBusy" @bound="showBound" @changed="reviewChanged" @reanalyze="reanalyze" />
     </div>
   </div>
 </template>

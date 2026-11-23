@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from .category import can_manage_resource
 from .uploads import UploadError
+from ..teaching.errors import TeachingError
 from ...core.auth import session_user
 
 router = APIRouter(prefix='/api/resources', tags=['resources'])
@@ -76,7 +77,7 @@ def upload_config(request: Request, user=Depends(teacher_user)):
 @router.post('/uploads', status_code=201)
 async def upload(request: Request, user=Depends(teacher_user)):
     service = request.app.state.upload_service
-    async with request.form(max_files=1, max_fields=3) as form:
+    async with request.form(max_files=1, max_fields=4) as form:
         file = form.get('file')
         if not isinstance(file, UploadFile):
             raise UploadError('FILE_REQUIRED', '请选择视频文件')
@@ -86,7 +87,12 @@ async def upload(request: Request, user=Depends(teacher_user)):
         category_id = form.get('categoryId')
         if not isinstance(category_id, str) or not 1 <= len(category_id) <= 128:
             raise UploadError('CATEGORY_REQUIRED', '请选择课程类别', 422)
-        return await run_in_threadpool(service.upload, file.file, file.filename, title, user['id'], category_id)
+        section_id, course_id = form.get('sectionId'), form.get('courseId')
+        if section_id is not None or course_id is not None:
+            if not all(isinstance(value, str) and 0 < len(value) <= 128 for value in (section_id, course_id)):
+                raise UploadError('INVALID_SECTION_TARGET', '请从课程组织重新选择小节', 422)
+            request.app.state.teaching_service.check_upload_target(section_id, course_id, category_id, user['id'])
+        return await run_in_threadpool(service.upload, file.file, file.filename, title, user['id'], category_id, section_id)
 
 
 @router.get('/uploads/pending')
@@ -218,8 +224,11 @@ def reparse_analysis(task_id: str, request: Request, user=Depends(teacher_user),
 
 @router.get('/analysis-results/{result_id}')
 def analysis_result(result_id: str, request: Request, user=Depends(teacher_user), categoryId: str | None = None):
-    resource_access(request, user, result_id, categoryId, kind='result')
+    video = resource_access(request, user, result_id, categoryId, kind='result')
     result = request.app.state.analysis_service.result(result_id)
+    if video['pending_section_id'] and video['uploaded_by'] == user['id']:
+        with request.app.state.database.connection() as c:
+            result['pendingTarget'] = request.app.state.teaching_service.section_upload_target(c, video['pending_section_id'])
     content = result['content']
     rename = {'video_id': 'videoId', 'draft_segment_id': 'draftSegmentId', 'start_ms': 'startMs', 'end_ms': 'endMs',
               'duration_ms': 'durationMs', 'video_knowledge_points': 'videoKnowledgePoints', 'knowledge_points': 'knowledgePoints', 'teaching_roles': 'teachingRoles',
@@ -268,10 +277,25 @@ class PublishRequest(BaseModel):
 
 @router.post('/analysis-results/{result_id}/publish')
 def publish_result(result_id: str, data: PublishRequest, request: Request, user=Depends(teacher_user), categoryId: str | None = None):
-    resource_access(request, user, result_id, categoryId, kind='result', manage=True)
+    video = resource_access(request, user, result_id, categoryId, kind='result', manage=True)
     if data.confirmed is not True:
         raise UploadError('REVIEW_CONFIRM_REQUIRED', '请先核对视频和标注，并明确确认审核通过', 409)
-    return request.app.state.publication_service.publish(result_id, user['id'], data.revision)
+    receipt = request.app.state.publication_service.publish(result_id, user['id'], data.revision)
+    try:
+        target = request.app.state.teaching_service.finish_pending_binding(receipt['videoId'])
+    except TeachingError as error:
+        return {**receipt, 'bindingError': error.message}
+    if target and video['uploaded_by'] == user['id']:
+        receipt['boundTarget'] = target
+    return receipt
+
+
+@router.post('/videos/{video_id}/retry-section-binding')
+def retry_section_binding(video_id: str, request: Request, user=Depends(teacher_user), categoryId: str | None = None):
+    video = resource_access(request, user, video_id, categoryId, manage=True)
+    if video['uploaded_by'] != user['id']:
+        raise UploadError('BINDING_FORBIDDEN', '仅发起上传的教师可重试小节绑定', 403)
+    return {'boundTarget': request.app.state.teaching_service.finish_pending_binding(video_id)}
 
 
 @router.get('/published-videos')

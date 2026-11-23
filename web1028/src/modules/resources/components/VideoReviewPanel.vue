@@ -8,7 +8,7 @@ const props = defineProps({
   analysisActive: { type: Boolean, default: false },
   reanalyzing: { type: Boolean, default: false },
 })
-const emit = defineEmits(['changed', 'reanalyze'])
+const emit = defineEmits(['changed', 'reanalyze', 'bound'])
 const detail = ref(null), player = ref(null), playback = ref(null), notice = ref('')
 const loadingUrl = ref(false), publishing = ref(false), confirmed = ref(false), selected = ref(null), editing = ref(false)
 const pendingSeekMs = ref(null), formal = ref(null)
@@ -98,14 +98,26 @@ async function publish() {
   if (!window.confirm('确认已核对原视频、片段时间与标注？发布后内容冻结，成为正式资源。')) return
   publishing.value = true; notice.value = ''
   try {
-    await request(`/analysis-results/${props.resultId}/publish`, { method: 'POST',
+    const receipt = await request(`/analysis-results/${props.resultId}/publish`, { method: 'POST',
       headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ revision: detail.value.revision, confirmed: true }) })
-    notice.value = '审核通过，已正式入库。'
+    notice.value = receipt.bindingError ? `视频已发布，小节绑定未完成：${receipt.bindingError}` : '审核通过，已正式入库。'
+    if (receipt.boundTarget) emit('bound', receipt.boundTarget)
   } catch (error) { notice.value = error.message }
   finally {
     try { await loadDetail(); emit('changed') } catch (error) { notice.value = error.message }
     publishing.value = false
   }
+}
+async function retryBinding() {
+  publishing.value = true
+  try {
+    const receipt = await request(`/videos/${detail.value.videoId}/retry-section-binding`, { method: 'POST' })
+    if (receipt.boundTarget) emit('bound', receipt.boundTarget)
+    notice.value = ''
+    await loadDetail()
+    emit('changed')
+  } catch (error) { notice.value = error.message }
+  finally { publishing.value = false }
 }
 async function openReview() {
   loadingDetail.value = true
@@ -128,6 +140,9 @@ onMounted(openReview)
       <p>状态：{{ { draft: '待审核草稿', publishing: '发布未完成，可恢复', published: '已正式入库' }[detail.reviewStatus] }} · {{ detail.content.segments.length }} 个片段</p>
       <p v-if="detail.reviewStatus === 'draft'">请核对原视频、片段起止时间及标注；可编辑草稿或重新理解。</p>
       <p v-if="detail.reviewStatus === 'published'">发布内容已冻结 · {{ new Date(detail.publishedAt).toLocaleString() }}</p>
+      <p v-if="detail.pendingTarget">待绑定小节：{{ detail.pendingTarget.courseName }} ／ {{ detail.pendingTarget.chapterTitle }} ／ {{ detail.pendingTarget.sectionTitle }}
+        <button v-if="detail.reviewStatus === 'published'" :disabled="publishing" @click="retryBinding">重试绑定</button>
+      </p>
       <p v-if="detail.publishError" class="notice">{{ detail.publishError }}</p>
       <section v-if="!editing" class="video-knowledge" aria-label="整视频知识点"><h3>整视频知识点</h3><div v-if="detail.content.videoKnowledgePoints?.length" class="video-knowledge-tags"><span v-for="point in detail.content.videoKnowledgePoints" :key="point">{{ point }}</span></div><p v-else>{{ detail.content.videoKnowledgePoints ? '未匹配到合适知识点' : '本次结果未生成整视频知识点' }}</p></section>
       <div class="review-player">

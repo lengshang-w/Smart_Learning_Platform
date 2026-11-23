@@ -97,11 +97,11 @@ class UploadService:
                 raise UploadError('REGISTRATION_CONFLICT', '相同文件已由其他视频登记，保留待登记信息供核查', 409)
             connection.execute("""INSERT INTO videos
                 (video_id,title,course_id,oss_bucket,oss_object_key,file_sha256,size_bytes,duration_ms,
-                 media_info_json,uploaded_by,created_at,updated_at,original_filename,category_id)
-                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                 media_info_json,uploaded_by,created_at,updated_at,original_filename,category_id,pending_section_id)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                 (data['video_id'], data['title'], data['course_id'], data['oss_bucket'], data['oss_object_key'],
                  data['file_sha256'], data['size_bytes'], data['duration_ms'], data['media_info_json'],
-                 data['uploaded_by'], data['created_at'], data['updated_at'], data.get('original_filename'), category_id))
+                 data['uploaded_by'], data['created_at'], data['updated_at'], data.get('original_filename'), category_id, data.get('pending_section_id')))
 
     def register(self, data):
         for attempt in range(self.registration_attempts):
@@ -127,7 +127,7 @@ class UploadService:
             payload['urlError'] = '视频已保存，暂时无法获取签名地址，可单独重试获取。'
         return payload
 
-    def upload(self, source, filename, title, user_id, category_id=TEST_CATEGORY_ID):
+    def upload(self, source, filename, title, user_id, category_id=TEST_CATEGORY_ID, pending_section_id=None):
         with self.db.connection() as connection:
             if not connection.execute('SELECT 1 FROM course_categories WHERE category_id=?', (category_id,)).fetchone():
                 raise UploadError('CATEGORY_NOT_FOUND', '请选择有效的课程类别', 404)
@@ -174,6 +174,7 @@ class UploadService:
                         raise UploadError('OSS_NOT_CONFIGURED', str(error), 503) from error
                 now = utc_now()
                 data = dict(upload_id=upload_id, video_id=str(uuid4()), title=title, course_id=None, category_id=category_id,
+                            pending_section_id=pending_section_id,
                             original_filename=Path(filename.replace('\\', '/')).name,
                             oss_bucket=self.store.bucket, oss_object_key=f'{self.store.prefix}{upload_id}.mp4',
                             file_sha256=sha, size_bytes=size, duration_ms=media['duration_ms'],
