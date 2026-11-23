@@ -43,3 +43,34 @@ def retrieve_groups(queries, items, index, embedder, top_k, threshold, limit, id
     selected = list(dict.fromkeys(firsts))
     selected += [key for key in sorted(merged, key=lambda key: -merged[key]["score"]) if key not in selected]
     return [merged[key] for key in selected[:limit]], groups
+
+
+def retrieve_knowledge(queries, items, index, embedder, top_k, threshold, limit):
+    """Top-K/总量限制针对不同知识点，选中后展开该知识点下的全部知识段。"""
+    vectors = embedder.encode(queries, query=True,
+        instruction="Given a mathematical knowledge point, retrieve matching mathematical knowledge points.")
+    rows = index.search(vectors, len(items), threshold)
+    by_point = {}
+    for item in items:
+        by_point.setdefault(item["knowledge_point"], []).append(item)
+    merged, firsts, groups = {}, [], []
+    for query, row in zip(queries, rows):
+        points = {}
+        for position, score in row:
+            point = items[position]["knowledge_point"]
+            if point not in points and len(points) < top_k:
+                points[point] = score
+        hits = []
+        for point, score in points.items():
+            entry = merged.setdefault(point, {"score": score, "matched_queries": []})
+            entry["score"] = max(entry["score"], score)
+            entry["matched_queries"].append({"query": query, "score": score})
+            hits.extend({"knowledge_id": item["knowledge_id"], "knowledge_point": point, "score": score}
+                        for item in by_point[point])
+        groups.append({"query": query, "hits": hits})
+        if points:
+            firsts.append(next(iter(points)))
+    selected = list(dict.fromkeys(firsts))
+    selected += [point for point in sorted(merged, key=lambda point: -merged[point]["score"])
+                 if point not in selected]
+    return [{**item, **merged[point]} for point in selected[:limit] for item in by_point[point]], groups

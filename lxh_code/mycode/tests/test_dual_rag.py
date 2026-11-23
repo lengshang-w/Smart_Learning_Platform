@@ -10,9 +10,10 @@ import numpy as np
 from mycode.assistant import LearningAssistant
 from mycode.config import Settings
 from mycode.knowledge_rag import load_knowledge, prepare_knowledge
+from mycode.knowledge import paragraphs_text
 from mycode.llm import ChatClient, ModelError
 from mycode.resources import load_resources
-from mycode.retrieval import VectorIndex
+from mycode.retrieval import VectorIndex, retrieve_knowledge
 
 
 class DualRagTests(unittest.TestCase):
@@ -24,8 +25,10 @@ class DualRagTests(unittest.TestCase):
             knowledge_path=self.root / "knowledge.txt", rag_log_path=self.root / "RAG.log",
             top_k=2, min_score=.5, knowledge_min_score=.5)
         self.resources = load_resources(Path(__file__).resolve().parents[1] / "published_video.example.json")
-        self.k = [{"knowledge_id": "k_a", "content": "方阵可逆的条件。"},
-                  {"knowledge_id": "k_b", "content": "逆矩阵的计算方法。"}]
+        self.k = [{"knowledge_id": "k_a", "knowledge_point": "可逆条件", "content": "方阵可逆的条件。",
+                   "sources": [{"source": "A.pdf", "title": "可逆性"}, {"source": "B.pdf", "title": "矩阵"}]},
+                  {"knowledge_id": "k_b", "knowledge_point": "逆矩阵", "content": "逆矩阵的计算方法。",
+                   "sources": [{"source": "A.pdf", "title": "逆矩阵"}]}]
         self.embedder = Mock()
         self.embedder.encode.side_effect = lambda texts, **kw: np.array(
             [[1., 0.] if "条件" in t else [0., 1.] for t in texts], dtype=np.float32)
@@ -38,14 +41,14 @@ class DualRagTests(unittest.TestCase):
         calls = []
         def respond(system, context, validate):
             calls.append(context)
-            if "max_sub_questions" in context:
-                return validate({"sub_questions": ["可逆条件", "计算逆矩阵"]})
+            if "max_knowledge_points" in context:
+                return validate({"knowledge_points": ["可逆条件", "计算逆矩阵"]})
             if "max_learning_needs" in context:
                 self.assertEqual(len(context["knowledge_hits"]), 2)
                 return validate({"knowledge_points": ["可逆条件", "逆矩阵"],
                                  "learning_needs": ["可逆条件", "计算示例"]})
             self.assertEqual(len(context["knowledge_hits"]), 2)
-            self.assertEqual(len(context["sub_questions"]), 2)
+            self.assertEqual(len(context["query_knowledge_points"]), 2)
             self.assertTrue(context["resource_candidates"])
             return validate({"answer": "先判断可逆，再计算。[k_a]", "recommendations": [
                 {"segment_id": context["resource_candidates"][0]["segment_id"]}]})
@@ -54,6 +57,7 @@ class DualRagTests(unittest.TestCase):
         for _ in range(2):
             result = self.assistant.ask("它的条件及计算？", history)
             self.assertEqual(set(result), {"question", "answer", "recommendations"})
+            self.assertIn("A.pdf / 可逆性；B.pdf / 矩阵", result["answer"])
         records = [json.loads(line) for line in self.settings.rag_log_path.read_text(encoding="utf-8").splitlines()]
         self.assertEqual(len(records), 2)
         self.assertNotEqual(records[0]["request_id"], records[1]["request_id"])
@@ -65,34 +69,45 @@ class DualRagTests(unittest.TestCase):
 
     def test_failure_is_logged_with_stage(self):
         self.client.ask_json.side_effect = ModelError("连接失败")
-        with self.assertRaisesRegex(ModelError, "子问题拆分"):
+        with self.assertRaisesRegex(ModelError, "知识点分解"):
             self.assistant.ask("问题")
         record = json.loads(self.settings.rag_log_path.read_text(encoding="utf-8"))
         self.assertEqual(record["status"], "error")
-        self.assertEqual(record["stage"], "子问题拆分")
+        self.assertEqual(record["stage"], "知识点分解")
 
-    def test_images_formula_cache_and_invalidation(self):
-        folder = self.root / "source" / "images"
-        folder.mkdir(parents=True)
-        asset = folder / "a.png"
-        asset.write_bytes(b"image-one")
-        self.settings.knowledge_path.write_text("向量 $v$ 与 source/images/a.png\n\n向量加法。", encoding="utf-8")
-        vision, formula, embedder = Mock(), Mock(), Mock()
-        vision.ask_json.return_value = "图中两个向量构成平行四边形。"
-        formula.ask_json.return_value = "v 表示向量。"
+    def test_point_only_embedding_ignores_images_and_old_generated_descriptions(self):
+        self.settings.knowledge_path.write_text(paragraphs_text([
+            {"knowledge_point": "向量图示", "content": "向量 $v$ 与 source/images/a.png",
+             "sources": [{"source": "A.pdf", "title": "向量"}]},
+            {"knowledge_point": "向量加法", "content": "向量加法。",
+             "sources": [{"source": "B.pdf", "title": "加法"}]}]), encoding="utf-8")
+        embedder = Mock()
         embedder.encode.return_value = np.eye(2, dtype=np.float32)
         for _ in range(2):
             items = load_knowledge(self.settings.knowledge_path)
-            prepare_knowledge(items, embedder, formula, vision, self.settings)
+            items[0].update(semantic_text="旧说明", image_descriptions=["旧图片说明"], formula_description="旧公式说明")
+            prepare_knowledge(items, embedder, self.settings)
             self.assertNotIn("source/images/", items[0]["embedding_text"])
             self.assertIn("source/images/", items[0]["content"])
-            self.assertIn("v 表示向量", items[0]["embedding_text"])
-        self.assertEqual(vision.ask_json.call_count, 1)
-        self.assertEqual(formula.ask_json.call_count, 1)
+            self.assertEqual(items[0]["embedding_text"], "向量图示")
+            for field in ("semantic_text", "image_descriptions", "formula_description"):
+                self.assertNotIn(field, items[0])
+            self.assertEqual(embedder.encode.call_args.args[0], ["向量图示", "向量加法"])
         self.assertEqual(embedder.encode.call_count, 1)
-        asset.write_bytes(b"image-two")
-        prepare_knowledge(load_knowledge(self.settings.knowledge_path), embedder, formula, vision, self.settings)
-        self.assertEqual(vision.ask_json.call_count, 2)
+        self.assertFalse((self.settings.cache_dir / "knowledge_prepared").exists())
+        saved = json.loads((self.settings.cache_dir / "knowledge_embedding_texts.json").read_text(encoding="utf-8"))
+        self.assertNotIn("semantic_text", saved[0])
+
+    def test_repeated_points_encode_once_and_keep_all_paragraph_rows(self):
+        items = [self.k[0], {**self.k[0], "knowledge_id": "k_c", "content": "第二段。"}, self.k[1]]
+        vectors = prepare_knowledge(items, self.embedder, self.settings)
+        self.embedder.encode.assert_called_once_with(["可逆条件", "逆矩阵"])
+        np.testing.assert_array_equal(vectors, [[1, 0], [1, 0], [0, 1]])
+        items[0]["content"] = "正文变化不改变知识点向量。"
+        prepare_knowledge(items, self.embedder, self.settings)
+        self.assertEqual(self.embedder.encode.call_count, 1)
+        prepare_knowledge(items, self.embedder, self.settings, rebuild=True)
+        self.assertEqual(self.embedder.encode.call_count, 2)
 
     def test_exhaustive_search_top_k_and_threshold(self):
         vectors = np.eye(4, dtype=np.float32)
@@ -119,7 +134,9 @@ class DualRagTests(unittest.TestCase):
         result = self.assistant._validate_answer({
             "answer": "条件[knowledge_id: k_a]，计算[knowledge_id：k_b]。", "recommendations": [],
         }, [], self.k)
-        self.assertEqual(result["answer"], "条件[k_a]，计算[k_b]。")
+        self.assertTrue(result["answer"].startswith("条件[k_a]，计算[k_b]。"))
+        self.assertIn("A.pdf / 可逆性；B.pdf / 矩阵", result["answer"])
+        self.assertIn("A.pdf / 逆矩阵", result["answer"])
         with self.assertRaisesRegex(ValueError, "knowledge_id"):
             self.assistant._validate_answer({
                 "answer": "引用[knowledge_id: k_a]", "recommendations": [],
@@ -134,8 +151,8 @@ class DualRagTests(unittest.TestCase):
     def test_no_evidence_still_answers_and_logs_empty_hits(self):
         self.embedder.encode.side_effect = lambda texts, **kw: np.zeros((len(texts), 2), dtype=np.float32)
         def respond(system, context, validate):
-            if "max_sub_questions" in context:
-                return validate({"sub_questions": ["无关问题"]})
+            if "max_knowledge_points" in context:
+                return validate({"knowledge_points": ["无关知识点"]})
             if "max_learning_needs" in context:
                 return validate({"learning_needs": ["无关需求"], "knowledge_points": ["无关知识"]})
             self.assertEqual(context["knowledge_hits"], [])
@@ -148,15 +165,43 @@ class DualRagTests(unittest.TestCase):
         self.assertEqual(record["knowledge_hits"], [])
         self.assertEqual(record["resource_hits"], [])
 
-    def test_empty_missing_images_and_invalid_plan(self):
+    def test_empty_missing_points_and_invalid_plan(self):
         self.settings.knowledge_path.write_text("\n", encoding="utf-8")
         with self.assertRaises(ValueError):
             load_knowledge(self.settings.knowledge_path)
         with self.assertRaises(ValueError):
-            prepare_knowledge([{"knowledge_id": "k", "content": "source/images/missing.png"}],
-                self.embedder, self.client, self.client, self.settings)
+            prepare_knowledge([{"knowledge_id": "k", "content": "正文"}], self.embedder, self.settings)
         with self.assertRaises(ValueError):
-            self.assistant._validate_sub_questions({"sub_questions": []})
+            self.assistant._validate_query_points({"knowledge_points": []})
+
+    def test_same_point_expands_all_paragraphs_despite_candidate_limits(self):
+        items = [self.k[0], {**self.k[0], "knowledge_id": "k_c", "content": "同一知识点的第二段。"}, self.k[1]]
+        index = VectorIndex(np.array([[1, 0], [1, 0], [0, 1]], dtype=np.float32))
+        hits, groups = retrieve_knowledge(["可逆条件"], items, index, self.embedder, 1, .5, 1)
+        self.assertEqual([h["knowledge_id"] for h in hits], ["k_a", "k_c"])
+        self.assertEqual([h["knowledge_id"] for h in groups[0]["hits"]], ["k_a", "k_c"])
+        self.assertEqual(hits[1]["sources"], self.k[0]["sources"])
+
+    def test_repeated_points_do_not_crowd_out_other_top_k_points(self):
+        items = [self.k[0], {**self.k[0], "knowledge_id": "k_c"}, self.k[1]]
+        index = VectorIndex(np.array([[1, 0], [1, 0], [.8, .6]], dtype=np.float32))
+        hits, _ = retrieve_knowledge(["可逆条件", "可逆条件"], items, index, self.embedder, 2, .5, 2)
+        self.assertEqual([h["knowledge_id"] for h in hits], ["k_a", "k_c", "k_b"])
+        self.assertEqual(len(hits[0]["matched_queries"]), 2)
+
+    def test_old_unlabelled_knowledge_is_not_embedded_as_body(self):
+        self.settings.knowledge_path.write_text("只有正文，没有知识点和来源。", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "旧版"):
+            load_knowledge(self.settings.knowledge_path)
+
+    def test_loader_keeps_same_point_and_body_with_different_sources(self):
+        paragraphs = [{"knowledge_point": "单位向量", "content": "同一正文。",
+                       "sources": [{"source": source, "title": "向量"}]} for source in ("A.pdf", "B.pdf")]
+        self.settings.knowledge_path.write_text(paragraphs_text(paragraphs), encoding="utf-8")
+        items = load_knowledge(self.settings.knowledge_path)
+        self.assertEqual(len(items), 2)
+        self.assertNotEqual(items[0]["knowledge_id"], items[1]["knowledge_id"])
+        self.assertEqual([item["sources"][0]["source"] for item in items], ["A.pdf", "B.pdf"])
 
 
 if __name__ == "__main__":

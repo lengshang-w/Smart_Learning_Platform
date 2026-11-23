@@ -1,0 +1,260 @@
+"""增量更新教材知识库：在本目录执行 python update.py。"""
+import argparse
+from dataclasses import replace
+from datetime import datetime, timezone
+import hashlib
+import os
+from pathlib import Path
+import shutil
+import sys
+from uuid import uuid4
+
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    __package__ = "mycode"
+
+from filelock import FileLock, Timeout
+
+from .knowledge import (VERSION, IMAGE_RE, atomic_write, digest, paragraphs_text,
+                              parse_paragraphs, read_json, write_json)
+from .knowledge_rag import load_knowledge, prepare_knowledge
+
+ROOT = Path(__file__).resolve().parent
+STATE_VERSION = 1
+
+
+def pdf_hash(pdf):
+    with pdf.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def state_path(pdf):
+    return pdf.with_name(pdf.name + ".knowledge.json")
+
+
+def build_pdf(pdf, out, settings, batch_chars=6000, ocr_mode="auto"):
+    """每个 PDF 独立构建并缓存；失败重试不改写现有完整知识库。"""
+    from .knowledge import build_parsed, build_draft, refine_draft, label_knowledge
+    from .llm import ChatClient
+
+    identity = {"model": settings.chat_model, "base_url": settings.base_url,
+                "max_output_tokens": settings.max_output_tokens}
+    build_id = digest({"pdf": pdf_hash(pdf), "name": pdf.name, "version": VERSION,
+                       "identity": identity, "batch_chars": batch_chars, "ocr_mode": ocr_mode})
+    marker = out / "update_complete.json"
+    if not marker.exists() or read_json(marker).get("build_id") != build_id:
+        build_parsed([pdf], out, ocr_mode=ocr_mode)
+        client = ChatClient(settings)
+        build_draft(out, client, identity, batch_chars)
+        refine_draft(out, client, identity, batch_chars)
+        label_knowledge(out, client, identity, batch_chars)
+        # 验证完成后才缓存整份文档的完成状态。
+        load_knowledge(out / "knowledge.txt")
+        write_json(marker, {"build_id": build_id})
+    return parse_paragraphs((out / "knowledge.txt").read_text(encoding="utf-8-sig"), require_point=True)
+
+
+def merge_paragraphs(existing, additions, replaced_sources):
+    """保留不同知识段；只去掉完全重复项，更新的同名 PDF 替换自己的旧来源。"""
+    result, seen = [], set()
+    for item in existing:
+        sources = [source for source in item["sources"] if source["source"] not in replaced_sources]
+        if sources:
+            result.append({"knowledge_point": item["knowledge_point"], "content": item["content"],
+                           "sources": sources})
+    merged = []
+    for paragraph in result + additions:
+        key = digest(paragraph)
+        if key not in seen:
+            seen.add(key)
+            merged.append(paragraph)
+    return merged
+
+
+def legacy_ids(pdf, fingerprint, out, existing):
+    """只凭来源和字节一致的已归档 PDF 接管旧库，不根据文件名猜测完成。"""
+    archived = out / "input" / f"{fingerprint[:12]}_{pdf.name}"
+    ids = [item["knowledge_id"] for item in existing
+           if any(source["source"] == pdf.name for source in item["sources"])]
+    return ids if ids and archived.is_file() and pdf_hash(archived) == fingerprint else []
+
+
+def mark_completed(pdf, record, items):
+    ids = [item["knowledge_id"] for item in items
+           if any(source["source"] == pdf.name for source in item["sources"])]
+    if not ids:
+        raise ValueError(f"完整知识库中找不到该 PDF 的知识段：{pdf.name}")
+    write_json(state_path(pdf), {**record, "built": True, "knowledge_ids": ids,
+               "completed_at": datetime.now(timezone.utc).isoformat()})
+
+
+def publish_assets(workspace, out, paragraphs):
+    """复制原 PDF、解析 JSON 和图片；相对图片路径在合并后保持有效。"""
+    for paragraph in paragraphs:
+        for ref in IMAGE_RE.findall(paragraph["content"]):
+            source = (workspace / ref).resolve()
+            if not source.is_relative_to((workspace / "source" / "images").resolve()) or not source.is_file():
+                raise ValueError(f"新增知识段引用的图片缺失或越界：{ref}")
+    for name in ("input", "documents", "source/images"):
+        folder = workspace / name
+        if folder.exists():
+            for source in folder.iterdir():
+                if source.is_file():
+                    target = out / name / source.name
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(source, target)
+
+
+def update_knowledge(root, settings, *, builder=None, embedder=None, batch_chars=6000,
+                     ocr_mode="auto", rebuild_embeddings=False):
+    """扫描 root 的 PDF；向量生成成功后才发布完整知识库并标记完成。"""
+    root = Path(root).resolve()
+    out = Path(settings.knowledge_path).resolve().parent
+    out.mkdir(parents=True, exist_ok=True)
+    with FileLock(str(out / ".update.lock"), timeout=0):
+        return _update_locked(root, settings, builder, embedder, batch_chars,
+                              ocr_mode, rebuild_embeddings)
+
+
+def _update_locked(root, settings, builder, embedder, batch_chars, ocr_mode, rebuild_embeddings):
+    knowledge_path = Path(settings.knowledge_path).resolve()
+    out = knowledge_path.parent
+    pdfs = sorted((p for p in root.iterdir() if p.is_file() and p.suffix.lower() == ".pdf"),
+                  key=lambda p: p.name)
+    if not pdfs:
+        raise ValueError(f"目录中没有 PDF：{root}")
+    existing = load_knowledge(knowledge_path) if knowledge_path.exists() else []
+    existing_ids = {item["knowledge_id"] for item in existing}
+    target_name = Path(os.path.relpath(knowledge_path, root)).as_posix()
+    records, pending, adopted = [], [], 0
+    for pdf in pdfs:
+        fingerprint = pdf_hash(pdf)
+        path = state_path(pdf)
+        saved = read_json(path) if path.exists() else {}
+        if not isinstance(saved, dict):
+            raise ValueError(f"PDF 状态文件格式错误：{path.name}")
+        ids = saved.get("knowledge_ids", [])
+        ready = (saved.get("version") == STATE_VERSION and saved.get("built") is True
+                 and saved.get("pdf_sha256") == fingerprint and saved.get("knowledge_path") == target_name
+                 and isinstance(ids, list) and bool(ids) and all(isinstance(key, str) for key in ids)
+                 and set(ids) <= existing_ids)
+        # 只接管首次发现的旧库，或继续此前已确认的旧库接管。
+        # 新 PDF 的未完成发布可能已经复制原件，不能用它推断 TXT 也已发布。
+        can_adopt = not path.exists() or (saved.get("built") is not True and saved.get("adopted_existing") is True
+                    and saved.get("pdf_sha256") == fingerprint and saved.get("knowledge_path") == target_name)
+        legacy = legacy_ids(pdf, fingerprint, out, existing) if not ready and can_adopt else []
+        record = {"version": STATE_VERSION, "pdf": pdf.name, "pdf_sha256": fingerprint,
+                  "knowledge_path": target_name, "built": False, "knowledge_ids": [],
+                  "adopted_existing": bool(legacy) or (ready and saved.get("adopted_existing", False))}
+        records.append((pdf, record))
+        if ready:
+            print(f"跳过已构建：{pdf.name}", file=sys.stderr)
+        elif legacy:
+            adopted += 1
+            print(f"接管已有知识库：{pdf.name}", file=sys.stderr)
+            # 原库中的资料已经构建成功，新增文档失败不应抹掉这个事实。
+            mark_completed(pdf, record, existing)
+        else:
+            pending.append((pdf, record))
+            write_json(path, record)
+    additions, workspaces = [], []
+    for pdf, record in pending:
+        print(f"构建新增/变化 PDF：{pdf.name}", file=sys.stderr)
+        key = digest({"name": pdf.name, "sha256": record["pdf_sha256"]})
+        workspace = out / ".updates" / key
+        workspace.mkdir(parents=True, exist_ok=True)
+        if builder is None:
+            paragraphs = build_pdf(pdf, workspace, settings, batch_chars, ocr_mode)
+        else:
+            paragraphs = builder(pdf, workspace)
+        # 使用同一解析器校验正文、知识点和来源；去掉构建阶段的内部字段。
+        paragraphs = parse_paragraphs(paragraphs_text(paragraphs), require_point=True)
+        if not paragraphs or any(s["source"] != pdf.name for p in paragraphs for s in p["sources"]):
+            raise ValueError(f"{pdf.name} 没有有效知识段，或知识段来源不属于该 PDF")
+        additions.extend(paragraphs)
+        workspaces.append((workspace, paragraphs))
+    merged = merge_paragraphs(existing, additions, {pdf.name for pdf, _ in pending})
+    if not merged:
+        raise ValueError("合并后的知识库为空")
+    text = paragraphs_text(merged)
+    staging = out / ".updates" / "merged" / knowledge_path.name
+    atomic_write(staging, text)
+    items = load_knowledge(staging)
+    if embedder is None:
+        from .embedding import QwenEmbedder
+        embedder = QwenEmbedder(settings)
+    print(f"合并后 {len(items)} 个知识段、{len({p['knowledge_point'] for p in items})} 个知识点，准备向量……",
+          file=sys.stderr)
+    vectors = prepare_knowledge(items, embedder, settings, rebuild=rebuild_embeddings)
+    # 构建过程中原 PDF 被替换时，不能用旧版本产物标记新文件完成。
+    for pdf, record in records:
+        if pdf_hash(pdf) != record["pdf_sha256"]:
+            raise ValueError(f"更新期间 PDF 已变化，请重新运行：{pdf.name}")
+    changed = not knowledge_path.exists() or knowledge_path.read_text(encoding="utf-8-sig") != text
+    if changed or pending:
+        backup = out / "backups" / ("before-update-" + uuid4().hex[:12])
+        backup.mkdir(parents=True)
+        for name in (knowledge_path.name, "knowledge.meta.json", "parsed.json", "build_report.json"):
+            source = out / name
+            if source.exists():
+                shutil.copy2(source, backup / name)
+        documents = read_json(out / "parsed.json") if (out / "parsed.json").exists() else {"documents": []}
+        documents = documents.get("documents", [documents])
+        replaced = {pdf.name for pdf, _ in pending}
+        documents = [doc for doc in documents if doc["source"] not in replaced]
+        for workspace, paragraphs in workspaces:
+            publish_assets(workspace, out, paragraphs)
+            if (workspace / "parsed.json").exists():
+                documents.extend(read_json(workspace / "parsed.json")["documents"])
+        write_json(out / "parsed.json", {"documents": documents})
+        write_json(out / "knowledge.meta.json", {"text_sha256": digest(text), "paragraphs": merged})
+        write_json(out / "update_report.json", {"version": STATE_VERSION,
+                   "knowledge_paragraphs": len(items), "knowledge_points": len({p['knowledge_point'] for p in items}),
+                   "pdfs": [pdf.name for pdf in pdfs], "built_pdfs": [pdf.name for pdf, _ in pending],
+                   "embedding": "knowledge_point_only", "updated_at": datetime.now(timezone.utc).isoformat()})
+        atomic_write(knowledge_path, text)
+    for pdf, record in records:
+        mark_completed(pdf, record, items)
+    return {"built": len(pending), "adopted": adopted, "skipped": len(pdfs) - len(pending) - adopted,
+            "paragraphs": len(items), "knowledge_points": len({p['knowledge_point'] for p in items}),
+            "vector_shape": tuple(vectors.shape), "knowledge_path": str(knowledge_path)}
+
+
+def main(argv=None):
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
+    parser = argparse.ArgumentParser(description="扫描本目录 PDF，增量合并知识库并生成知识点向量；不处理资源库")
+    parser.add_argument("--batch-chars", type=int, default=6000)
+    parser.add_argument("--ocr-mode", choices=("auto", "txt", "ocr"), default="auto")
+    parser.add_argument("--max-output-tokens", type=int)
+    parser.add_argument("--rebuild-embeddings", action="store_true", help="重新生成知识点向量")
+    args = parser.parse_args(argv)
+    if args.batch_chars < 1000 or (args.max_output_tokens is not None and args.max_output_tokens < 512):
+        parser.error("--batch-chars 至少为 1000，--max-output-tokens 至少为 512")
+    try:
+        from .config import Settings
+        settings = Settings()
+        if args.max_output_tokens is not None:
+            settings = replace(settings, max_output_tokens=args.max_output_tokens)
+        settings.validate()
+        result = update_knowledge(ROOT, settings, batch_chars=args.batch_chars, ocr_mode=args.ocr_mode,
+                                  rebuild_embeddings=args.rebuild_embeddings)
+        print(f"更新完成：新建/更新 {result['built']} 份，接管 {result['adopted']} 份，跳过 {result['skipped']} 份；"
+              f"共 {result['paragraphs']} 段、{result['knowledge_points']} 个知识点，向量 {result['vector_shape']}。")
+        print(f"知识库：{result['knowledge_path']}\n已运行的平台后端请重启以加载最新知识库。")
+        return 0
+    except Timeout:
+        print("已有知识库更新任务正在运行，请等待其完成。", file=sys.stderr)
+    except ImportError as exc:
+        print(f"缺少依赖 {exc.name}；请使用 learning 环境，或安装 requirements.txt 和 requirements-construct.txt。",
+              file=sys.stderr)
+    except (ValueError, OSError, RuntimeError) as exc:
+        print(f"更新失败：{exc}\n未完成的 PDF 保持未构建状态，可重新运行继续。", file=sys.stderr)
+    except KeyboardInterrupt:
+        print("更新已中断，可重新运行继续；未完成的 PDF 不会标记为已构建。", file=sys.stderr)
+    return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
