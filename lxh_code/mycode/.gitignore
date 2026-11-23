@@ -8,3 +8,4 @@ tests/__pycache__/
 knowledge_base/
 tmp/
 RAG.log
+*.pdf.knowledge.json

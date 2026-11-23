@@ -7,7 +7,7 @@ from pathlib import Path
 from datetime import datetime, timezone
 from uuid import uuid4
 
-from .retrieval import VectorIndex, retrieve_groups
+from .retrieval import VectorIndex, retrieve_groups, retrieve_knowledge
 
 _LOG_LOCK = threading.Lock()
 
@@ -99,6 +99,17 @@ class LearningAssistant:
                 if match.group(1) not in allowed:
                     raise ValueError("回答引用的 knowledge_id 必须来自本轮知识命中")
             answer = re.sub(citation_pattern, lambda match: f"[{match.group(1)}]", answer)
+            # PDF 与 title 从本轮证据回填，保证展示全部来源且不依赖模型抄写。
+            cited = list(dict.fromkeys(re.findall(r"\[(k_[A-Za-z0-9_]+)\]", answer)))
+            evidence = {item["knowledge_id"]: item for item in knowledge_hits}
+            references = []
+            for key in cited:
+                sources = evidence[key].get("sources", [])
+                if sources:
+                    references.append(f"[{key}] " + "；".join(
+                        f"{source['source']} / {source['title']}" for source in sources))
+            if references:
+                answer = answer.rstrip() + "\n\n知识来源：\n" + "\n".join(references)
         sources = {item["segment_id"]: item for item in candidates}
         checked, seen = [], set()
         for item in recommendations:
@@ -118,11 +129,11 @@ class LearningAssistant:
             checked.append(recommendation)
         return {"answer": answer.strip(), "recommendations": checked}
 
-    def _validate_sub_questions(self, result):
-        values = result.get("sub_questions")
+    def _validate_query_points(self, result):
+        values = result.get("knowledge_points")
         if (not isinstance(values, list) or not 1 <= len(values) <= self.settings.max_needs
                 or not all(isinstance(v, str) and v.strip() for v in values)):
-            raise ValueError("sub_questions 必须为有界非空字符串数组")
+            raise ValueError("knowledge_points 必须为有界非空字符串数组")
         return list(dict.fromkeys(v.strip() for v in values))
 
     def ask(self, question, history=None):
@@ -130,7 +141,7 @@ class LearningAssistant:
             raise ValueError("学生问题不能为空")
         record = {"request_id": "req_" + uuid4().hex, "question": question,
                   "timestamp": datetime.now(timezone.utc).isoformat(),
-                  "sub_questions": [], "knowledge_hits": [], "knowledge_points": [],
+                  "query_knowledge_points": [], "knowledge_hits": [], "knowledge_points": [],
                   "learning_needs": [], "resource_hits": [], "status": "started"}
         stage = "需求分解"
         context = {"question": question}
@@ -138,17 +149,16 @@ class LearningAssistant:
             context["conversation_history"] = history
         try:
             if self.knowledge is not None:
-                stage = "子问题拆分"
-                sub_questions = self.client.ask_json(KNOWLEDGE_PLAN_PROMPT,
-                    {**context, "max_sub_questions": self.settings.max_needs}, self._validate_sub_questions)
-                record["sub_questions"] = sub_questions
+                stage = "知识点分解"
+                query_points = self.client.ask_json(KNOWLEDGE_PLAN_PROMPT,
+                    {**context, "max_knowledge_points": self.settings.max_needs}, self._validate_query_points)
+                record["query_knowledge_points"] = query_points
                 stage = "知识库检索"
-                hits, groups = retrieve_groups(sub_questions, self.knowledge, self.knowledge_index,
+                hits, groups = retrieve_knowledge(query_points, self.knowledge, self.knowledge_index,
                     self.embedder, self.settings.knowledge_top_k, self.settings.knowledge_min_score,
-                    self.settings.max_knowledge_candidates, "knowledge_id",
-                    instruction="Given a student question, retrieve mathematical knowledge explaining the concepts, theorems and methods.")
+                    self.settings.max_knowledge_candidates)
                 record.update(knowledge_hits=hits, knowledge_queries=groups)
-                context.update(sub_questions=sub_questions, knowledge_hits=hits)
+                context.update(query_knowledge_points=query_points, knowledge_hits=hits)
             stage = "需求分解"
             plan = self.client.ask_json(PLAN_PROMPT, {
                 **context, "max_learning_needs": self.settings.max_needs,
