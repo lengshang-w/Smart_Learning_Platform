@@ -1,0 +1,130 @@
+{
+  "content_version": 1,
+  "course_id": null,
+  "duration_ms": 310010,
+  "published_at": "2026-10-31T14:35:43.130Z",
+  "published_by": "demo-teacher",
+  "result_id": "f5089758-3f27-44c3-9336-2836e3246931",
+  "schema_version": 1,
+  "segments": [
+    {
+      "content_version": 1,
+      "duration_ms": 151160,
+      "end_ms": 156480,
+      "knowledge_points": [
+        "逆矩阵的定义",
+        "初等矩阵与初等行变换的关系",
+        "初等行变换求逆矩阵的原理",
+        "初等行变换求逆矩阵的操作步骤"
+      ],
+      "presentation_modes": [
+        "文字要点展示",
+        "公式与符号演算"
+      ],
+      "published_at": "2026-10-31T14:35:43.130Z",
+      "segment_id": "0595d3e8-03ed-57b0-a779-7e70fbd0dc1e",
+      "start_ms": 5320,
+      "summary": "教师结合PPT公式和板书，由可逆矩阵可表示为有限个初等矩阵乘积出发，推导用一系列初等行变换将(A|I)化为(I|A^{-1})的方法。",
+      "teaching_roles": [
+        "方法讲解",
+        "推导证明"
+      ],
+      "title": "初等行变换求逆矩阵原理推导",
+      "video_id": "634d87fe-139a-4dbf-92c7-da1cdf293470"
+    },
+    {
+      "content_version": 1,
+      "duration_ms": 64280,
+      "end_ms": 220760,
+      "knowledge_points": [
+        "初等行变换求逆矩阵的操作步骤"
+      ],
+      "presentation_modes": [
+        "公式与符号演算"
+      ],
+      "published_at": "2026-10-31T14:35:43.130Z",
+      "segment_id": "6b671628-b5ad-5447-aec4-ce30f58de814",
+      "start_ms": 156480,
+      "summary": "以给定3阶矩阵为例，构造增广矩阵(A,I)，通过连续初等行变换把左侧化为单位矩阵，右侧得到逆矩阵并写出最终结果。",
+      "teaching_roles": [
+        "例题演示"
+      ],
+      "title": "例6：用初等行变换求逆矩阵",
+      "video_id": "634d87fe-139a-4dbf-92c7-da1cdf293470"
+    },
+    {
+      "content_version": 1,
+      "duration_ms": 33360,
+      "end_ms": 254120,
+      "knowledge_points": [
+        "行变换过程中不可逆矩阵的判定"
+      ],
+      "presentation_modes": [
+        "公式与符号演算"
+      ],
+      "published_at": "2026-10-31T14:35:43.130Z",
+      "segment_id": "45e11dd6-1349-5e35-9b0e-7485626d5643",
+      "start_ms": 220760,
+      "summary": "对另一3阶矩阵继续作(A,I)行变换，化简后出现全零行，说明不能化为单位矩阵，因此该矩阵不可逆。",
+      "teaching_roles": [
+        "例题演示",
+        "易错辨析"
+      ],
+      "title": "例7：不可逆矩阵的判定",
+      "video_id": "634d87fe-139a-4dbf-92c7-da1cdf293470"
+    },
+    {
+      "content_version": 1,
+      "duration_ms": 32520,
+      "end_ms": 286640,
+      "knowledge_points": [
+        "矩阵多项式的因式分解与化简",
+        "逆矩阵的运算性质",
+        "矩阵乘法的运算规则"
+      ],
+      "presentation_modes": [
+        "文字要点展示",
+        "公式与符号演算"
+      ],
+      "published_at": "2026-10-31T14:35:43.130Z",
+      "segment_id": "21d8ee13-7044-5db3-99d8-2e7a7894021c",
+      "start_ms": 254120,
+      "summary": "给出具体矩阵A后，先利用平方差形式化简(A+2I)^{-1}(A^2-4I)，再讨论第二问为何不能直接约去而需要另行计算。",
+      "teaching_roles": [
+        "例题演示",
+        "方法讲解"
+      ],
+      "title": "例8：矩阵多项式表达式的化简计算",
+      "video_id": "634d87fe-139a-4dbf-92c7-da1cdf293470"
+    },
+    {
+      "content_version": 1,
+      "duration_ms": 23360,
+      "end_ms": 310000,
+      "knowledge_points": [
+        "利用逆矩阵求解矩阵方程",
+        "矩阵乘法的非交换性"
+      ],
+      "presentation_modes": [
+        "口头讲解为主",
+        "公式与符号演算"
+      ],
+      "published_at": "2026-10-31T14:35:43.130Z",
+      "segment_id": "a794f699-dbb1-5cfc-8e74-6fef4b7609b7",
+      "start_ms": 286640,
+      "summary": "教师在黑板上写出两类矩阵方程的解法，强调AX=B左乘A^{-1}得X=A^{-1}B，XA=B右乘A^{-1}得X=BA^{-1}，并指出乘法顺序不同。",
+      "teaching_roles": [
+        "方法讲解",
+        "应用拓展"
+      ],
+      "title": "矩阵方程AX=B与XA=B的求解思路",
+      "video_id": "634d87fe-139a-4dbf-92c7-da1cdf293470"
+    }
+  ],
+  "video_id": "634d87fe-139a-4dbf-92c7-da1cdf293470",
+  "video_title": "10月25日",
+  "warnings": [
+    "时间留白 0—5320 ms，需人工核对是否为非教学内容",
+    "末尾留白 310000—310010 ms，需人工核对"
+  ]
+}

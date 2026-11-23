@@ -1,0 +1,110 @@
+{
+  "content_version": 1,
+  "course_id": null,
+  "duration_ms": 617443,
+  "published_at": "2026-11-02T14:54:35.888Z",
+  "published_by": "demo-teacher",
+  "result_id": "e88479e8-70a1-427f-8c85-0e9814e6435a",
+  "schema_version": 1,
+  "segments": [
+    {
+      "content_version": 1,
+      "duration_ms": 239040,
+      "end_ms": 249800,
+      "knowledge_points": [
+        "逆矩阵的定义与性质"
+      ],
+      "presentation_modes": [
+        "公式与符号演算",
+        "口头讲解为主"
+      ],
+      "published_at": "2026-11-02T14:54:35.888Z",
+      "segment_id": "632b984d-c94f-54c9-97e3-5cbfc6038b54",
+      "start_ms": 10760,
+      "summary": "讲师列举了逆矩阵的四个性质，并在黑板上详细证明了乘积的逆矩阵等于逆矩阵的反序乘积这一性质。",
+      "teaching_roles": [
+        "概念解释",
+        "推导证明"
+      ],
+      "title": "逆矩阵的性质讲解与证明",
+      "video_id": "cd074d78-8858-4644-b30b-3245020e95ee"
+    },
+    {
+      "content_version": 1,
+      "duration_ms": 207440,
+      "end_ms": 457240,
+      "knowledge_points": [
+        "逆矩阵的定义与性质"
+      ],
+      "presentation_modes": [
+        "公式与符号演算",
+        "文字要点展示"
+      ],
+      "published_at": "2026-11-02T14:54:35.888Z",
+      "segment_id": "b9c81d08-138d-58f3-b4d8-f716ffa6b8e5",
+      "start_ms": 249800,
+      "summary": "通过两个例题，展示了如何根据给定的矩阵多项式等式，构造出单位矩阵的形式来证明矩阵可逆并求出其逆矩阵。",
+      "teaching_roles": [
+        "例题演示",
+        "方法讲解"
+      ],
+      "title": "利用已知等式证明矩阵可逆并求逆矩阵",
+      "video_id": "cd074d78-8858-4644-b30b-3245020e95ee"
+    },
+    {
+      "content_version": 1,
+      "duration_ms": 114280,
+      "end_ms": 571520,
+      "knowledge_points": [
+        "矩阵乘法及其运算规律"
+      ],
+      "presentation_modes": [
+        "口头讲解为主",
+        "公式与符号演算"
+      ],
+      "published_at": "2026-11-02T14:54:35.888Z",
+      "segment_id": "1d2e9d1e-0f5e-52b1-91b7-741b865eed40",
+      "start_ms": 457240,
+      "summary": "讲师指出在矩阵乘法中，由AB=O不能推出A=O或B=O，由AX=AY且A≠O也不能推出X=Y，强调了矩阵乘法不满足消去律。",
+      "teaching_roles": [
+        "易错辨析"
+      ],
+      "title": "矩阵乘法不满足消去律的分析",
+      "video_id": "cd074d78-8858-4644-b30b-3245020e95ee"
+    },
+    {
+      "content_version": 1,
+      "duration_ms": 45880,
+      "end_ms": 617400,
+      "knowledge_points": [
+        "矩阵方程的求解",
+        "逆矩阵的定义与性质"
+      ],
+      "presentation_modes": [
+        "文字要点展示",
+        "口头讲解为主"
+      ],
+      "published_at": "2026-11-02T14:54:35.888Z",
+      "segment_id": "ca55e993-29d3-5119-93e5-cbd9e4107ea9",
+      "start_ms": 571520,
+      "summary": "讲解了若系数矩阵A可逆，则非齐次线性方程组AX=b有唯一解，齐次线性方程组AX=0只有零解。",
+      "teaching_roles": [
+        "概念解释"
+      ],
+      "title": "可逆矩阵与线性方程组解的唯一性",
+      "video_id": "cd074d78-8858-4644-b30b-3245020e95ee"
+    }
+  ],
+  "video_id": "cd074d78-8858-4644-b30b-3245020e95ee",
+  "video_knowledge_point_ids": [
+    "ad7cce35-1bf9-4314-b663-65fa42dd04bc"
+  ],
+  "video_knowledge_points": [
+    "逆矩阵的定义与性质"
+  ],
+  "video_title": "逆矩阵的性质",
+  "warnings": [
+    "时间留白 0—10760 ms，需人工核对是否为非教学内容",
+    "末尾留白 617400—617443 ms，需人工核对"
+  ]
+}

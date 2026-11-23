@@ -1,0 +1,114 @@
+{
+  "content_version": 1,
+  "course_id": null,
+  "duration_ms": 631073,
+  "published_at": "2026-11-02T14:46:55.719Z",
+  "published_by": "demo-teacher",
+  "result_id": "a54f5b78-9827-44a8-aac1-9540f00776ba",
+  "schema_version": 1,
+  "segments": [
+    {
+      "content_version": 1,
+      "duration_ms": 122200,
+      "end_ms": 133680,
+      "knowledge_points": [
+        "线性方程组的矩阵表示"
+      ],
+      "presentation_modes": [
+        "口头讲解为主",
+        "公式与符号演算"
+      ],
+      "published_at": "2026-11-02T14:46:55.719Z",
+      "segment_id": "b090a2c8-b529-5d7f-8904-e4f4b0e25be6",
+      "start_ms": 11480,
+      "summary": "回顾第一节矩阵概念及运算，引出本节主题：利用矩阵及其乘法求解线性方程组。详细讲解如何将线性方程组写成AX=b的矩阵形式，区分齐次与非齐次线性方程组，并明确求解方程组的三个核心问题：是否有解、有多少解以及如何求出全部解。",
+      "teaching_roles": [
+        "概念解释",
+        "回顾总结"
+      ],
+      "title": "线性方程组与同解变换概述",
+      "video_id": "5bdd4234-f1f6-494a-8541-21d638ef8da7"
+    },
+    {
+      "content_version": 1,
+      "duration_ms": 328840,
+      "end_ms": 462520,
+      "knowledge_points": [
+        "高斯消元法",
+        "阶梯形矩阵与行最简形矩阵"
+      ],
+      "presentation_modes": [
+        "公式与符号演算",
+        "文字要点展示"
+      ],
+      "published_at": "2026-11-02T14:46:55.719Z",
+      "segment_id": "ac046c2a-f448-51ab-994c-9a1534f13354",
+      "start_ms": 133680,
+      "summary": "通过具体例题演示高斯消元法的步骤。将方程组的增广矩阵进行交换两行、某行的倍数加到另一行等初等行变换，化为行简化阶梯矩阵。随后指出自由未知量，写出方程组的一般解（无穷多组解），并对比中学代数解法与矩阵解法的对应关系。",
+      "teaching_roles": [
+        "例题演示",
+        "方法讲解"
+      ],
+      "title": "例1：初等行变换求解无穷多解方程组",
+      "video_id": "5bdd4234-f1f6-494a-8541-21d638ef8da7"
+    },
+    {
+      "content_version": 1,
+      "duration_ms": 32000,
+      "end_ms": 494520,
+      "knowledge_points": [
+        "阶梯形矩阵与行最简形矩阵"
+      ],
+      "presentation_modes": [
+        "公式与符号演算"
+      ],
+      "published_at": "2026-11-02T14:46:55.719Z",
+      "segment_id": "6972bf49-f3d6-5c91-9476-dd6684085299",
+      "start_ms": 462520,
+      "summary": "给出另一个已经过同解变换化为行阶梯形的方程组实例。通过分析系数矩阵和常数项，说明当不存在全零行且非零行个数等于未知数个数时，方程组存在唯一解，并直接回代求出各未知数的值。",
+      "teaching_roles": [
+        "例题演示"
+      ],
+      "title": "例2：唯一解情形分析",
+      "video_id": "5bdd4234-f1f6-494a-8541-21d638ef8da7"
+    },
+    {
+      "content_version": 1,
+      "duration_ms": 136553,
+      "end_ms": 631073,
+      "knowledge_points": [
+        "矩阵的初等行变换与初等列变换",
+        "高斯消元法"
+      ],
+      "presentation_modes": [
+        "公式与符号演算",
+        "口头讲解为主"
+      ],
+      "published_at": "2026-11-02T14:46:55.719Z",
+      "segment_id": "797cb08d-82e2-5217-97ac-2fc5d290c4df",
+      "start_ms": 494520,
+      "summary": "以第三个例子展示方程组无解的情况，即化简后出现“0=非零常数”的矛盾行。最后系统总结了中学解方程组的三种同解变换（交换顺序、乘以非零数、倍加）分别对应矩阵的哪三种初等行变换，强调这是后续学习的基础。",
+      "teaching_roles": [
+        "例题演示",
+        "回顾总结"
+      ],
+      "title": "例3：无解情形及三种同解变换总结",
+      "video_id": "5bdd4234-f1f6-494a-8541-21d638ef8da7"
+    }
+  ],
+  "video_id": "5bdd4234-f1f6-494a-8541-21d638ef8da7",
+  "video_knowledge_point_ids": [
+    "95e275b4-befd-4203-8a5c-6145ee734797",
+    "23ba3875-0c96-439a-9645-123bf9d86e59",
+    "a73ad986-aa3e-4209-a3b6-47b39f08207c"
+  ],
+  "video_knowledge_points": [
+    "线性方程组的矩阵表示",
+    "高斯消元法",
+    "阶梯形矩阵与行最简形矩阵"
+  ],
+  "video_title": "线性方程组与同解变换",
+  "warnings": [
+    "时间留白 0—11480 ms，需人工核对是否为非教学内容"
+  ]
+}
