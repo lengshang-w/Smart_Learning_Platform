@@ -39,6 +39,19 @@ class AssistantService:
     def status(self):
         return {'status': self.phase, 'ready': self.instance is not None}
 
+    def update_knowledge(self, root, updater):
+        """Serialize construction with answers; reload the new data on the next ask."""
+        if not self.lock.acquire(blocking=False):
+            raise AssistantError('助手正在处理问题，请稍后重试知识库更新。', 503)
+        try:
+            self.phase = 'updating_knowledge'
+            result = updater(root)
+            self.instance = None
+            return result
+        finally:
+            self.phase = 'ready' if self.instance is not None else 'idle'
+            self.lock.release()
+
     def ask(self, question, history):
         if not self.lock.acquire(blocking=False):
             raise AssistantError('助手正在处理问题，请稍后重试。', 503)

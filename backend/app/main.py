@@ -19,6 +19,9 @@ from .modules.resources.router import router as resource_router, playback_router
 from .modules.resources.question_router import router as question_router
 from .modules.resources.oss import OssStore
 from .modules.resources.uploads import UploadService, UploadError
+from .modules.resources.documents import DocumentService
+from .modules.resources.document_router import router as document_router
+from .modules.resources.knowledge_update import KnowledgeUpdateService
 from .modules.resources.limits import UploadLimitMiddleware
 from .modules.resources.analysis import AnalysisService
 from .modules.resources.qwen import QwenClient
@@ -52,6 +55,7 @@ def create_app(settings: Settings | None = None, resource_store=None, analysis_c
         app.state.auth_service.initialize()
         assign_test_category_owner(database)
         app.state.upload_service = UploadService(database, resource_store or OssStore())
+        app.state.document_service = DocumentService(database, app.state.upload_service.store)
         app.state.analysis_service = AnalysisService(database, app.state.upload_service.store, analysis_client or QwenClient())
         app.state.publication_service = PublicationService(database)
         app.state.playback_service = PlaybackService(database, app.state.publication_service, app.state.upload_service.store)
@@ -63,6 +67,7 @@ def create_app(settings: Settings | None = None, resource_store=None, analysis_c
         app.state.teaching_service = teaching_service
         app.state.quiz_service = QuizService(database)
         app.state.assistant_service = AssistantService(assistant_factory) if assistant_factory else AssistantService()
+        app.state.knowledge_update_service = KnowledgeUpdateService(app.state.document_service, app.state.assistant_service)
         app.state.enrollment_service = EnrollmentService(database, teaching_service)
         app.state.learning_plan_service = LearningPlanService(database)
         gateway = teaching_gateway or CourseTeachingGateway(teaching_service)
@@ -75,6 +80,7 @@ def create_app(settings: Settings | None = None, resource_store=None, analysis_c
         try:
             yield
         finally:
+            app.state.knowledge_update_service.stop()
             app.state.learning_plan_service.stop()
             app.state.analysis_service.stop()
 
@@ -82,6 +88,7 @@ def create_app(settings: Settings | None = None, resource_store=None, analysis_c
     app.add_middleware(UploadLimitMiddleware)
     app.include_router(auth_router)
     app.include_router(resource_router)
+    app.include_router(document_router)
     app.include_router(question_router)
     app.include_router(playback_router)
     app.include_router(student_router)

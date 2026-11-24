@@ -1,8 +1,20 @@
 """OSS adapter. Secrets are read locally and never returned to the browser."""
 from datetime import timedelta
 import os
+from urllib.parse import quote
 
 import alibabacloud_oss_v2 as oss
+
+
+def service_error(error):
+    """SDK V2 normally wraps ServiceError inside OperationError."""
+    for _ in range(5):
+        if isinstance(error, oss.exceptions.ServiceError):
+            return error
+        if not isinstance(error, oss.exceptions.OperationError):
+            return None
+        error = error.unwrap()
+    return None
 
 
 class OssStore:
@@ -31,14 +43,33 @@ class OssStore:
             forbid_overwrite=True,
         ), str(path))
 
+    def put_document(self, path, key, upload_id, sha256):
+        return self.client().put_object_from_file(oss.PutObjectRequest(
+            bucket=self.bucket, key=key, content_type='application/pdf',
+            metadata={'upload-id': upload_id, 'sha256': sha256}, forbid_overwrite=True,
+        ), str(path))
+
+    def sign_document(self, bucket, key, filename):
+        result = self.client().presign(oss.GetObjectRequest(
+            # OSS rejects response-content-type on its default download domain.
+            # The type was already set when uploading the object.
+            bucket=bucket, key=key,
+            response_content_disposition="attachment; filename=\"document.pdf\"; filename*=UTF-8''" + quote(filename, safe=''),
+        ), expires=timedelta(seconds=self.ttl))
+        return {'downloadUrl': result.url, 'expiresAt': result.expiration.isoformat()}
+
+    def download_document(self, bucket, key, path):
+        return self.client().get_object_to_file(oss.GetObjectRequest(bucket=bucket, key=key), str(path))
+
     def matches(self, manifest):
         """False means confirmed missing; other errors must never authorize cleanup."""
         try:
             result = self.client().head_object(oss.HeadObjectRequest(
                 bucket=manifest["oss_bucket"], key=manifest["oss_object_key"],
             ))
-        except oss.exceptions.ServiceError as error:
-            if error.status_code == 404:
+        except Exception as error:
+            detail = service_error(error)
+            if detail is not None and detail.status_code == 404:
                 return False
             raise
         return (result.content_length == manifest["size_bytes"]

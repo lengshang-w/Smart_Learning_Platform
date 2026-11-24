@@ -10,9 +10,12 @@ class UploadLimitMiddleware:
         self.app = app
 
     async def __call__(self, scope, receive, send):
-        if scope['type'] != 'http' or scope['path'] != '/api/resources/uploads' or scope['method'] != 'POST':
+        paths = {'/api/resources/uploads': ('UPLOAD_MAX_BYTES', 500 * 1024 * 1024),
+                 '/api/resources/documents/uploads': ('DOCUMENT_UPLOAD_MAX_BYTES', 50 * 1024 * 1024)}
+        if scope['type'] != 'http' or scope['path'].rstrip('/') not in paths or scope['method'] != 'POST':
             return await self.app(scope, receive, send)
-        maximum = int(os.getenv('UPLOAD_MAX_BYTES', str(500 * 1024 * 1024))) + 1024 * 1024
+        setting, default = paths[scope['path'].rstrip('/')]
+        maximum = int(os.getenv(setting, str(default))) + 1024 * 1024
         headers = dict(scope['headers'])
         try:
             length = int(headers.get(b'content-length', b'0'))
