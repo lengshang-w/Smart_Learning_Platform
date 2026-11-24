@@ -4,10 +4,18 @@ import { useRouter, useRoute } from 'vue-router'
 import { teachingRequest } from '../../teaching/api.js'
 import { playbackLocation } from '../playback/api.js'
 import { formatTime } from '../playback/controller.js'
+import { downloadDocument, formatBytes } from '../../resources/documents.js'
 
 const router = useRouter()
 const route = useRoute()
 const courses = ref([]), courseId = ref(''), tree = ref(null)
+const downloadingDocument = ref(''), documentError = ref('')
+async function downloadPdf(section, item) {
+  downloadingDocument.value = item.documentId; documentError.value = ''
+  try { await downloadDocument(`/api/student/courses/${encodeURIComponent(tree.value.courseId)}/sections/${encodeURIComponent(section.sectionId)}/documents/${encodeURIComponent(item.documentId)}/download`) }
+  catch (caught) { documentError.value = caught.message }
+  finally { downloadingDocument.value = '' }
+}
 courseId.value = typeof route.query.courseId === 'string' ? route.query.courseId : ''
 const scopeNotice=ref(''), previousScopes=new Map()
 const loading = ref(false), error = ref('')
@@ -46,6 +54,7 @@ function completed(section, video){return progress.value?.completedItems?.some(i
 let requestVersion = 0
 async function loadTree() {
   const version = ++requestVersion
+  documentError.value = ''
   tree.value = null; progress.value=null; quizzes.value=[];quizError.value='';error.value = ''; loading.value = true
   try {
     if (courseId.value) {
@@ -100,6 +109,7 @@ onMounted(load)
       </section>
       <header class="catalog-heading"><h2>{{ tree.name }}</h2><p v-if="tree.teacher">授课教师：{{ tree.teacher }}</p></header>
       <p v-if="quizError" role="alert">测验：{{quizError}} <button @click="loadTree">重新读取</button></p>
+      <p v-if="documentError" role="alert" class="document-error">{{ documentError }}</p>
       <p v-if="!tree.chapters.length" class="course-state">课程目录尚未配置。</p>
       <details v-for="chapter in tree.chapters" :key="`${tree.courseId}-${chapter.chapterId}`" class="chapter-card">
         <summary><strong>{{ chapter.title }}</strong><span class="chapter-chevron" aria-hidden="true">⌄</span></summary>
@@ -107,6 +117,7 @@ onMounted(load)
           <article v-for="section in chapter.sections" :key="section.sectionId" class="lesson-card">
             <h3>{{ section.title }}</h3><div class="lesson-resources"><p v-if="!section.videos.length" class="empty-resources">本小节暂未配置视频。</p>
               <button v-for="video in section.videos" :key="video.videoId" class="video-resource" @click="openVideo(chapter, section, video)"><span class="video-badge">{{ completed(section,video)?'已完成':'视频' }}</span><span class="video-title">{{ video.title }}</span><span v-if="video.required" class="required-label">必学</span><span class="video-duration">{{ formatTime(video.durationMs) }}</span></button>
+              <section v-if="section.documents?.length" class="student-documents" aria-label="小节文档"><h4>文档资料</h4><div v-for="item in section.documents" :key="item.documentId" class="student-document"><div><strong>{{ item.title }}</strong><small>{{ formatBytes(item.sizeBytes) }}</small></div><button class="secondary-button" :disabled="!!downloadingDocument" :aria-label="`下载文档：${item.title}`" @click="downloadPdf(section,item)">{{ downloadingDocument === item.documentId ? '获取中…' : '下载' }}</button></div></section>
               <section v-for="quiz in quizzes.filter(q=>q.sectionId===section.sectionId)" :key="quiz.quizId" class="section-quiz" aria-label="小节测验">
                 <h4>{{quiz.title}}</h4><p>{{quiz.questionCount}} 题 · 满分 {{quiz.totalMaxScore}} · 测验不计入必学视频完成率</p>
                 <button class="secondary-button" :disabled="quizBusy || !quiz.ready" @click="beginQuiz(quiz)">{{quiz.resumable?'继续作答':!quiz.questionCount?'教师尚未配置题目':!quiz.ready?'需先完成本小节视频':quiz.attempts.some(a=>a.status==='submitted')?'再次作答':'开始测验'}}</button>
@@ -124,6 +135,7 @@ onMounted(load)
 </template>
 
 <style scoped>
+.student-documents{padding:12px 0;border-top:1px solid var(--line);margin-top:12px}.student-documents h4{font-size:14px;font-weight:500}.student-document{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0}.student-document>div{min-width:0;display:grid;gap:6px}.student-document strong{font-size:14px;font-weight:400;overflow-wrap:anywhere}.student-document small{font-size:12px;color:var(--muted)}.document-error{color:#a22;font-size:13px}
 .section-quiz{border-top:1px solid var(--line);padding:16px 0}.section-quiz h4{margin:6px 0}.section-quiz p,.section-quiz summary{font-size:13px;color:var(--muted);line-height:1.8}.section-quiz details{margin-top:16px}.section-quiz a{overflow-wrap:anywhere}
 .course-progress{padding:18px;background:#f3f6fc;border-radius:12px;margin-bottom:20px}.course-progress progress{display:block;width:100%;height:14px;margin:12px 0;accent-color:var(--brand)}.course-progress p{font-size:12px;color:var(--muted);line-height:1.8}.course-progress summary{cursor:pointer}
 .discovery{padding:24px;margin-bottom:20px}.discovery article{display:flex;justify-content:space-between;gap:16px;align-items:center;border-top:1px solid var(--line);padding:16px 0}.discovery p{font-size:13px;color:var(--muted)}

@@ -7,6 +7,7 @@ import CourseMembers from '../components/CourseMembers.vue'
 import CourseStageGoals from '../components/CourseStageGoals.vue'
 import JoinRequests from '../components/JoinRequests.vue'
 import VideoResourcePicker from '../../resources/components/VideoResourcePicker.vue'
+import SectionDocuments from '../../resources/components/SectionDocuments.vue'
 
 const TABS = ['课程资源绑定', '班级与学生', '阶段目标']
 const route = useRoute()
@@ -281,13 +282,13 @@ onMounted(async () => {
         <section class="panel binding-panel">
           <template v-if="selectedSection">
             <div class="section-heading"><div><h2>{{ selectedSection.title }}</h2><p class="sub">状态：{{ statusLabel[selectedSection.status] }} · 发布版本 V{{ selectedSection.publishedVersion }}</p></div></div>
-            <div class="binding-toolbar"><h3>视频资源</h3><div class="actions">
+            <div class="binding-toolbar video-toolbar"><h3>视频资源</h3><div class="actions">
               <button class="secondary-button" :disabled="actionBusy || !editable || !tree.categoryId" @click="uploadToSection">上传视频</button>
               <button class="secondary-button" :disabled="actionBusy || !editable" @click="openPicker">选择已有视频</button>
             </div></div>
             <p v-if="!editable" class="sub">课程下架后可调整视频。</p>
             <p v-else-if="!tree.categoryId" class="sub">课程归入类别后可从小节上传视频。</p>
-            <p v-if="!selectedSection.videoIds.length" class="empty-hint">尚未绑定视频。</p>
+            <p v-if="!selectedSection.videoIds.length" class="empty-hint video-empty">尚未绑定视频。</p>
             <ul v-else class="video-list">
               <li v-for="videoId in selectedSection.videoIds" :key="videoId">
                 <div class="video-info"><strong>{{ videoTitle(videoId) }}</strong><small>{{ formatTime(videoMeta(videoId)?.durationMs) }}</small></div>
@@ -296,6 +297,8 @@ onMounted(async () => {
                 <button class="text-link danger" :disabled="actionBusy || !editable" @click="removeVideo(videoId)">移除</button>
               </li>
             </ul>
+            <SectionDocuments :key="selectedSection.sectionId" :course-id="courseId" :section-id="selectedSection.sectionId"
+              :category-id="tree.categoryId || ''" :documents="selectedSection.documents || []" :editable="editable" :refresh="loadTree" />
             <div class="binding-toolbar"><h3>测验资源</h3>
               <router-link class="secondary-button" :to="{ path: `/teacher/sections/${selectedSection.sectionId}/quiz`, query: { courseId } }">{{ selectedSection.quizTitle ? '查看／编辑测验' : '创建测验' }}</router-link>
             </div>
@@ -368,12 +371,15 @@ onMounted(async () => {
 .inline-add input { flex: 1; min-width: 0; }
 .binding-toolbar { display: flex; align-items: center; justify-content: space-between; margin: 16px 0 10px; }
 .binding-toolbar h3 { font-size: 14px; font-weight: 600; }
+.video-toolbar h3 { font-size: 15px; }
+.video-empty { font-size: 12px; }
+.video-list .text-link { font-size: 14px; text-decoration: none; }
 .video-list { list-style: none; margin: 0; padding: 0; }
 .video-list li { display: flex; align-items: center; gap: 14px; padding: 13px 4px; border-bottom: 1px solid var(--line); }
 .video-info { flex: 1; min-width: 0; }
-.video-info strong { display: block; font-size: 13px; overflow-wrap: anywhere; }
+.video-info strong { display: block; font-size: 14px; overflow-wrap: anywhere; }
 .video-info small { color: var(--muted); font-size: 12px; }
-.required-toggle { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.required-toggle { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--muted); }
 .actions { display: flex; gap: 8px; }
 .form-panel textarea { width: 100%; min-height: 200px; resize: vertical; }
 .form-panel .section-heading { margin-bottom: 10px; }
