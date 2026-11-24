@@ -435,7 +435,8 @@ class LearningService:
             names = {r['id']: r['name'] for r in c.execute("SELECT user_id AS id,name FROM users WHERE role='student'")}
             chapter_rows = [dict(r) for r in c.execute('SELECT chapter_id,title FROM chapters WHERE course_id=? ORDER BY sort_order,chapter_id',(course_id,))]
             section_rows = [dict(r) for r in c.execute('SELECT section_id,chapter_id,title FROM sections WHERE course_id=? ORDER BY chapter_id,sort_order,section_id',(course_id,))]
-        recent_cutoff = iso(self.now() - 7 * 86400000)
+        recent_end = self.now()
+        recent_cutoff = recent_end - 7 * DAY_MS
         scope_revision = digest({'course': course_id, 'version': context.get('courseVersion'), 'status': status,
                                  'required': sorted((r['section_id'],r['video_id']) for r in required)})
         items = []
@@ -510,8 +511,8 @@ class LearningService:
                                  'studyDurationMs': union_duration([(r['start_ms'], r['end_ms']) for r in all_intervals
                                                                     if r['student_id'] == student_id and r['section_id'] == sid]),
                                  'recent7DurationMs': union_duration([(r['start_ms'], r['end_ms']) for r in all_intervals
-                                                                     if r['student_id'] == student_id and r['section_id'] == sid
-                                                                     and r.get('opened_at') and r['opened_at'] >= recent_cutoff]),
+                                                                     if r['student_id'] == student_id and r['section_id'] == sid],
+                                                                    start=recent_cutoff, end=recent_end),
                                  'completedRequiredItems': done if req else None,
                                  'requiredItemCount': len(req) if req else None,
                                  'completion': metric(done / len(req) if req else None, '暂无必学视频')})
