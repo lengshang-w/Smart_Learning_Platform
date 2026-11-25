@@ -159,8 +159,12 @@ def playback(video_id: str, request: Request, user=Depends(teacher_user), catego
 
 
 class AnalysisRequest(BaseModel):
+    model_config = ConfigDict(extra='forbid')
     request_key: str = Field(alias='requestKey', min_length=1, max_length=128)
     category_id: str = Field(alias='categoryId', min_length=1, max_length=128)
+    selected_point_ids: list[str] | None = Field(default=None, alias='selectedPointIds', min_length=1, max_length=10000)
+    knowledge_revision: int | None = Field(default=None, alias='knowledgeRevision', ge=0, strict=True)
+    additional_requirements: str = Field(default='', alias='additionalRequirements', max_length=2000)
 
 
 @router.get('/analysis-config')
@@ -180,7 +184,9 @@ def analysis_config(request: Request, user=Depends(teacher_user), categoryId: st
 @router.post('/videos/{video_id}/analysis-tasks', status_code=202)
 def create_analysis(video_id: str, data: AnalysisRequest, request: Request, user=Depends(teacher_user)):
     resource_access(request, user, video_id, data.category_id, manage=True)
-    return request.app.state.analysis_service.create(video_id, user['id'], data.request_key, 'category:' + data.category_id)
+    return request.app.state.analysis_service.create(video_id, user['id'], data.request_key, 'category:' + data.category_id,
+        selected_point_ids=data.selected_point_ids, knowledge_revision=data.knowledge_revision,
+        additional_requirements=data.additional_requirements)
 
 
 @router.get('/analysis-tasks')

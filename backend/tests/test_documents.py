@@ -229,7 +229,7 @@ class DocumentTests(unittest.TestCase):
         root=self.db.settings.repository_root/'upgrade'; root.mkdir()
         migrations=root/'migrations'; migrations.mkdir()
         for migration in MIGRATIONS_PATH.glob('*.sql'):
-            if migration.name!='0026_documents.sql':
+            if migration.name < '0026':
                 (migrations/migration.name).write_bytes(migration.read_bytes())
         db=Database(Settings(root,root/'old.sqlite3')); db.initialize(migrations)
         AuthService(db).initialize(); _,course,_=setup_course(db)
@@ -237,7 +237,7 @@ class DocumentTests(unittest.TestCase):
         with db.connection() as c:
             self.assertEqual(c.execute('SELECT name FROM courses WHERE course_id=?',(course,)).fetchone()[0],'文档测试')
             self.assertEqual(c.execute('SELECT count(*) FROM documents').fetchone()[0],0)
-            self.assertEqual(c.execute('SELECT count(*) FROM schema_migrations').fetchone()[0],29)
+            self.assertEqual(c.execute('SELECT count(*) FROM schema_migrations').fetchone()[0],30)
         self.assertIsNotNone(db.last_backup)
 
     def test_pending_target_cancellation_and_unknown_oss_cleanup_are_safe(self):

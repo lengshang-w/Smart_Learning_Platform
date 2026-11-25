@@ -82,6 +82,10 @@ def import_demo(settings):
                                            "AND name='new_session_revision_required'").fetchone()[0]
                 c.execute('DROP TRIGGER new_session_revision_required')
             for row in data[table]:
+                if table == 'model_calls':
+                    # Pre-0027 packages duplicated task inputs in every call.
+                    # The original task snapshot is imported separately.
+                    row = {key: value for key, value in row.items() if key != 'request_snapshot_json'}
                 if not keys or not set(row) <= names:
                     raise ValueError(f'{table} 字段不匹配，请使用与数据包配套的代码版本')
                 identity = tuple(row[key] for key in keys)
