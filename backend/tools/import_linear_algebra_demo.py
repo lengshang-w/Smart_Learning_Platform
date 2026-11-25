@@ -44,9 +44,9 @@ def add_row(c, table, row):
         insert(c, table, row)
 
 
-def install_publication(directory, row, rollback):
+def install_publication(directory, row, rollback, package=PACKAGE):
     filename = str(UUID(row['result_id'])) + '.json'
-    data = (PACKAGE / 'published' / filename).read_bytes()
+    data = (package / 'published' / filename).read_bytes()
     if hashlib.sha256(data).hexdigest() != row['published_sha256']:
         raise ValueError(f'正式 JSON 校验失败：{filename}')
     dest = directory / filename
@@ -59,8 +59,8 @@ def install_publication(directory, row, rollback):
         output.write(data)
 
 
-def import_demo(settings):
-    data = json.loads((PACKAGE / 'data.json').read_text(encoding='utf-8'))
+def import_demo(settings, package=PACKAGE):
+    data = json.loads((package / 'data.json').read_text(encoding='utf-8'))
     if set(data) != set(TABLES):
         raise ValueError('数据包表清单不匹配')
     db = Database(settings)
@@ -101,7 +101,7 @@ def import_demo(settings):
         if c.execute('PRAGMA foreign_key_check').fetchone():
             raise ValueError('导入后外键检查失败')
         for row in data['video_understandings']:
-            install_publication(settings.resources_path / 'published', row, rollback)
+            install_publication(settings.resources_path / 'published', row, rollback, package)
         # Commit before releasing file cleanup callbacks.
         c.commit()
         rollback.pop_all()

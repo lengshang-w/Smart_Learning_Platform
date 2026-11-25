@@ -1,0 +1,201 @@
+{
+  "category_id": "linear-algebra-test",
+  "content_version": 1,
+  "course_id": null,
+  "duration_ms": 713248,
+  "knowledge_point_source": "category",
+  "published_at": "2026-11-25T13:16:21.017Z",
+  "published_by": "demo-teacher",
+  "result_id": "db7368ce-af16-46ad-945d-087fc4566f92",
+  "schema_version": 1,
+  "segments": [
+    {
+      "content_version": 1,
+      "duration_ms": 164040,
+      "end_ms": 174720,
+      "knowledge_point_ids": [
+        "ad7cce35-1bf9-4314-b663-65fa42dd04bc"
+      ],
+      "knowledge_points": [
+        "逆矩阵的定义与性质"
+      ],
+      "presentation_modes": [
+        "口头讲解为主",
+        "文字要点展示"
+      ],
+      "published_at": "2026-11-25T13:16:21.017Z",
+      "segment_id": "eb42e37a-e6fc-5414-9ea3-36007c6a0bd6",
+      "start_ms": 10680,
+      "summary": "讲解逆矩阵的四条基本性质，包括逆矩阵的逆、数乘矩阵的逆、乘积矩阵的逆以及转置矩阵的逆，并强调前半句关于可逆性判定的重要意义。",
+      "teaching_roles": [
+        "概念解释",
+        "方法讲解"
+      ],
+      "title": "逆矩阵的性质讲解",
+      "video_id": "104f4304-ee99-4518-8593-6dc068a4d33c"
+    },
+    {
+      "content_version": 1,
+      "duration_ms": 73600,
+      "end_ms": 248320,
+      "knowledge_point_ids": [
+        "ad7cce35-1bf9-4314-b663-65fa42dd04bc"
+      ],
+      "knowledge_points": [
+        "逆矩阵的定义与性质"
+      ],
+      "presentation_modes": [
+        "公式与符号演算"
+      ],
+      "published_at": "2026-11-25T13:16:21.017Z",
+      "segment_id": "32e45d80-d9cc-5dcd-a95c-88ca10f83ac6",
+      "start_ms": 174720,
+      "summary": "以乘积矩阵的逆为例，利用逆矩阵定义进行推导证明，验证(AB)^{-1} = B^{-1}A^{-1}。",
+      "teaching_roles": [
+        "推导证明"
+      ],
+      "title": "逆矩阵性质的证明",
+      "video_id": "104f4304-ee99-4518-8593-6dc068a4d33c"
+    },
+    {
+      "content_version": 1,
+      "duration_ms": 170680,
+      "end_ms": 419000,
+      "knowledge_point_ids": [
+        "2dfd8143-d95e-4990-9576-040062bb4266",
+        "ad7cce35-1bf9-4314-b663-65fa42dd04bc"
+      ],
+      "knowledge_points": [
+        "矩阵可逆性的判定",
+        "逆矩阵的定义与性质"
+      ],
+      "presentation_modes": [
+        "公式与符号演算"
+      ],
+      "published_at": "2026-11-25T13:16:21.017Z",
+      "segment_id": "c0ea5bf2-497b-54f7-b6a8-75ab25373e27",
+      "start_ms": 248320,
+      "summary": "通过构造恒等式证明满足特定多项式的矩阵及其线性组合的可逆性，并求出逆矩阵；同时证明两个矩阵不能同时可逆。",
+      "teaching_roles": [
+        "例题演示",
+        "推导证明"
+      ],
+      "title": "例1：矩阵多项式与可逆性",
+      "video_id": "104f4304-ee99-4518-8593-6dc068a4d33c"
+    },
+    {
+      "content_version": 1,
+      "duration_ms": 36760,
+      "end_ms": 455760,
+      "knowledge_point_ids": [
+        "2dfd8143-d95e-4990-9576-040062bb4266"
+      ],
+      "knowledge_points": [
+        "矩阵可逆性的判定"
+      ],
+      "presentation_modes": [
+        "公式与符号演算"
+      ],
+      "published_at": "2026-11-25T13:16:21.017Z",
+      "segment_id": "b02c4868-0676-5a1b-85b5-91dadd1695de",
+      "start_ms": 419000,
+      "summary": "已知B^2=B且A=I+B，代入计算A乘以给定表达式等于单位阵，从而证明A可逆并给出其逆矩阵。",
+      "teaching_roles": [
+        "例题演示"
+      ],
+      "title": "例2：幂等矩阵的逆",
+      "video_id": "104f4304-ee99-4518-8593-6dc068a4d33c"
+    },
+    {
+      "content_version": 1,
+      "duration_ms": 116240,
+      "end_ms": 572000,
+      "knowledge_point_ids": [
+        "eb763cbf-e7d1-4eef-b2cd-0394a641cbb6",
+        "ad7cce35-1bf9-4314-b663-65fa42dd04bc"
+      ],
+      "knowledge_points": [
+        "矩阵方程的求解",
+        "逆矩阵的定义与性质"
+      ],
+      "presentation_modes": [
+        "公式与符号演算"
+      ],
+      "published_at": "2026-11-25T13:16:21.017Z",
+      "segment_id": "bece6333-7a59-5aaf-bde2-44f5238322db",
+      "start_ms": 455760,
+      "summary": "对比一般情况与可逆情况，说明当系数矩阵可逆时，可由AB=O推出A=O或B=O，由AX=AY推出X=Y。",
+      "teaching_roles": [
+        "应用拓展",
+        "易错辨析"
+      ],
+      "title": "逆矩阵在矩阵方程中的应用",
+      "video_id": "104f4304-ee99-4518-8593-6dc068a4d33c"
+    },
+    {
+      "content_version": 1,
+      "duration_ms": 39000,
+      "end_ms": 611000,
+      "knowledge_point_ids": [
+        "7c89cafe-e863-4886-9be8-4a545af444f6",
+        "c1b20e54-e891-4deb-9b67-460d42c2eca1"
+      ],
+      "knowledge_points": [
+        "非齐次线性方程组有解的条件",
+        "齐次线性方程组有非零解的条件"
+      ],
+      "presentation_modes": [
+        "文字要点展示"
+      ],
+      "published_at": "2026-11-25T13:16:21.017Z",
+      "segment_id": "b9ffdd80-3d07-5842-8104-611e0782b9d2",
+      "start_ms": 572000,
+      "summary": "阐述若系数矩阵A可逆，则非齐次线性方程组AX=b存在唯一解，齐次线性方程组AX=0仅有零解。",
+      "teaching_roles": [
+        "概念解释"
+      ],
+      "title": "逆矩阵与线性方程组解的唯一性",
+      "video_id": "104f4304-ee99-4518-8593-6dc068a4d33c"
+    },
+    {
+      "content_version": 1,
+      "duration_ms": 102248,
+      "end_ms": 713248,
+      "knowledge_point_ids": [
+        "2dfd8143-d95e-4990-9576-040062bb4266",
+        "ad7cce35-1bf9-4314-b663-65fa42dd04bc"
+      ],
+      "knowledge_points": [
+        "矩阵可逆性的判定",
+        "逆矩阵的定义与性质"
+      ],
+      "presentation_modes": [
+        "公式与符号演算"
+      ],
+      "published_at": "2026-11-25T13:16:21.017Z",
+      "segment_id": "16f585e0-a09e-53ec-ae7c-aa703e4afe4f",
+      "start_ms": 611000,
+      "summary": "类比代数中的因式分解公式，构造(I-A)与多项式的乘积，利用A^k=O的条件证明I-A可逆并求得其逆矩阵。",
+      "teaching_roles": [
+        "例题演示",
+        "推导证明"
+      ],
+      "title": "例3： nilpotent矩阵的逆",
+      "video_id": "104f4304-ee99-4518-8593-6dc068a4d33c"
+    }
+  ],
+  "understanding_revision": 1,
+  "video_id": "104f4304-ee99-4518-8593-6dc068a4d33c",
+  "video_knowledge_point_ids": [
+    "ad7cce35-1bf9-4314-b663-65fa42dd04bc",
+    "2dfd8143-d95e-4990-9576-040062bb4266"
+  ],
+  "video_knowledge_points": [
+    "逆矩阵的定义与性质",
+    "矩阵可逆性的判定"
+  ],
+  "video_title": "逆矩阵的性质(有声)",
+  "warnings": [
+    "时间留白 0—10680 ms，需人工核对是否为非教学内容"
+  ]
+}
