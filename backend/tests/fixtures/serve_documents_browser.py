@@ -20,7 +20,7 @@ from test_documents import PdfStore, pdf_bytes, setup_course
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser(); parser.add_argument('--port',type=int,default=8037); args=parser.parse_args()
-    os.environ['DOCUMENT_KNOWLEDGE_ASSISTANT_ENABLED']='false'
+    # Isolate layout tests from paid model requests; full pipeline has separate tests.
     with tempfile.TemporaryDirectory() as directory:
         root=Path(directory)
         shutil.copytree(ROOT/'web1028/dist',root/'web1028/dist')
@@ -30,6 +30,7 @@ if __name__=='__main__':
         @asynccontextmanager
         async def lifespan(app):
             async with original(app):
+                app.state.knowledge_update_service.updater=lambda root: {'built':1,'skipped':2,'paragraphs':1,'knowledge_points':1}
                 db=app.state.database
                 teaching,course,section=setup_course(db)
                 teaching.set_roster(course,['demo-student'],'demo-teacher')

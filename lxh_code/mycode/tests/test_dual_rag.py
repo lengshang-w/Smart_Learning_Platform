@@ -35,7 +35,9 @@ class DualRagTests(unittest.TestCase):
         self.client = Mock()
         self.assistant = LearningAssistant(self.resources,
             np.array([[1, 0], [.8, .6], [0, 1], [-1, 0], [0, -1]], dtype=np.float32),
-            self.embedder, self.client, self.settings, self.k, np.eye(2, dtype=np.float32))
+            self.embedder, self.client, self.settings, self.k, np.eye(2, dtype=np.float32),
+            knowledge_candidates=[{'point_id': str(i), 'name': name, 'category_id': 'test'} for i, name in enumerate(
+                ['可逆条件', '逆矩阵', '计算逆矩阵', '无关知识点', '无关知识'])])
 
     def test_two_libraries_history_context_and_jsonl(self):
         calls = []
@@ -174,6 +176,32 @@ class DualRagTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.assistant._validate_query_points({"knowledge_points": []})
 
+    def test_planning_rejects_free_names_and_unknown_formal_points(self):
+        for values in (['模型自由命名'], ['可逆条件', '不存在的名称']):
+            with self.assertRaisesRegex(ValueError, '正式名称'):
+                self.assistant._validate_query_points({'knowledge_points': values})
+        with self.assertRaisesRegex(ValueError, '正式名称'):
+            self.assistant._validate_plan({'learning_needs': ['讲解'], 'knowledge_points': ['自由命名']})
+
+    def test_reference_list_uses_registered_original_pdf_name(self):
+        evidence = [{**self.k[0], 'sources': [{'source': 'uuid.pdf', 'filename': '教师补充讲义.pdf',
+                                             'document_id': 'uuid', 'title': '原始章节'}]}]
+        result = self.assistant._validate_answer({'answer': '定义[k_a]。', 'recommendations': []}, [], evidence)
+        self.assertIn('参考资料：', result['answer'])
+        self.assertIn('教师补充讲义.pdf / 原始章节', result['answer'])
+        self.assertNotIn('uuid.pdf', result['answer'])
+        with self.assertRaisesRegex(ValueError, '必须引用'):
+            self.assistant._validate_answer({'answer': '没有引用的回答', 'recommendations': []}, [], evidence)
+
+    def test_exact_formal_point_returns_all_its_paragraphs(self):
+        items = [{**self.k[0], 'knowledge_point_id': 'formal-a'},
+                 {**self.k[0], 'knowledge_id': 'k_c', 'knowledge_point_id': 'formal-a',
+                  'content': '与学生问题字面毫不相似的完整第二段。'},
+                 {**self.k[1], 'knowledge_point_id': 'formal-b'}]
+        index = VectorIndex(np.array([[0, 1], [0, 1], [1, 0]], dtype=np.float32))
+        hits, _ = retrieve_knowledge(['可逆条件'], items, index, self.embedder, 1, .9, 1)
+        self.assertEqual([h['knowledge_id'] for h in hits], ['k_a', 'k_c'])
+
     def test_same_point_expands_all_paragraphs_despite_candidate_limits(self):
         items = [self.k[0], {**self.k[0], "knowledge_id": "k_c", "content": "同一知识点的第二段。"}, self.k[1]]
         index = VectorIndex(np.array([[1, 0], [1, 0], [0, 1]], dtype=np.float32))
@@ -185,7 +213,7 @@ class DualRagTests(unittest.TestCase):
     def test_repeated_points_do_not_crowd_out_other_top_k_points(self):
         items = [self.k[0], {**self.k[0], "knowledge_id": "k_c"}, self.k[1]]
         index = VectorIndex(np.array([[1, 0], [1, 0], [.8, .6]], dtype=np.float32))
-        hits, _ = retrieve_knowledge(["可逆条件", "可逆条件"], items, index, self.embedder, 2, .5, 2)
+        hits, _ = retrieve_knowledge(["可逆性的条件", "可逆性的条件"], items, index, self.embedder, 2, .5, 2)
         self.assertEqual([h["knowledge_id"] for h in hits], ["k_a", "k_c", "k_b"])
         self.assertEqual(len(hits[0]["matched_queries"]), 2)
 

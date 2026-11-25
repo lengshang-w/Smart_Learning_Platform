@@ -18,9 +18,11 @@ from filelock import FileLock, Timeout
 from .knowledge import (VERSION, IMAGE_RE, atomic_write, digest, paragraphs_text,
                               parse_paragraphs, read_json, write_json)
 from .knowledge_rag import load_knowledge, prepare_knowledge
+from .vocabulary import load_candidates, assign_point, is_canonical
 
 ROOT = Path(__file__).resolve().parent
-STATE_VERSION = 1
+STATE_VERSION = 2
+LABEL_POLICY = 'canonical-table-points-v1'
 
 
 def pdf_hash(pdf):
@@ -32,22 +34,31 @@ def state_path(pdf):
     return pdf.with_name(pdf.name + ".knowledge.json")
 
 
-def build_pdf(pdf, out, settings, batch_chars=6000, ocr_mode="auto"):
+def build_pdf(pdf, out, settings, batch_chars=6000, ocr_mode="auto", *, candidates=None,
+              existing_paragraphs=None):
     """每个 PDF 独立构建并缓存；失败重试不改写现有完整知识库。"""
     from .knowledge import build_parsed, build_draft, refine_draft, label_knowledge
     from .llm import ChatClient
 
+    candidates = load_candidates() if candidates is None else candidates
     identity = {"model": settings.chat_model, "base_url": settings.base_url,
                 "max_output_tokens": settings.max_output_tokens}
     build_id = digest({"pdf": pdf_hash(pdf), "name": pdf.name, "version": VERSION,
-                       "identity": identity, "batch_chars": batch_chars, "ocr_mode": ocr_mode})
+                       "identity": identity, "batch_chars": batch_chars, "ocr_mode": ocr_mode,
+                       "label_policy": LABEL_POLICY, "candidates": candidates,
+                       "existing_paragraphs": existing_paragraphs})
     marker = out / "update_complete.json"
     if not marker.exists() or read_json(marker).get("build_id") != build_id:
-        build_parsed([pdf], out, ocr_mode=ocr_mode)
         client = ChatClient(settings)
-        build_draft(out, client, identity, batch_chars)
-        refine_draft(out, client, identity, batch_chars)
-        label_knowledge(out, client, identity, batch_chars)
+        if existing_paragraphs:
+            # Byte-identical archived PDFs already have complete extracted text.
+            # Re-label that text under the new policy without another OCR pass.
+            atomic_write(out / 'refined.txt', paragraphs_text(existing_paragraphs))
+        else:
+            build_parsed([pdf], out, ocr_mode=ocr_mode)
+            build_draft(out, client, identity, batch_chars)
+            refine_draft(out, client, identity, batch_chars)
+        label_knowledge(out, client, identity, batch_chars, candidates=candidates)
         # 验证完成后才缓存整份文档的完成状态。
         load_knowledge(out / "knowledge.txt")
         write_json(marker, {"build_id": build_id})
@@ -60,8 +71,8 @@ def merge_paragraphs(existing, additions, replaced_sources):
     for item in existing:
         sources = [source for source in item["sources"] if source["source"] not in replaced_sources]
         if sources:
-            result.append({"knowledge_point": item["knowledge_point"], "content": item["content"],
-                           "sources": sources})
+            result.append({key: value for key, value in {**item, 'sources': sources}.items()
+                           if key in ('knowledge_point', 'knowledge_point_id', 'category_id', 'content', 'sources')})
     merged = []
     for paragraph in result + additions:
         key = digest(paragraph)
@@ -106,17 +117,21 @@ def publish_assets(workspace, out, paragraphs):
 
 
 def update_knowledge(root, settings, *, builder=None, embedder=None, batch_chars=6000,
-                     ocr_mode="auto", rebuild_embeddings=False):
+                     ocr_mode="auto", rebuild_embeddings=False, candidates=None,
+                     document_metadata=None, progress=None):
     """扫描 root 的 PDF；向量生成成功后才发布完整知识库并标记完成。"""
     root = Path(root).resolve()
     out = Path(settings.knowledge_path).resolve().parent
     out.mkdir(parents=True, exist_ok=True)
     with FileLock(str(out / ".update.lock"), timeout=0):
         return _update_locked(root, settings, builder, embedder, batch_chars,
-                              ocr_mode, rebuild_embeddings)
+                              ocr_mode, rebuild_embeddings,
+                              load_candidates() if candidates is None else candidates,
+                              document_metadata or {}, progress)
 
 
-def _update_locked(root, settings, builder, embedder, batch_chars, ocr_mode, rebuild_embeddings):
+def _update_locked(root, settings, builder, embedder, batch_chars, ocr_mode, rebuild_embeddings,
+                   candidates, document_metadata, progress):
     knowledge_path = Path(settings.knowledge_path).resolve()
     out = knowledge_path.parent
     pdfs = sorted((p for p in root.iterdir() if p.is_file() and p.suffix.lower() == ".pdf"),
@@ -128,6 +143,10 @@ def _update_locked(root, settings, builder, embedder, batch_chars, ocr_mode, reb
     target_name = Path(os.path.relpath(knowledge_path, root)).as_posix()
     records, pending, adopted = [], [], 0
     for pdf in pdfs:
+        metadata = document_metadata.get(pdf.name, {})
+        scoped = [p for p in candidates if p['category_id'] == metadata['category_id']] if metadata.get('category_id') else candidates
+        if not scoped:
+            raise ValueError(f'{pdf.name} 所属类别没有正式知识点')
         fingerprint = pdf_hash(pdf)
         path = state_path(pdf)
         saved = read_json(path) if path.exists() else {}
@@ -135,16 +154,21 @@ def _update_locked(root, settings, builder, embedder, batch_chars, ocr_mode, reb
             raise ValueError(f"PDF 状态文件格式错误：{path.name}")
         ids = saved.get("knowledge_ids", [])
         ready = (saved.get("version") == STATE_VERSION and saved.get("built") is True
+                 and saved.get('label_policy') == LABEL_POLICY
                  and saved.get("pdf_sha256") == fingerprint and saved.get("knowledge_path") == target_name
                  and isinstance(ids, list) and bool(ids) and all(isinstance(key, str) for key in ids)
-                 and set(ids) <= existing_ids)
+                 and set(ids) <= existing_ids
+                 and all(is_canonical(p, scoped) for p in existing if p['knowledge_id'] in ids))
         # 只接管首次发现的旧库，或继续此前已确认的旧库接管。
         # 新 PDF 的未完成发布可能已经复制原件，不能用它推断 TXT 也已发布。
         can_adopt = not path.exists() or (saved.get("built") is not True and saved.get("adopted_existing") is True
                     and saved.get("pdf_sha256") == fingerprint and saved.get("knowledge_path") == target_name)
-        legacy = legacy_ids(pdf, fingerprint, out, existing) if not ready and can_adopt else []
+        archived_ids = legacy_ids(pdf, fingerprint, out, existing)
+        legacy = archived_ids if not ready and can_adopt and all(
+            is_canonical(p, scoped) for p in existing if p['knowledge_id'] in archived_ids) else []
         record = {"version": STATE_VERSION, "pdf": pdf.name, "pdf_sha256": fingerprint,
                   "knowledge_path": target_name, "built": False, "knowledge_ids": [],
+                  "label_policy": LABEL_POLICY,
                   "adopted_existing": bool(legacy) or (ready and saved.get("adopted_existing", False))}
         records.append((pdf, record))
         if ready:
@@ -155,25 +179,38 @@ def _update_locked(root, settings, builder, embedder, batch_chars, ocr_mode, reb
             # 原库中的资料已经构建成功，新增文档失败不应抹掉这个事实。
             mark_completed(pdf, record, existing)
         else:
-            pending.append((pdf, record))
+            reusable = [{"content": p['content'], "sources": [s for s in p['sources'] if s['source'] == pdf.name]}
+                        for p in existing if p['knowledge_id'] in archived_ids]
+            pending.append((pdf, record, scoped, reusable))
             write_json(path, record)
     additions, workspaces = [], []
-    for pdf, record in pending:
+    for index, (pdf, record, scoped, reusable) in enumerate(pending):
+        if progress:
+            progress(index, len(pending), pdf.name)
         print(f"构建新增/变化 PDF：{pdf.name}", file=sys.stderr)
         key = digest({"name": pdf.name, "sha256": record["pdf_sha256"]})
         workspace = out / ".updates" / key
         workspace.mkdir(parents=True, exist_ok=True)
         if builder is None:
-            paragraphs = build_pdf(pdf, workspace, settings, batch_chars, ocr_mode)
+            paragraphs = build_pdf(pdf, workspace, settings, batch_chars, ocr_mode,
+                                   candidates=scoped, existing_paragraphs=reusable)
         else:
             paragraphs = builder(pdf, workspace)
         # 使用同一解析器校验正文、知识点和来源；去掉构建阶段的内部字段。
         paragraphs = parse_paragraphs(paragraphs_text(paragraphs), require_point=True)
+        paragraphs = [assign_point(p, scoped) for p in paragraphs]
         if not paragraphs or any(s["source"] != pdf.name for p in paragraphs for s in p["sources"]):
             raise ValueError(f"{pdf.name} 没有有效知识段，或知识段来源不属于该 PDF")
+        metadata = document_metadata.get(pdf.name, {})
+        if metadata:
+            for paragraph in paragraphs:
+                for source in paragraph['sources']:
+                    source.update(document_id=metadata['document_id'], filename=metadata['original_filename'])
         additions.extend(paragraphs)
         workspaces.append((workspace, paragraphs))
-    merged = merge_paragraphs(existing, additions, {pdf.name for pdf, _ in pending})
+    merged = merge_paragraphs(existing, additions, {entry[0].name for entry in pending})
+    if any(not is_canonical(p, candidates) for p in merged):
+        raise ValueError('旧知识库含未重新标注的内容，请恢复对应原始 PDF 后重新更新')
     if not merged:
         raise ValueError("合并后的知识库为空")
     text = paragraphs_text(merged)
@@ -200,7 +237,8 @@ def _update_locked(root, settings, builder, embedder, batch_chars, ocr_mode, reb
                 shutil.copy2(source, backup / name)
         documents = read_json(out / "parsed.json") if (out / "parsed.json").exists() else {"documents": []}
         documents = documents.get("documents", [documents])
-        replaced = {pdf.name for pdf, _ in pending}
+        replaced = {s['source'] for workspace, paragraphs in workspaces if (workspace / 'parsed.json').exists()
+                    for p in paragraphs for s in p['sources']}
         documents = [doc for doc in documents if doc["source"] not in replaced]
         for workspace, paragraphs in workspaces:
             publish_assets(workspace, out, paragraphs)
@@ -210,8 +248,9 @@ def _update_locked(root, settings, builder, embedder, batch_chars, ocr_mode, reb
         write_json(out / "knowledge.meta.json", {"text_sha256": digest(text), "paragraphs": merged})
         write_json(out / "update_report.json", {"version": STATE_VERSION,
                    "knowledge_paragraphs": len(items), "knowledge_points": len({p['knowledge_point'] for p in items}),
-                   "pdfs": [pdf.name for pdf in pdfs], "built_pdfs": [pdf.name for pdf, _ in pending],
-                   "embedding": "knowledge_point_only", "updated_at": datetime.now(timezone.utc).isoformat()})
+                   "pdfs": [pdf.name for pdf in pdfs], "built_pdfs": [entry[0].name for entry in pending],
+                   "embedding": "knowledge_point_only", 'label_policy': LABEL_POLICY,
+                   "updated_at": datetime.now(timezone.utc).isoformat()})
         atomic_write(knowledge_path, text)
     for pdf, record in records:
         mark_completed(pdf, record, items)

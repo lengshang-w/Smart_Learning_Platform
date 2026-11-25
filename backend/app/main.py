@@ -20,6 +20,7 @@ from .modules.resources.question_router import router as question_router
 from .modules.resources.oss import OssStore
 from .modules.resources.uploads import UploadService, UploadError
 from .modules.resources.documents import DocumentService
+from .modules.resources.document_store import DocumentStore
 from .modules.resources.document_router import router as document_router
 from .modules.resources.knowledge_update import KnowledgeUpdateService
 from .modules.resources.limits import UploadLimitMiddleware
@@ -55,7 +56,7 @@ def create_app(settings: Settings | None = None, resource_store=None, analysis_c
         app.state.auth_service.initialize()
         assign_test_category_owner(database)
         app.state.upload_service = UploadService(database, resource_store or OssStore())
-        app.state.document_service = DocumentService(database, app.state.upload_service.store)
+        app.state.document_service = DocumentService(database, resource_store or DocumentStore(database))
         app.state.analysis_service = AnalysisService(database, app.state.upload_service.store, analysis_client or QwenClient())
         app.state.publication_service = PublicationService(database)
         app.state.playback_service = PlaybackService(database, app.state.publication_service, app.state.upload_service.store)

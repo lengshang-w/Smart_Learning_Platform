@@ -25,7 +25,7 @@ export async function documentRequest(path, { method = 'GET', body, signal } = {
 
 export async function downloadDocument(path) {
   const result = await documentRequest(path)
-  const url = new URL(result.downloadUrl)
+  const url = new URL(result.downloadUrl, window.location.origin)
   if (!['https:', 'http:'].includes(url.protocol)) throw new Error('下载地址无效，请重试。')
   const link = document.createElement('a')
   link.href = url.href; link.rel = 'noreferrer'; link.download = result.originalFilename || 'document.pdf'
