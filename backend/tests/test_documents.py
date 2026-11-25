@@ -272,6 +272,7 @@ def http_app():
         async with original(app):
             setup_course(app.state.database)
             app.state.document_service.max_bytes=2048
+            app.state.knowledge_update_service.updater=lambda root: {'built':1,'paragraphs':1,'knowledge_points':1}
             yield
     app.router.lifespan_context=lifespan
     return app
@@ -331,7 +332,7 @@ class DocumentHttpTests(unittest.TestCase):
                             if status['status']!='running':break
                             time.sleep(.02)
                         self.assertEqual(status['status'],'succeeded',status)
-                        self.assertFalse(status['knowledgeUpdated']); self.assertEqual(status['readyCount'],1)
+                        self.assertTrue(status['knowledgeUpdated']); self.assertEqual(status['readyCount'],1)
                         self.assertEqual(client.post(f'/api/teacher/courses/{course}/publish').status_code,200)
                         self.assertEqual(client.post(f'/api/teacher/courses/{course}/members',json={'studentId':'demo-student'}).status_code,200)
                         self.assertEqual(client.post(endpoint+'/uploads',data={**data,'confirmed':'true'},files=files).status_code,409)

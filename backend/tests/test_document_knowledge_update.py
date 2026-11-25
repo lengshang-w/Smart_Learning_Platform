@@ -36,19 +36,18 @@ class KnowledgeUpdateTests(unittest.TestCase):
         self.assertFalse(service.thread.is_alive())
         return service.status()
 
-    def test_disabled_downloads_and_reuses_cache_without_loading_assistant(self):
-        updater=Mock(side_effect=AssertionError('must not call D'))
+    def test_default_runs_full_update_and_reuses_pdf_cache(self):
+        updater=Mock(return_value={'built':1,'paragraphs':2,'knowledge_points':1})
         service=self.controller(updater=updater)
-        with patch('backend.app.modules.resources.knowledge_update.import_module',side_effect=AssertionError('must not import D')):
+        for _ in range(2):
             service.start(); result=self.finish(service)
             self.assertEqual(result['status'],'succeeded')
             self.assertEqual(result['readyCount'],1)
-            self.assertFalse(result['knowledgeUpdated'])
-            self.assertEqual(result['mode'],'sync_only')
-            self.assertTrue((self.docs.db.settings.repository_root/'lxh_code/mycode'/f'{self.document}.pdf').is_file())
-            service.start(); self.finish(service)
-        updater.assert_not_called(); self.assistant.factory.assert_not_called()
+            self.assertTrue(result['knowledgeUpdated'])
+            self.assertEqual(result['mode'],'full')
+        self.assertEqual(updater.call_count,2)
         self.assertEqual(self.store.downloads,1)
+        self.assistant.factory.assert_not_called()
 
     def test_enabled_updates_after_sync_and_invalidates_loaded_assistant(self):
         old=object(); self.assistant.instance=old
@@ -103,9 +102,14 @@ class KnowledgeUpdateTests(unittest.TestCase):
         self.assertEqual(result['status'],'failed')
         self.assertFalse(result['knowledgeUpdated'])
 
-    def test_invalid_switch_fails_explicitly(self):
-        with patch.dict(os.environ,{'DOCUMENT_KNOWLEDGE_ASSISTANT_ENABLED':'typo'}):
-            with self.assertRaises(ValueError):KnowledgeUpdateService(self.docs,self.assistant)
+    def test_legacy_switch_does_not_disable_knowledge_update(self):
+        updater=Mock(return_value={})
+        with patch.dict(os.environ,{'DOCUMENT_KNOWLEDGE_ASSISTANT_ENABLED':'false'}):
+            service=KnowledgeUpdateService(self.docs,self.assistant,updater=updater)
+        self.addCleanup(service.stop)
+        service.start()
+        self.assertTrue(self.finish(service)['knowledgeUpdated'])
+        updater.assert_called_once()
 
 
 if __name__=='__main__':unittest.main()

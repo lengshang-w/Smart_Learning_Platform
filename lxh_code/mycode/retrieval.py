@@ -48,16 +48,27 @@ def retrieve_groups(queries, items, index, embedder, top_k, threshold, limit, id
 def retrieve_knowledge(queries, items, index, embedder, top_k, threshold, limit):
     """Top-K/总量限制针对不同知识点，选中后展开该知识点下的全部知识段。"""
     vectors = embedder.encode(queries, query=True,
-        instruction="Given a mathematical knowledge point, retrieve matching mathematical knowledge points.")
-    rows = index.search(vectors, len(items), threshold)
-    by_point = {}
-    for item in items:
-        by_point.setdefault(item["knowledge_point"], []).append(item)
+        instruction="Given an educational knowledge point, retrieve matching educational knowledge points.")
+    by_point, positions = {}, []
+    for position, item in enumerate(items):
+        point = item.get('knowledge_point_id', item['knowledge_point'])
+        if point not in by_point:
+            positions.append(position)
+        by_point.setdefault(point, []).append(item)
+    # Search one vector per formal point, then expand every paragraph of a hit.
+    # Paragraph bodies never participate in the similarity calculation.
+    point_keys = list(by_point)
+    point_index = VectorIndex(index.vectors[positions])
+    rows = point_index.search(vectors, len(point_keys), threshold)
     merged, firsts, groups = {}, [], []
     for query, row in zip(queries, rows):
+        exact = [(i, 1.0) for i, point in enumerate(point_keys)
+                 if by_point[point][0]['knowledge_point'] == query]
+        if exact:
+            row = exact
         points = {}
         for position, score in row:
-            point = items[position]["knowledge_point"]
+            point = point_keys[position]
             if point not in points and len(points) < top_k:
                 points[point] = score
         hits = []
@@ -65,7 +76,7 @@ def retrieve_knowledge(queries, items, index, embedder, top_k, threshold, limit)
             entry = merged.setdefault(point, {"score": score, "matched_queries": []})
             entry["score"] = max(entry["score"], score)
             entry["matched_queries"].append({"query": query, "score": score})
-            hits.extend({"knowledge_id": item["knowledge_id"], "knowledge_point": point, "score": score}
+            hits.extend({"knowledge_id": item["knowledge_id"], "knowledge_point": item['knowledge_point'], "score": score}
                         for item in by_point[point])
         groups.append({"query": query, "hits": hits})
         if points:

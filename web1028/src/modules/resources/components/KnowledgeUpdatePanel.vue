@@ -23,9 +23,9 @@ onBeforeUnmount(() => { alive = false; clearTimeout(timer) })
 </script>
 <template>
   <div class="knowledge-update" aria-label="知识库更新">
-    <div><button class="primary-button" :disabled="!state || starting || state.status === 'running'" @click="start">{{ starting || state?.status === 'running' ? '正在处理…' : '更新知识库' }}</button><span>处理平台全部已保存文档，正确的本地文件会自动复用。</span></div>
-    <p v-if="state && !state.assistantEnabled" class="mode-note">当前仅同步 PDF，不执行助手知识库更新。</p>
+    <div><button class="primary-button" :disabled="!state || starting || state.status === 'running'" @click="start">{{ starting || state?.status === 'running' ? '正在处理…' : '更新知识库' }}</button><span>更新全部尚未入库的 PDF，已完成的文件自动跳过。</span></div>
     <p v-if="state && state.status !== 'idle'" role="status">{{ state.message }}<span v-if="state.totalCount">（PDF 已就绪 {{ state.readyCount }} / {{ state.totalCount }}）</span></p>
+    <p v-if="state?.knowledgeUpdated && state.result" role="status">共 {{ state.result.paragraphs }} 个知识段，关联 {{ state.result.knowledge_points }} 个正式知识点。</p>
     <details v-if="state?.failedDocumentIds?.length"><summary>同步失败的文档</summary><ul><li v-for="id in state.failedDocumentIds" :key="id">{{ id }}</li></ul></details>
     <p v-if="error" class="error" role="alert">{{ error }} <button class="text-link" @click="refresh">刷新状态</button></p>
   </div>

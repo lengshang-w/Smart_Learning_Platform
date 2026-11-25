@@ -1,5 +1,6 @@
 """PDF resource API, independent of future frontend presentation."""
 from fastapi import APIRouter, Depends, Request, Query
+from fastapi.responses import FileResponse
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import UploadFile
 from pydantic import BaseModel, ConfigDict, Field
@@ -15,6 +16,15 @@ student = require_roles('student')
 
 def service(request):
     return request.app.state.document_service
+
+
+@router.get('/api/resources/documents/local-file')
+def local_file(request: Request, token: str = Query(min_length=1, max_length=4096)):
+    store = service(request).store
+    if not hasattr(store, 'resolve_download'):
+        raise UploadError('DOWNLOAD_EXPIRED', '下载链接无效或已过期，请重新获取', 403)
+    path, filename = store.resolve_download(token)
+    return FileResponse(path, filename=filename, media_type='application/pdf')
 
 
 @router.get('/api/resources/documents/upload-config')

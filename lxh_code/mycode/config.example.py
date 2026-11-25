@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parent
 # 配置模板不含密钥；复制为 config.py 后填写，或设置环境变量。
 API_KEY = os.getenv("DASHSCOPE_API_KEY", "")
 # 使用百炼控制台显示的北京业务空间专属 OpenAI 兼容地址。
-BASE_URL = os.getenv("DASHSCOPE_BASE_URL", "https://llm-058opqnqzsxkbyq3.cn-beijing.maas.aliyuncs.com/compatible-mode/v1")
+BASE_URL = os.getenv("DASHSCOPE_BASE_URL") or "https://llm-058opqnqzsxkbyq3.cn-beijing.maas.aliyuncs.com/compatible-mode/v1"
 CHAT_MODEL = "qwen3.8-flash"
 
 @dataclass(frozen=True)

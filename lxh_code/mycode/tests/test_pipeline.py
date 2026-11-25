@@ -1,6 +1,8 @@
 import json
 import socket
 import ssl
+import os
+import runpy
 from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -21,6 +23,15 @@ SAMPLE = Path(__file__).resolve().parents[1] / "published_video.example.json"
 
 
 class PipelineTests(unittest.TestCase):
+    def test_empty_environment_endpoint_uses_template_default(self):
+        with patch.dict(os.environ, {'DASHSCOPE_BASE_URL': ''}):
+            settings = runpy.run_path(str(SAMPLE.parent / 'config.example.py'))['Settings']()
+        self.assertTrue(settings.base_url.startswith('https://'))
+
+    def test_invalid_endpoint_is_reported_before_sending_a_request(self):
+        with self.assertRaisesRegex(ModelError, '服务地址无效'):
+            ChatClient(replace(self.settings, base_url=''))
+
     def setUp(self):
         self.temp = TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
