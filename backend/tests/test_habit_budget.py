@@ -26,14 +26,16 @@ class HabitBudgetTests(unittest.TestCase):
         with self.db.connection() as c:
             return daily_budget(c,student,f'2026-11-{day:02d}')
 
-    def test_actual_time_average_and_cold_start(self):
-        self.assertEqual(self.budget()['budgetMinutes'],120)
+    def test_cold_start_uses_two_hour_floor(self):
+        result=self.budget()
+        self.assertEqual(result['budgetMinutes'],120)
+        self.assertEqual(result['budgetEvidence']['observedDays'],0)
+        self.assertEqual(self.budget(student='demo-admin')['budgetMinutes'],120)
         for day,minutes in [(9,1),(10,2),(11,3)]:self.learn(day,minutes)
         result=self.budget()
         self.assertEqual(result['budgetMinutes'],120)
         self.assertEqual(result['budgetEvidence']['sampleDays'],3)
         self.assertEqual(result['budgetEvidence']['averageMinutes'],2)
-        self.assertEqual(self.budget(student='demo-admin')['budgetMinutes'],120)
         self.clock=datetime(2026,11,12,12,tzinfo=TZ)
         plan=self.path.current('demo-student')
         self.assertEqual(plan['budgetMinutes'],120)
@@ -54,15 +56,20 @@ class HabitBudgetTests(unittest.TestCase):
         self.assertEqual(self.budget(20)['budgetMinutes'],120)
         self.assertEqual(self.budget(20)['budgetEvidence']['averageMinutes'],0)
 
-    def test_personal_targets_do_not_override_budget_floor(self):
+    def test_personal_target_does_not_change_budget(self):
         for day in [9,10,11]:self.learn(day,2)
         with self.db.transaction() as c:
             c.execute("INSERT INTO student_learning_targets VALUES ('cap','demo-student','2026-11-12',1,'now')")
             c.execute("INSERT INTO student_learning_targets VALUES ('future','demo-student','2026-11-13',10,'now')")
         result=self.budget()
         self.assertEqual(result['budgetMinutes'],120)
-        self.assertFalse(result['budgetEvidence']['cappedByTarget'])
+        self.assertEqual(result['budgetSource'],'每日120分钟保底')
+        self.assertEqual(result['budgetEvidence']['manualTargetMinutes'],1)
         self.assertEqual(self.budget(13)['budgetMinutes'],120)
+        with self.db.transaction() as c:
+            c.execute("INSERT INTO student_learning_targets VALUES ('high','demo-student','2026-11-12',500,'now')")
+        self.assertEqual(self.budget()['budgetMinutes'],120)
+        self.assertFalse(self.budget()['budgetEvidence']['cappedByTarget'])
 
     def test_three_calendar_days_with_explicit_incomplete_coverage(self):
         self.learn(9,3)

@@ -9,7 +9,7 @@ export function createLearningRecorder({ getVideo, getOwner, onState = () => {},
   uuid = () => crypto.randomUUID() }) {
   let session = null, generation = 0, sequence = 0, anchor = 0, active = false, last = null
   let ranges = [], lastFlush = 0, queue = [], owner = null, draining = null, storageError = ''
-  const state = { tracking: false, pending: 0, blocked: 0, error: '', note: '', saved: false, completed: false }
+  const state = { tracking: false, pending: 0, blocked: 0, error: '', note: '', completionNotice: '', saved: false, completed: false }
   const publish = () => { state.pending = queue.filter(i=>!i.blocked).length; state.blocked=queue.length-state.pending; onState({ ...state, error: state.error || storageError }) }
   const key = () => `learning-outbox-v1:${owner}`
   function persist() {
@@ -25,9 +25,16 @@ export function createLearningRecorder({ getVideo, getOwner, onState = () => {},
         if(index<0)break
         const item = queue[index]
         try {
-          await request('/api/evidence', item.packet)
+          const result = await request('/api/evidence', item.packet)
           queue.splice(index,1); state.error = ''; state.saved = true
-          if (item.packet.kind === 'complete' && session?.sessionId === item.packet.sessionId) state.completed = true
+          if (item.packet.kind === 'complete' && session?.sessionId === item.packet.sessionId) {
+            if (result?.completed === false) {
+              state.completionNotice = result.completionMessage || '观看时长尚未达到完成要求。'
+            } else {
+              state.completed = true
+              state.completionNotice = ''
+            }
+          }
           persist()
         } catch (error) {
           state.error = error.message
@@ -82,9 +89,9 @@ export function createLearningRecorder({ getVideo, getOwner, onState = () => {},
   async function prepare(info, context) {
     stop()
     const turn = generation
-    state.error = ''; state.saved = false; state.completed = false
+    state.error = ''; state.completionNotice = ''; state.saved = false; state.completed = false
     if (!getOwner() || context.source === 'assistant') {
-      state.note = context.source === 'assistant' ? '助手来源：本周不计入学习画像和课程统计。' : '当前账号仅预览视频。'
+      state.note = context.source === 'assistant' ? '助手来源：不计入学习画像和课程统计。' : '当前账号仅预览视频。'
       publish(); return null
     }
     await Promise.allSettled([...inflightOutboxes])

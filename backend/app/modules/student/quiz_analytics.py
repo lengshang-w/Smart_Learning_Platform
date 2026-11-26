@@ -1,6 +1,7 @@
 """Formal submitted snapshots only; ratios are explicit and scope-bound."""
 import json
 from collections import defaultdict
+from contextlib import nullcontext
 from fastapi import HTTPException
 
 
@@ -47,9 +48,10 @@ def personal(db,student,start,end):
     return dict(**measure(rows),tests=evidence(rows),points=points(rows),windowStart=start,windowEnd=end)
 
 
-def course_report(db,course,teacher=None,student=None,chapter=None,section=None):
-    with db.connection() as c:
-        c.execute('BEGIN')
+def course_report(db,course,teacher=None,student=None,chapter=None,section=None,*,connection=None):
+    with (db.connection() if connection is None else nullcontext(connection)) as c:
+        if connection is None:
+            c.execute('BEGIN')
         co=c.execute('SELECT * FROM courses WHERE course_id=?',(course,)).fetchone()
         if not co:raise HTTPException(404,'课程不存在')
         if teacher is not None and co['teacher_id']!=teacher:raise HTTPException(403,'只能查看自己课程的测验学情')
@@ -64,7 +66,7 @@ def course_report(db,course,teacher=None,student=None,chapter=None,section=None)
         quizzes=[dict(r) for r in c.execute('''SELECT q.quiz_id,q.section_id FROM quizzes q
             JOIN sections s USING(section_id) WHERE s.course_id=? AND EXISTS(SELECT 1 FROM quiz_items i WHERE i.quiz_id=q.quiz_id)''',(course,)) if r['section_id'] in ids] if co['status']=='published' else []
         qids={q['quiz_id'] for q in quizzes}
-        rows=[r for r in latest(c) if r['courseId']==course and r['studentId'] in roster and r['quizId'] in qids and r['sectionId'] in ids]
+        rows=[r for r in latest(c,student) if r['courseId']==course and r['studentId'] in roster and r['quizId'] in qids and r['sectionId'] in ids]
         scope_sections=[]
         for s in sections:
             selected=[r for r in rows if r['sectionId']==s['section_id']]

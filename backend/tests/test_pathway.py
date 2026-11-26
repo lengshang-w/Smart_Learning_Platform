@@ -14,6 +14,7 @@ from backend.app.modules.student.models import SessionInput, EvidenceInput
 from backend.app.modules.student.pathway import PathwayService
 from backend.app.modules.student.service import LearningService
 from backend.app.modules.student.portrait_rules import TZ
+from watch_fixture import seed_watch
 from backend.app.modules.teaching.gateway import CourseTeachingGateway
 
 
@@ -93,15 +94,17 @@ class PathwayTests(unittest.TestCase):
         self.assertTrue(result['tasks'][0]['checked'])
         self.assertEqual(result['videos'],[])
 
-    def test_target_does_not_reduce_path_budget_floor(self):
+    def test_personal_target_does_not_reduce_path_budget(self):
         with self.db.transaction() as c:
             c.execute("INSERT INTO student_learning_targets VALUES ('a','demo-student','2026-11-11',1,'now')")
             c.execute("INSERT INTO student_learning_targets VALUES ('b','demo-student','2026-11-12',100,'now')")
         result=self.path.current('demo-student')
         self.assertEqual(result['budgetMinutes'],120)
-        self.assertLessEqual(sum(t['plannedMinutes'] for t in result['tasks']),120)
+        self.assertEqual(result['budgetEvidence']['manualTargetMinutes'],1)
         self.clock+=timedelta(days=1)
-        self.assertEqual(self.path.current('demo-student')['budgetMinutes'],120)
+        updated = self.path.current('demo-student')
+        self.assertEqual(updated['budgetMinutes'],120)
+        self.assertEqual(updated['budgetEvidence']['manualTargetMinutes'],100)
 
     def test_directory_sequence_ignores_legacy_graph_but_keeps_weak_reviews(self):
         # Fake only upstream knowledge, keep actual course/binding membership checks.
@@ -209,8 +212,9 @@ class PathwayTests(unittest.TestCase):
             session = self.learning.start('demo-student', SessionInput(
                 requestKey='weekly-goal', videoId='demo-video-001', source='course', courseId=self.cid,
                 chapterId=self.week, sectionId=self.sid))
+            seq = seed_watch(self.db, session, 'watch-weekly-goal')
             self.learning.record('demo-student', EvidenceInput(
-                eventId='weekly-goal-complete', sessionId=session['sessionId'], sequence=1,
+                eventId='weekly-goal-complete', sessionId=session['sessionId'], sequence=seq,
                 kind='complete', offsetMs=0, positionMs=0, activeRanges=[]))
             self.assertEqual(client.get(path).json()['weeklyGoals']['items'][0]['completedVideos'], 1)
             self.assertEqual(client.put(path+'/weekly-goals', json={**payload, 'selected': False}).status_code, 200)

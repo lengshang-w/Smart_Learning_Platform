@@ -29,6 +29,11 @@ class AssessmentGateway:
         reports = defaultdict(list)
         for (cid, _), (_, row, paper, number) in latest.items():
             answers = {a['question_id']: a for a in json.loads(row['answers_json'])}
+            section_title = paper.get('sectionTitle')
+            if not section_title:
+                section = c.execute('SELECT title FROM sections WHERE course_id=? AND section_id=?',
+                                    (cid, paper['sectionId'])).fetchone()
+                section_title = section['title'] if section else paper['sectionId']
             parts, unmapped = [], 0
             for item in paper['items']:
                 if not item['knowledgePoints']:
@@ -38,7 +43,7 @@ class AssessmentGateway:
                     parts.append(dict(point_id=point['pointId'], name=point['name'],
                         score=answers[item['questionId']]['score'], max_score=item['maxScore'],
                         questionId=item['questionId'], questionTitle=item['stem'],
-                        sectionId=paper['sectionId'], sectionTitle=paper['sectionTitle']))
+                        sectionId=paper['sectionId'], sectionTitle=section_title))
             reports[cid].append(dict(result_id=row['attempt_id'], attemptId=row['attempt_id'],
                 quizId=row['quiz_id'], title=paper['title'], attempt=number, source='official',
                 score=row['total_score'], max_score=row['total_max_score'],

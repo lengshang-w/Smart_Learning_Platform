@@ -122,7 +122,7 @@ onMounted(async () => { await loadCourses(); await loadProfile() })
 
       <section class="panel detail-panel">
         <div class="section-heading"><h2>学生明细</h2><span>{{ items.length }} 名学生</span></div>
-        <p class="sub">参与与完成依据真实学习事件计算；测验本周暂缓，不编造成绩。</p>
+        <p class="sub">参与与完成依据真实学习事件计算；测验表现暂不在本页展示，不编造成绩。</p>
         <div class="table-scroll">
           <table v-if="items.length"><thead><tr><th>学生</th><th>已开始学习</th><th>有效时长（分钟）</th><th>完成必学项</th><th>个人进度</th><th>学习依据</th></tr></thead><tbody><tr v-for="i in items" :key="i.studentId"><td>{{ i.name }}<small class="student-id">{{ i.studentId }}</small></td><td>{{ i.started ? '是' : '否' }}</td><td>{{ minutes(i.studyDurationMs) }}</td><td>{{ i.completedRequiredItems ?? '—' }}/{{ i.requiredItemCount ?? '—' }}</td><td>{{ i.completion.ready ? pct(i.completion.value) : '不可计算' }}</td><td><details v-if="i.pendingItems.length"><summary>剩余 {{ i.pendingItems.length }} 项</summary><p v-for="p in i.pendingItems" :key="p.sectionId+':'+p.videoId">{{ p.sectionTitle }} · {{ p.title }}</p></details><router-link :to="`/teacher/students/${encodeURIComponent(i.studentId)}/portrait`">查看画像与证据</router-link></td></tr></tbody></table>
           <p v-else class="sub">暂无学生明细。配置课程名单并让学生从课程小节学习后生成。</p>

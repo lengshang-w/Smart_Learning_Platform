@@ -6,6 +6,7 @@ from backend.app.modules.teaching.service import TeachingService
 from backend.app.modules.teaching.gateway import CourseTeachingGateway
 from backend.app.modules.student.service import LearningService
 from backend.app.modules.student.models import SessionInput,EvidenceInput
+from watch_fixture import seed_watch
 
 
 class CourseProgressTests(unittest.TestCase):
@@ -29,7 +30,8 @@ class CourseProgressTests(unittest.TestCase):
 
     def complete(self, student, sid, key='done'):
         session=self.learning.start(student,SessionInput(requestKey=f'{key}-{sid}',videoId='demo-video-001',source='course',courseId=self.cid,chapterId=self.wid,sectionId=sid))
-        event=EvidenceInput(eventId=f'{student}-{sid}-{key}',sessionId=session['sessionId'],sequence=1,kind='complete',positionMs=0,offsetMs=0,activeRanges=[])
+        seq=seed_watch(self.db,session,f'watch-{student}-{sid}-{key}')
+        event=EvidenceInput(eventId=f'{student}-{sid}-{key}',sessionId=session['sessionId'],sequence=seq,kind='complete',positionMs=0,offsetMs=0,activeRanges=[])
         self.learning.record(student,event)
         self.learning.record(student,event)
 
@@ -53,7 +55,8 @@ class CourseProgressTests(unittest.TestCase):
         self.complete('s3',self.sids[0])
         value=self.learning.course_progress(self.cid)
         self.assertTrue(value['averageDurationMs']['ready'])
-        self.assertEqual(value['averageDurationMs']['value'],0)
+        # Two watched sections for two students, one section for s3: (100000+100000+50000+0)/4.
+        self.assertEqual(value['averageDurationMs']['value'],62500)
         self.assertEqual(len(value['chapters']),1)
         chapter=value['chapters'][0]
         self.assertEqual(chapter['chapterId'],self.wid)

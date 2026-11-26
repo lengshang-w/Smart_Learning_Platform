@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createLearningRecorder } from '../src/modules/student/learning/recorder.js'
 
-function fixture({ stored = new Map(), resume = 5000, clockReadIncrement = 0, startDelayMs = 0 } = {}) {
+function fixture({ stored = new Map(), resume = 5000, clockReadIncrement = 0, startDelayMs = 0, acknowledge = () => ({ accepted: true }) } = {}) {
   let time = 0, hidden = false, owner = 'student-1', failed = false, nextId = 0
   const calls = [], accepted = [], states = []
   const video = { currentTime: 5, paused: true, readyState: 4, seeking: false, playbackRate: 1, pause() { this.paused = true } }
@@ -11,7 +11,7 @@ function fixture({ stored = new Map(), resume = 5000, clockReadIncrement = 0, st
     calls.push({ path, body: structuredClone(body) })
     if (path.endsWith('learning-sessions')) { time += startDelayMs; return { tracking: true, sessionId: 'session-1', lastSequence: 0, lastOffsetMs: 0, source: 'direct', progress: { positionMs: resume, completed: true }, completed: false } }
     if (failed) throw new Error('offline')
-    accepted.push(structuredClone(body)); return { accepted: true }
+    accepted.push(structuredClone(body)); return acknowledge(body)
   }
   const recorder = createLearningRecorder({ getVideo: () => video, getOwner: () => owner, storage, request,
     now: () => { time += clockReadIncrement; return time }, hidden: () => hidden, uuid: () => `id-${++nextId}`, onState: s => states.push(s) })
@@ -111,6 +111,27 @@ test('ended only saves a checkpoint; completion needs explicit action and carrie
   assert.equal(f.accepted.at(-1).kind, 'complete'); assert.deepEqual(f.accepted.at(-1).activeRanges, [])
   assert.equal(f.recorder.state.completed, true)
 })
+test('an early completion acknowledgement leaves playback and later completion available', async () => {
+  let watched = 0
+  const f = fixture({ acknowledge(packet) {
+    watched += packet.activeRanges.reduce((sum, range) => sum + range.endOffsetMs - range.startOffsetMs, 0)
+    if (packet.kind !== 'complete') return { accepted: true }
+    return { accepted: true, completed: watched >= 48000, completionMessage: '请继续观看' }
+  } })
+  await f.prepare(); f.play()
+  f.recorder.complete(); await f.settle()
+  assert.equal(f.recorder.state.completed, false)
+  assert.equal(f.recorder.state.pending, 0)
+  assert.equal(f.recorder.state.completionNotice, '请继续观看')
+  for (let i = 1; i <= 48; i++) f.step(1000, 5 + i)
+  await f.settle()
+  f.recorder.complete(); await f.settle()
+  assert.equal(watched, 48000)
+  assert.equal(f.recorder.state.completed, true)
+  assert.equal(f.recorder.state.completionNotice, '')
+  assert.deepEqual(f.accepted.map(p => p.sequence), f.accepted.map((_, i) => i + 1))
+})
+
 test('logout/account change prevents sending another student pending queue', async () => {
   const f = fixture(); await f.prepare(); f.fail(true); f.play(); f.step(1000, 6); f.recorder.stop(); await f.settle()
   const previous = f.calls.length

@@ -18,6 +18,7 @@ from test_teaching import seed_video
 from backend.app.modules.teaching.models import SectionInput, QuizItemInput
 from backend.app.modules.teaching.gateway import CourseTeachingGateway
 from backend.app.modules.student.stage_goals import StageGoalInput
+from watch_fixture import seed_watch
 
 
 class QuizPathwayTests(unittest.TestCase):
@@ -53,8 +54,21 @@ class QuizPathwayTests(unittest.TestCase):
                           {**original(v), 'duration_ms': 60000, 'video_title': v, 'understanding_revision': 1}):
             session = self.learning.start('demo-student', SessionInput(requestKey='finish-'+video,
                 videoId=video, source='course', courseId=self.cid, chapterId=chapter, sectionId=self.sid))
+            seq = seed_watch(self.db, session, 'watch-finish-' + video)
             self.learning.record('demo-student', EvidenceInput(eventId='finish-'+video, sessionId=session['sessionId'],
-                sequence=1, kind='complete', offsetMs=0, positionMs=60000, activeRanges=[]))
+                sequence=seq, kind='complete', offsetMs=0, positionMs=60000, activeRanges=[]))
+
+    def test_path_reads_legacy_submitted_snapshot_without_section_title(self):
+        attempt = self.start('legacy')
+        with self.db.transaction() as c:
+            c.execute('DROP TRIGGER quiz_snapshot_immutable')
+            c.execute("UPDATE quiz_attempts SET paper_snapshot_json=json_remove(paper_snapshot_json,'$.sectionTitle') "
+                      'WHERE attempt_id=?', (attempt['attemptId'],))
+        self.student.write('demo-student', attempt['attemptId'], self.payload(), True)
+        report = self.report()
+        self.assertEqual(report['tests'][0]['attemptId'], attempt['attemptId'])
+        self.assertEqual(report['points'][0]['evidence'][0]['sectionTitle'], attempt['paper']['sectionTitle'])
+        self.assertEqual(self.path.current('demo-student')['budgetMinutes'],120)
 
     def test_section_unlock_and_frozen_attempt_survive_added_video(self):
         self.learning.teaching = CourseTeachingGateway(self.teaching)
@@ -73,8 +87,9 @@ class QuizPathwayTests(unittest.TestCase):
         def finish(section, key):
             session = self.learning.start('demo-student', SessionInput(requestKey=key,
                 videoId='gate-a', source='course', courseId=self.cid, chapterId=chapter, sectionId=section))
+            seq = seed_watch(self.db, session, 'watch-' + key)
             self.learning.record('demo-student', EvidenceInput(eventId=key, sessionId=session['sessionId'],
-                sequence=1, kind='complete', offsetMs=0, positionMs=60000, activeRanges=[]))
+                sequence=seq, kind='complete', offsetMs=0, positionMs=60000, activeRanges=[]))
 
         finish(other, 'wrong-section')
         self.assertFalse(self.student.catalog('demo-student', self.cid)['items'][0]['ready'])
@@ -186,8 +201,9 @@ class QuizPathwayTests(unittest.TestCase):
         def finish(section, video):
             session = self.learning.start('demo-student', SessionInput(requestKey=video,
                 videoId=video, source='course', courseId=self.cid, chapterId=chapter, sectionId=section))
+            seq = seed_watch(self.db, session, 'watch-' + video)
             self.learning.record('demo-student', EvidenceInput(eventId=video, sessionId=session['sessionId'],
-                sequence=1, kind='complete', offsetMs=0, positionMs=60000, activeRanges=[]))
+                sequence=seq, kind='complete', offsetMs=0, positionMs=60000, activeRanges=[]))
 
         finish(self.sid, 'a-first')
         midway = plan()

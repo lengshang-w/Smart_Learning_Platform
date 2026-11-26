@@ -12,6 +12,7 @@ from backend.app.core.config import Settings
 from backend.app.core.database import Database, MIGRATIONS_PATH
 from backend.app.modules.student.enrollment import EnrollmentService
 from backend.app.modules.student.models import EvidenceInput
+from watch_fixture import seed_watch
 from backend.tools.migrate_a import audit,verify
 import test_student_enrollment as fixtures
 
@@ -63,7 +64,8 @@ class MemberLifecycleTests(unittest.TestCase):
             self.login(c,'student')
             body=dict(requestKey='before-exit',videoId='demo-video-001',source='course',courseId=self.cid,chapterId=self.week,sectionId=self.sid)
             session=c.post('/api/student/learning-sessions',json=body).json()
-            event=dict(eventId='member-complete',sessionId=session['sessionId'],sequence=1,kind='complete',offsetMs=0,positionMs=0,activeRanges=[])
+            seq=seed_watch(self.db,session,'watch-member')
+            event=dict(eventId='member-complete',sessionId=session['sessionId'],sequence=seq,kind='complete',offsetMs=0,positionMs=0,activeRanges=[])
             self.assertEqual(c.post('/api/evidence',json=event).status_code,202)
             own=c.get('/api/student/student-twin').json()
             self.assertEqual(c.post(f'/api/student/courses/{self.cid}/leave',json={'revision':member['revision']}).status_code,200)
@@ -91,7 +93,7 @@ class MemberLifecycleTests(unittest.TestCase):
             removed=c.post(f'/api/teacher/courses/{self.cid}/members/demo-student/remove',json={'revision':restored['revision']})
             self.assertEqual(removed.status_code,200);self.assertEqual(removed.json()['status'],'removed')
             self.assertEqual(c.post(f'/api/teacher/courses/{self.cid}/members/demo-student/remove',json={'revision':restored['revision']}).status_code,200)
-            with self.db.connection() as db:self.assertEqual(db.execute('SELECT count(*) FROM learning_events').fetchone()[0],1)
+            with self.db.connection() as db:self.assertEqual(db.execute('SELECT count(*) FROM learning_events').fetchone()[0],2)
 
     def test_old_approval_retry_does_not_reactivate_and_unpublished_leave_allowed(self):
         rid=self.enrollment.apply('demo-student',self.cid)['requestId']

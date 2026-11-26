@@ -7,6 +7,7 @@ from backend.app.modules.student.models import SessionInput, EvidenceInput
 from backend.app.modules.student.pathway import PathwayService
 from backend.app.modules.student.portrait_rules import TZ
 from backend.app.modules.teaching.gateway import CourseTeachingGateway
+from watch_fixture import seed_watch
 
 
 class PathExecutionTests(unittest.TestCase):
@@ -145,12 +146,13 @@ class PathExecutionTests(unittest.TestCase):
     def test_course_completion_keeps_today_task_for_manual_confirmation(self):
         plan=self.path.current('demo-student')
         session=self.start()
-        self.record(session,offset=0,position=0,seconds=0,kind='complete')
+        seq=seed_watch(self.db,session,'watch-execution')
+        self.record(session,offset=0,position=0,seconds=0,kind='complete',sequence=seq)
         after=self.path.current('demo-student')
         self.assertEqual(after['tasks'][0]['taskKey'],plan['tasks'][0]['taskKey'])
         self.assertTrue(after['tasks'][0]['courseCompleted'])
         self.assertFalse(after['tasks'][0]['checked'])
-        self.assertEqual(after['today']['effectiveMs'],0)
+        self.assertEqual(after['today']['effectiveMs'],50000)
 
     def test_knowledge_only_tasks_have_no_fake_time(self):
         from backend.tools.seed_assessment_demo import seed

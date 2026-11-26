@@ -29,7 +29,7 @@ def daily_budget(c, student, day):
     ready=all(d['coverageKnown'] for d in days)
     minutes=max(120,floor(average+.5))
     source='前三日平均有效时长' if average>120 else '每日120分钟保底'
-    evidence=dict(ruleVersion='habit-budget-v3',windowStart=start.date().isoformat(),windowEnd=(end-timedelta(days=1)).date().isoformat(),
+    evidence=dict(ruleVersion='habit-budget-v5',windowStart=start.date().isoformat(),windowEnd=(end-timedelta(days=1)).date().isoformat(),
         timeSources=['video', 'quiz_activity'], sampleDays=3,minimumSampleDays=3,averageMinutes=round(average,2),
         ready=ready,manualTargetMinutes=target,cappedByTarget=False,days=days,
         floorMinutes=120,observedDays=sum(d['effectiveMs']>0 for d in days),
