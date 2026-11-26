@@ -1,0 +1,18 @@
+{
+  "version": 2,
+  "knowledge_paragraphs": 492,
+  "knowledge_points": 50,
+  "pdfs": [
+    "1193fe1e-10e0-5f51-b56a-0cb545a1e9da.pdf",
+    "342e173b-51d2-4a06-afdf-ad746cf7844d.pdf",
+    "71c246ee-a62e-55cc-b1a3-6e2a066fa459.pdf",
+    "acecf418-8706-48e3-8419-97e80fb820bc.pdf",
+    "f2b63fb2-fc81-48af-b5e5-60b1312b6029.pdf"
+  ],
+  "built_pdfs": [
+    "f2b63fb2-fc81-48af-b5e5-60b1312b6029.pdf"
+  ],
+  "embedding": "knowledge_point_only",
+  "label_policy": "canonical-table-points-v1",
+  "updated_at": "2026-11-25T16:02:47.653875+00:00"
+}

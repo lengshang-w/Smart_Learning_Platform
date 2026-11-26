@@ -1,0 +1,15 @@
+{
+  "version": 2,
+  "pdf": "342e173b-51d2-4a06-afdf-ad746cf7844d.pdf",
+  "pdf_sha256": "80683d6ae26a0781c167ef0e306499eb7a1bc2075e6a17914ae2da3581c1c152",
+  "knowledge_path": "knowledge_base/knowledge.txt",
+  "built": true,
+  "knowledge_ids": [
+    "k_062fae2eb3e947ad",
+    "k_904dd9670856afdf",
+    "k_8c430c6338429de3"
+  ],
+  "label_policy": "canonical-table-points-v1",
+  "adopted_existing": false,
+  "completed_at": "2026-11-25T16:02:47.661370+00:00"
+}

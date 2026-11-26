@@ -1,14 +1,16 @@
-# config.py 含本地 API Key，不应提交。
-config.py
-models/
+# config.py, model files, knowledge data, PDFs and PDF state files are allowed.
+# Model weights use the repository's Git LFS configuration.
+
+# Regenerable caches and local diagnostics
 cache/
 __pycache__/
 tests/__pycache__/
 *.local.json
-knowledge_base/
 tmp/
 RAG.log
-*.pdf.knowledge.json
-# Platform PDF cache; original named reference PDFs remain tracked.
-????????-????-????-????-????????????.pdf
 .*.part
+
+# Keep the published knowledge base and its assets; exclude build workspaces.
+knowledge_base/.cache/
+knowledge_base/.updates/
+knowledge_base/backups/

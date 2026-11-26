@@ -1,0 +1,2257 @@
+{
+  "source": "f2b63fb2-fc81-48af-b5e5-60b1312b6029.pdf",
+  "chapters": [
+    {
+      "title": "8.1 线性变换的概念",
+      "level": 2,
+      "blocks": [
+        {
+          "type": "text",
+          "page": 1,
+          "content": "1 线性变换T使得每个向量ν变成 $T ( \\pmb { v } )$ ，线性需要 $T ( c v + d w ) = c T ( v ) + d T ( w )$注意 $T ( \\pmb { 0 } ) = \\pmb { 0 }$ ，所以 $T ( \\boldsymbol { v } ) = \\boldsymbol { v } + \\boldsymbol { u } _ { 0 }$ 不是线性。"
+        },
+        {
+          "type": "text",
+          "page": 1,
+          "content": "2 输入向量ν与输出 T(v)可以在 $\\mathbf { R } ^ { n }$ 或是矩阵空间或是函数空间。"
+        },
+        {
+          "type": "text",
+          "page": 1,
+          "content": "3 若A是 $m \\times n, \\quad T(x) = Ax$ 是从输入空间 $\\mathbf { R } ^ { n }$ 到输出空间的 $\\mathbf { R } ^ { m }$ 的线性。"
+        },
+        {
+          "type": "text",
+          "page": 1,
+          "content": "4 导数 $T ( f ) = d f / d x$ 是线性，积分 $T ^ { + } ( f ) = \\int _ { 0 } ^ { x } f ( t ) d t$ 是它的“伪逆”。"
+        },
+        {
+          "type": "text",
+          "page": 1,
+          "content": "5 两个线性变换的乘积 $S T$ 仍然是线性: $( S T ) ( { \\pmb v } ) = S ( T ( { \\pmb v } ) )$ C"
+        },
+        {
+          "type": "text",
+          "page": 1,
+          "content": "当一个矩阵A乘一个向量ν，矩阵把ν变换成另一个向量Av，输入ν输出 $T ( \\pmb { \\nu } )$ $= A \\pmb { \\nu } _ { \\circ }$ 变换T遵循函数的概念，输入一个数字x，输出 $f ( x )$ 。对于一个向量ν或是一个数字x，我们左乘矩阵或是计算函数。更深的目标是同时看到所有的向量ν，当我们把A乘上每个ν，我们在变换整个空间V。"
+        },
+        {
+          "type": "text",
+          "page": 1,
+          "content": "再次从矩阵A开始，它把ν变换成Av，把w变换成Aw，我们知道对于 $\\pmb { u } = \\pmb { v }$ +w会发生什么，毫无疑问是Au，它必须等于 $A { \\pmb v } + A { \\pmb w }$ 。矩阵乘法 $T ( \\pmb { v } ) = A \\pmb { v }$ 得到线性变换:"
+        },
+        {
+          "type": "text",
+          "page": 1,
+          "content": "个变换T指定一个输出 $T ( \\pmb { \\nu } )$ 给 Ⅴ中的每个向量ν。如果它满足下列对于所有ν与w的要求，则这个变换是线性:"
+        },
+        {
+          "type": "text",
+          "page": 1,
+          "content": "(a) $T ( \\pmb { v } + \\pmb { w } ) = T ( \\pmb { v } ) + T ( \\pmb { w } )   .$ (b) $T ( c v ) = c T ( v )$ ，对所有的c"
+        },
+        {
+          "type": "text",
+          "page": 2,
+          "content": "如果输入 $\\pmb { v } = \\pmb { 0 }$ ，输出必须是 $T ( \\pmb { v } ) = \\pmb { 0 }$ 。我们结合(a)与(b)得到一项要求:"
+        },
+        {
+          "type": "table",
+          "page": 2,
+          "caption": "",
+          "headers": [],
+          "rows": [
+            [
+              "线性变换",
+              "T(cν + dw) 必须等于 cT(v) + dT(w)"
+            ]
+          ],
+          "html": "<table><tr><td>线性变换</td><td>T(cν + dw) 必须等于 cT(v) + dT(w)</td></tr></table>"
+        },
+        {
+          "type": "text",
+          "page": 2,
+          "content": "我再次测试矩阵乘法的线性: $A(c\\boldsymbol{v} + d\\boldsymbol{w}) = cA\\boldsymbol{v} + dA\\boldsymbol{w}$ 成立。"
+        },
+        {
+          "type": "text",
+          "page": 2,
+          "content": "线性变换非常严格，假设T把 $\\pmb { u } _ { 0 }$ 加到每个向量，则 $T ( \\boldsymbol { v } ) = \\boldsymbol { v } + \\boldsymbol { u } _ { 0 }$ 且 $T ( \\boldsymbol { w } ) = \\boldsymbol { w } +$ $\\pmb { u } _ { 0 }   .$ 。这个不好，或至少它不是线性。把T应用在 $\\pmb { v } + \\pmb { w }$ 得到 $\\pmb { v } + \\pmb { w } + \\pmb { u } _ { 0 }$ ，这个与 $T ( \\pmb { \\nu } )$ $+ T ( \\pmb { w } )$ 不相同:"
+        },
+        {
+          "type": "formula",
+          "page": 2,
+          "latex": "平移不是线性  \\quad \\boldsymbol{v}+\\boldsymbol{w}+\\boldsymbol{u}_{0} 不是 T(\\boldsymbol{v})+T(\\boldsymbol{w})=(\\boldsymbol{v}+\\boldsymbol{u}_{0})+(\\boldsymbol{w}+\\boldsymbol{u}_{0})"
+        },
+        {
+          "type": "text",
+          "page": 2,
+          "content": "当 $\\pmb { u } _ { 0 } = \\pmb { 0 }$ 会是例外，变换简化成 $T ( { \\pmb v } ) = { \\pmb v } ,$ ，这是单位变换(没有改变，好像左乘单位矩阵)，这个当然是线性。在此情形下，输入空间V与输出空间W相同。"
+        },
+        {
+          "type": "text",
+          "page": 2,
+          "content": "线性加平移变换 $T ( v ) = A v + u _ { 0 }$ 称为“仿射 $( \\mathrm{affine} )$ ，直线维持直线，虽然T不是线性。段落10.6介绍电脑利用仿射变换处理图形。"
+        },
+        {
+          "type": "text",
+          "page": 2,
+          "content": "范例1 选择一个固定向量 $\\boldsymbol{a} = (1, 3, 4)$ ，令 $T ( \\pmb { \\nu } )$ 是点积 $\\pmb { a } \\cdot \\pmb { v } ;$"
+        },
+        {
+          "type": "formula",
+          "page": 2,
+          "latex": "\\boldsymbol{v} = (\\nu_1, \\nu_2, \\nu_3) \\quad  输出是  \\quad T(\\boldsymbol{v}) = \\boldsymbol{a} \\cdot \\boldsymbol{v} = \\nu_1 + 3\\nu_2 + 4\\nu_3"
+        },
+        {
+          "type": "text",
+          "page": 2,
+          "content": "点积是线性，输入ν来自三维空间，所以 $\\mathbf { V } = \\mathbf { R } ^ { 3 }$ ，输出只是个数字，所以输出空间是 $\\mathbf { W } = \\mathbf { R } ^ { 1 }$ 。我们是左乘行矩阵 $A = \\begin{bmatrix} 1 & 3 & 4 \\end{bmatrix}$ ，则 $T ( \\pmb { v } ) = A \\pmb { v } .$"
+        },
+        {
+          "type": "text",
+          "page": 2,
+          "content": "你将会精通辨识哪些变换是线性，如果变换包含平方或乘积或长度， ${ \\nu _ { 1 } } ^ { 2 }$ 或 $\\nu _ { 1 } \\nu _ { 2 }$或|| $\\mathbf { v } \\parallel ,$ ，则T不是线性。"
+        },
+        {
+          "type": "text",
+          "page": 2,
+          "content": "范例2 长度 $T ( { \\pmb v } ) = \\parallel { \\pmb v }$ 不是线性，线性的要求(a)是l $\\pmb { v } + \\pmb { w } \\parallel = \\parallel \\pmb { v } \\parallel + \\parallel \\pmb { w } \\parallel$ ，要求(b)是|| $c { \\pmb v } \\parallel = c \\parallel { \\pmb v } \\parallel$ ，两者都失败。"
+        },
+        {
+          "type": "text",
+          "page": 2,
+          "content": "不满足(a):三角形的边长满足不等式 $\\| \\; { \\pmb v } + { \\pmb w } \\; \\| < \\| \\; { \\pmb v } \\; \\| + \\| \\; { \\pmb w } \\; \\|$"
+        },
+        {
+          "type": "text",
+          "page": 2,
+          "content": "不满足(b):长度 $[ | | - { \\pmb v } | | = | | { \\pmb v } | ]$ |不是-‖ν∥，对于负数c，失败。"
+        },
+        {
+          "type": "text",
+          "page": 2,
+          "content": "范例 3 (旋转)Γ 是把每个向量旋转 $3 0 ^ { \\circ }$ 的变换，T的“定义域(domain)”是xy平面(所有的输入向量ν)，T的“值域 $( \\mathrm { r a n g e } ) ^ { \\prime \\prime }$ 也是 xy平面(所有旋转后的向量 $T ( \\pmb { v } ) )$ 1。我们没有用矩阵来描述T:把平面旋转 $3 0 ^ { \\circ }$"
+        },
+        {
+          "type": "text",
+          "page": 2,
+          "content": "旋转是线性吗？是的。我们可以旋转两个向量，以及把结果相加。旋转的总和 $T ( \\pmb { v } ) + T ( \\pmb { w } )$ 与总和的旋转 $T ( \\pmb { v } + \\pmb { w } )$ 相同。整个平面在这个线性变换中一起转动。"
+        }
+      ]
+    },
+    {
+      "title": "直线到直线，三角到三角，基底说明一切",
+      "level": 2,
+      "blocks": [
+        {
+          "type": "text",
+          "page": 3,
+          "content": "图8.1显示输入空间中从ν到w的直线，它也显示了输出空间中从T(v)到 $T ( \\pmb { w } )$ 的直线。线性告诉我们:输入直线的每个点映射到输出线，更多的是:等空间点映射到等空间点。中点 $\\pmb { u } = \\% \\pmb { v } + \\% \\pmb { w }$ 映射到中点 $T ( \\pmb { u } ) = \\gamma _ { 2 } T ( \\pmb { v } ) + \\gamma _ { 2 } T ( \\pmb { w } )$"
+        },
+        {
+          "type": "text",
+          "page": 3,
+          "content": "第二个图形提升了一个维度，现在我们有三个角点 $\\pmb { \\nu } _ { 1 } ,   \\pmb { \\nu } _ { 2 } ,   \\pmb { \\nu } _ { 3 }$ ，这些输入有三个输出 $T ( v _ { 1 } ) ,   T ( v _ { 2 } ) ,   T ( v _ { 3 } )$ 。输入三角形映射到输出三角形，等空间点仍然是等空间点(沿着边，在两个边之间)，中点 $\\boldsymbol{u} = \\% ( \\boldsymbol{v}_{1} + \\boldsymbol{v}_{2} + \\boldsymbol{v}_{3} )$ 映射到中点 $T ( \\boldsymbol { u } ) = \\% ( T ( \\boldsymbol { v } _ { 1 } ) + T ( \\boldsymbol { v } _ { 2 } )$ $+ T ( { \\pmb v } _ { 3 } ) )$ 0"
+        },
+        {
+          "type": "image",
+          "page": 3,
+          "path": "source/images/29eb5dc51d78_f51946a2ecb8f7cb.jpg",
+          "caption": "图8.1:直线到直线，等空间到等空间， $\\pmb { u } = \\pmb { 0 }$ 到 $T ( \\pmb { u } ) = \\pmb { 0 }$"
+        },
+        {
+          "type": "text",
+          "page": 3,
+          "content": "线性的规则延伸到三个向量或是n个向量:"
+        },
+        {
+          "type": "text",
+          "page": 3,
+          "content": "线性 $\\boldsymbol{u} = c_{1} \\boldsymbol{v}_{1} + c_{2} \\boldsymbol{v}_{2} + \\cdots + c_{n} \\boldsymbol{v}_{n}$ 必须变换到"
+        },
+        {
+          "type": "formula",
+          "page": 3,
+          "latex": "T ( { \\pmb u } ) = c _ { 1 } T ( { \\pmb v } _ { 1 } ) + c _ { 2 } T ( { \\pmb v } _ { 2 } ) + \\cdots + c _ { n } T ( { \\pmb v } _ { n } )\\tag{1}"
+        },
+        {
+          "type": "text",
+          "page": 3,
+          "content": "两个向量的规则开始三个向量的证明: $T ( c { \\pmb u } + d { \\pmb v } + e { \\pmb w } ) = T ( c { \\pmb u } ) + T ( d { \\pmb v } + e { \\pmb w } )$ ，同时对两侧使用线性规则，得到 $c T ( \\pmb { u } ) + d T ( \\pmb { v } ) + e T ( \\pmb { w } )$"
+        },
+        {
+          "type": "text",
+          "page": 3,
+          "content": "n-向量规则(1)得到线性变换最重要的事实:"
+        },
+        {
+          "type": "text",
+          "page": 3,
+          "content": "假设你知道一组基底的向量 $\\nu _ { 1 } , . . . , \\nu _ { n }$ 的变换 $T ( \\nu )$"
+        },
+        {
+          "type": "text",
+          "page": 3,
+          "content": "则你会知道在空间中的每个u的 $T ( u )$ o"
+        },
+        {
+          "type": "text",
+          "page": 3,
+          "content": "你看到理由:空间中的每个μ是基底向量 $\\pmb { v } _ { j }$ 的一个线性组合，线性告诉我们 $T ( \\pmb { u } )$是输出 $T ( \\boldsymbol { v } _ { j } )$ 的相同组合。"
+        }
+      ]
+    },
+    {
+      "title": "范例4 变换T取得输入的导数: $T ( u ) = d u / d x$",
+      "level": 2,
+      "blocks": [
+        {
+          "type": "text",
+          "page": 4,
+          "content": "你如何求得 $u = 6 - 4x + 3x^{2}$ 的导数？你从1,x与 $x ^ { 2 }$ 的导数开始，这些是基底向量。他们的导数是0,1,2x，然后你使用线性求出这些导数的任意组合:"
+        },
+        {
+          "type": "formula",
+          "page": 4,
+          "latex": "\\frac{du}{dx}=6(1的导数)-4(x的导数)+3(x^2的导数)=-4+6x"
+        },
+        {
+          "type": "text",
+          "page": 4,
+          "content": "所有的微积分都依靠线性！初级微积分有一些对于 $x ^ { n }$ 与 sin x 与 cos x 与 $e ^ { x }$ 的关键导数，然后应用线性到他们所有的组合。"
+        },
+        {
+          "type": "text",
+          "page": 4,
+          "content": "我会说微积分唯一比较特殊的规则是链条规则(chain rule)，产生链条函数$f ( g ( x ) )$ 的导数。"
+        },
+        {
+          "type": "text",
+          "page": 4,
+          "content": "$T ( u ) = d u / d x$ 的零空间。我们求解 $T ( u )   =   0$ 得到零空间，当μ是常数时它的导数是零，所以一维零空间是函数空间中的一条直线--这个特殊函数μ=1的所有倍数。"
+        },
+        {
+          "type": "text",
+          "page": 4,
+          "content": "$T ( u ) = d u / d x$ 的列空间。我们的例子中，输入空间包含所有的二次式 $a + b x + c x ^ { 2 }$输出(列空间)是所有的线性函数 $b + 2cx 。$ 。注意:“计数定理”仍然成立: $r + ( n -$ $r ) = \\pmb { n }$ o"
+        },
+        {
+          "type": "formula",
+          "page": 4,
+          "latex": "维度 ( 列空间 ) +  维度 ( 零空间 ) = 2 + 1 = 3 =  维度 ( 输入空间 )"
+        },
+        {
+          "type": "text",
+          "page": 4,
+          "content": "$d / d x$ 的矩阵为何？我不能离开导数而不提矩阵，我们有一个线性变换 $T = d / d x$我们知道T对基底函数做了什么:"
+        },
+        {
+          "type": "formula",
+          "page": 4,
+          "latex": "v_{1},v_{2},v_{3}=1,x,x^{2}\\quad\\frac{dv_{1}}{dx}=0\\quad\\frac{dv_{2}}{dx}=1=v_{1}\\quad\\frac{dv_{2}}{dx}=2x=2v_{2}\\tag{2}"
+        },
+        {
+          "type": "text",
+          "page": 4,
+          "content": "三维输入空间V(=二次式)变换到二维输出空间 W(=线性函数)，如果 $\\pmb { \\nu } _ { 1 } ,   \\pmb { \\nu } _ { 2 } ,   \\pmb { \\nu } _ { 3 }$ 是向量，我会知道这个矩阵。"
+        },
+        {
+          "type": "formula",
+          "page": 4,
+          "latex": "A = \\begin{bmatrix} 0 & 1 & 0 \\\\ 0 & 0 & 2 \\end{bmatrix} = \\frac{1}{2} \\quad T = \\frac{d}{dx}\\tag{3}"
+        },
+        {
+          "type": "text",
+          "page": 4,
+          "content": "线性变换du/dx 完美复制矩阵乘法 $A u$"
+        },
+        {
+          "type": "formula",
+          "page": 4,
+          "latex": "输入  \\boldsymbol{u} : a + bx + cx^{2} \\quad  乘法  A\\boldsymbol{u} = \\begin{bmatrix} 0 & 1 & 0 \\\\ 0 & 0 & 2 \\end{bmatrix} \\begin{bmatrix} a \\\\ b \\\\ c \\end{bmatrix} = \\begin{bmatrix} b \\\\ 2c \\end{bmatrix} \\quad  输出  \\frac{du}{dx} = b + 2cx"
+        },
+        {
+          "type": "text",
+          "page": 4,
+          "content": "从T到A的关联(我们会把每个变换关联到一个矩阵)与选择基底有关，输入基底$1 , x , x ^ { 2 }$ 与输出基底1, x。"
+        },
+        {
+          "type": "text",
+          "page": 4,
+          "content": "我们现在检视积分，他们产生导数的伪逆 $T ^ { + } !$ 当1的导数是0，我不能写成$T ^ { - 1 }$ ，也不能说“T的逆”。"
+        },
+        {
+          "type": "text",
+          "page": 5,
+          "content": "范例 5 积分 T+也是线性: $\\int_{0}^{x} (D + Ex)dx = Dx + \\frac{1}{2}Ex^{2}$"
+        },
+        {
+          "type": "text",
+          "page": 5,
+          "content": "现在输入基底是1,x，输出基底是 $1 , x , x ^ { 2 }$ ，T的矩阵A+是 $3 { \\times } 2$"
+        },
+        {
+          "type": "text",
+          "page": 5,
+          "content": "输入 ${ \\pmb v } \\colon D + E { \\pmb x }$ 乘法 $\\boldsymbol{A}^{+} \\boldsymbol{v} = \\begin{bmatrix} 0 & 0 \\\\ 1 & 0 \\\\ 0 & \\frac{1}{2} \\end{bmatrix} \\begin{bmatrix} D \\\\ E \\end{bmatrix} = \\begin{bmatrix} 0 \\\\ D \\\\ \\frac{1}{2} E \\end{bmatrix} \\quad \\stackrel{ 输出 }{\\boldsymbol{T}^{+}(\\boldsymbol{v})} = D\\boldsymbol{x} + \\frac{1}{2} E\\boldsymbol{x}^{2}$"
+        },
+        {
+          "type": "text",
+          "page": 5,
+          "content": "微积分基础定理告诉我们积分是微分的“伪逆”，对于线性代数来说，矩阵 $A ^ { + }$是矩阵A的伪逆矩阵:"
+        },
+        {
+          "type": "formula",
+          "page": 5,
+          "latex": "\\boldsymbol{A}^{+} \\boldsymbol{A} = \\begin{bmatrix} 0 & 0 \\\\ 1 & 0 \\\\ 0 & \\frac{1}{2} \\end{bmatrix} \\begin{bmatrix} 0 & 1 & 0 \\\\ 0 & 0 & 2 \\end{bmatrix} = \\begin{bmatrix} \\mathbf{0} & 0 & 0 \\\\ 0 & \\mathbf{1} & 0 \\\\ 0 & 0 & \\mathbf{1} \\end{bmatrix} \\quad  与  \\quad \\boldsymbol{A}\\boldsymbol{A}^{+} = \\begin{bmatrix} \\mathbf{1} & 0 \\\\ 0 & \\mathbf{1} \\end{bmatrix}\\tag{4}"
+        },
+        {
+          "type": "text",
+          "page": 5,
+          "content": "常数函数的导数是零，零在 $A ^ { + } A$ 的对角线，没有 $T   =   d / d x$ 的一维零空间，微积分就不再是微积分。"
+        }
+      ]
+    },
+    {
+      "title": "变换的例子(大多是线性)",
+      "level": 2,
+      "blocks": [
+        {
+          "type": "text",
+          "page": 5,
+          "content": "范例6 把每个三维向量投影在水平面z = 1 上，向量 $\\pmb { v } = ( x , y , z )$ 变换到 $T ( { \\pmb v } ) = ( x ,$ y,1)，这个变换不是线性。为什么不是？它甚至都没有把 $\\pmb { v } = \\pmb { 0 }$ 变换到 $T ( \\pmb { v } ) = \\pmb { 0 }$范例7 假设A是可逆矩阵，当然 $T ( \\boldsymbol { v } + \\boldsymbol { w } ) = A \\boldsymbol { v } + A \\boldsymbol { w } = T ( \\boldsymbol { v } ) + T ( \\boldsymbol { w } )$ 。另一个线性变换是左乘 $A ^ { - 1 }$ ，得到逆变换 $T ^ { - 1 }$ ，这个变换把每个向量 T(v)带回 v:"
+        },
+        {
+          "type": "formula",
+          "page": 5,
+          "latex": "T^{-1}(T(\\boldsymbol{v})) = \\boldsymbol{v} \\quad  适配矩阵乘法  \\quad A^{-1}(A\\boldsymbol{v}) = \\boldsymbol{v}"
+        },
+        {
+          "type": "text",
+          "page": 5,
+          "content": "若 $T ( \\pmb { v } ) = A \\pmb { v }$ 与 $S ( \\pmb { u } ) = B \\pmb { u }$ ，则乘积 $T ( S ( \\pmb { u } ) )$ 适配乘积 $A B \\pmb { u }$"
+        },
+        {
+          "type": "text",
+          "page": 5,
+          "content": "我们遇到一个不可避免的问题，从 $\\mathbf { V } = \\mathbf { R } ^ { n }$ 到 $\\mathbf { W } = \\mathbf { R } ^ { m }$ 所有的线性变换都可以利用矩阵达成吗？当一个线性Γ描述成:“旋转”或“投影”或“...”，一定存在矩阵A隐藏在T背后吗 $? \\quad T ( { \\pmb v } )$ 永远是 Av 吗？"
+        },
+        {
+          "type": "text",
+          "page": 5,
+          "content": "答案是“对的”。这是线性代数里面一种不从矩阵开始的方法，我们仍然在结束的时候用到矩阵--在我们选择了输入基底与输出基底之后。"
+        },
+        {
+          "type": "text",
+          "page": 5,
+          "content": "注解 变换有自己的语言。对于矩阵，列空间包含所有的输出Av，零空间包含所有使得 $A { \\pmb v } = { \\pmb 0 }$ 的输入。这些语言翻译后变成:“值域 $\\left( \\mathbf{r} \\mathbf{a} \\mathbf{n} \\mathbf{g} \\mathbf{e} \\right)^{\\prime \\prime}$ 与“核 $\\left( ( k e r n e l ) \\right)$ :"
+        },
+        {
+          "type": "text",
+          "page": 5,
+          "content": "T的值域 = 所有输出 T(v)的集合，值域对应到列空间。"
+        },
+        {
+          "type": "text",
+          "page": 5,
+          "content": "T的核 = 所有使得 $T ( \\pmb { v } ) = \\pmb { 0 }$ 的输入的集合，核对应到零空间。"
+        },
+        {
+          "type": "text",
+          "page": 5,
+          "content": "值域在输出空间W中，核在输入空间V中。当Γ是左乘一个矩阵， $T ( \\pmb { v } ) = A \\pmb { v } ,$则值域是列空间以及核是零空间。"
+        },
+        {
+          "type": "text",
+          "page": 6,
+          "content": "了解一个变换要比定义它有趣多了，当一个2×2矩阵A乘所有 $\\mathbf { R } ^ { 2 }$ 的向量，我们可以看出它是如何动作。从一个有11个端点的“房子”开始，我们变换11的向量ν到11个向量Av， $\\pmb { v } ^ { \\flat } \\mathbf { S }$ 之间的直线变成变换后向量Av之间的直线。(从房子到房子的变换是线性！）应用A至一间标准房子得到一间新房子--可能拉伸或旋转或其他不适合居住的动作。"
+        },
+        {
+          "type": "text",
+          "page": 6,
+          "content": "本书这个部分是视觉化的，不是理论的，我们会展示四间房子以及产生他们的矩阵。H的列是第一间房子的11个角，(H是2×12，所以问题25的plot2d会关联第11个与第1个角。)A乘房子矩阵H的11个点得到其他房子的角AH。"
+        },
+        {
+          "type": "image",
+          "page": 6,
+          "path": "source/images/29eb5dc51d78_b1ad0255cbf1cc1f.jpg",
+          "caption": "图8.2:一间房子的线性变换，利用 $\\mathrm { p l o t 2 d ( A ^ { * }   H ) }$ 作图。"
+        }
+      ]
+    },
+    {
+      "title": "主要观念的复习",
+      "level": 2,
+      "blocks": [
+        {
+          "type": "text",
+          "page": 6,
+          "content": "1. 变换 T把输入空间的每个ν带到输出空间的 T(v)。"
+        },
+        {
+          "type": "text",
+          "page": 6,
+          "content": "2. 若 $T \\left( \\boldsymbol { v } + \\boldsymbol { w } \\right) = T ( \\boldsymbol { v } ) + T ( \\boldsymbol { w } )$ 且 $T ( c v ) = c T ( v )$ ，则T是线性:直线到直线。"
+        },
+        {
+          "type": "text",
+          "page": 6,
+          "content": "3. 组合到组合: $T(c_1v_1 + \\ldots + c_nv_n) = c_1T(v_1) + \\ldots + c_nT(v_n).$"
+        },
+        {
+          "type": "text",
+          "page": 6,
+          "content": "4. T = 导数与 $T ^ { + } =$ 积分是线性，从 $\\mathbf { R } ^ { m }$ 到 $\\mathbf { R } ^ { n }$ 的 $T ( \\pmb { v } ) = A \\pmb { v }$ 也是线性。"
+        }
+      ]
+    },
+    {
+      "title": "已解范例",
+      "level": 2,
+      "blocks": [
+        {
+          "type": "text",
+          "page": 7,
+          "content": "8.1A 消元矩阵 $\\begin{bmatrix} 1 & 0 \\\\ 1 & 1 \\end{bmatrix}   产$ 生一个剪切(shearing)变换，从(x,y)到 $T ( x , y ) = ( x , x + y )$如果填满一个方形，画出变换之后的方形。"
+        },
+        {
+          "type": "text",
+          "page": 7,
+          "content": "解 在 x 轴的点(1, 0)与(2, 0)被 T变换到 $4 5 ^ { \\circ }$ 直线上的(1,1)与(2,2)，在y轴的点不会移动: $T ( 0 , y ) = ( 0 , y )$ =特征向量(λ= 1)。"
+        },
+        {
+          "type": "text",
+          "page": 7,
+          "content": "垂直线往上斜这是剪切平面变成平行四边形"
+        },
+        {
+          "type": "image",
+          "page": 7,
+          "path": "source/images/29eb5dc51d78_efdc11a84aaaafda.jpg",
+          "caption": ""
+        },
+        {
+          "type": "image",
+          "page": 7,
+          "path": "source/images/29eb5dc51d78_23bb88e408eeb672.jpg",
+          "caption": ""
+        },
+        {
+          "type": "text",
+          "page": 7,
+          "content": "8.1B 若输出空间的每个 b 来自输入空间中唯一的 x: T(x) = b 永远只有一个解，则非线性变换T是可逆。下列哪些变换(对于实数x)是可逆， $T ^ { - 1 }$ 为何？没有线性的变换，就算是 $T _ { 3 }$ 也不是。当你求解 $T ( { \\pmb x } ) = { \\pmb b }$ ，你是在逆反T。"
+        },
+        {
+          "type": "formula",
+          "page": 7,
+          "latex": "T _ { 1 } ( x ) = x ^ { 2 } \\quad T _ { 2 } ( x ) = x ^ { 3 } \\quad T _ { 3 } ( x ) = x + 9 \\quad T _ { 4 } ( x ) = e ^ { x } \\quad T _ { 5 } ( x ) = 1 / x , \\quad x \\neq 0"
+        },
+        {
+          "type": "text",
+          "page": 7,
+          "content": "解 $T _ { 1 }$ 不可逆: $x ^ { 2 }   = 1$ 有两个解且 $x ^ { 2 }   =   - 1$ 无解。"
+        },
+        {
+          "type": "text",
+          "page": 7,
+          "content": "$T _ { 4 }$ 不可逆，因为 $e ^ { x }   =   - 1$ 无解。(如果输出空间变成正数 $b ^ { \\flat } \\mathbf { s }$ ，则 $e ^ { x }   =   b$ 的逆反是 $x = \\ln b  。  )$"
+        },
+        {
+          "type": "text",
+          "page": 7,
+          "content": "注意 $T _ { 5 } ^ { ~ 2 }   =$ 单位。但是 ${T_{3}}^{2}(x) = x + 18, \\quad {T_{3}}^{2}(x)$ 与 ${ T _ { 4 } } ^ { 2 } ( x )$ 为何？$T _ { 2 } ,   T _ { 3 } ,   T _ { 5 }$ 可逆: $x^{3}=b,\\ x+9=b,\\ 1/x=b$ 只有一个解 $x ?$"
+        },
+        {
+          "type": "formula",
+          "page": 7,
+          "latex": "x = { T _ { 2 } } ^ { - 1 } ( b ) = x ^ { 1 / 3 } \\qquad x = { T _ { 3 } } ^ { - 1 } ( b ) = b - 9 \\qquad x = { T _ { 5 } } ^ { - 1 } ( b ) = 1 / b"
+        }
+      ]
+    },
+    {
+      "title": "问题集8.1",
+      "level": 2,
+      "blocks": [
+        {
+          "type": "text",
+          "page": 7,
+          "content": "1 一个线性变换必须保持零向量固定:T(0)=0。选择w=\\_，从 $T \\left( \\boldsymbol { v } + \\boldsymbol { w } \\right) = T \\left( \\boldsymbol { v } \\right)$ + T(w)证明 T(0) = 0(完成证明)。也选择 ν =，从 $T ( c v ) = c T ( v )$ 证明。"
+        },
+        {
+          "type": "text",
+          "page": 7,
+          "content": "2 要求(b)得到 $T ( c v ) = c T ( v )$ 以及 $T ( d w ) = d T ( d w )$ ，利用加法，要求(a)得到 T( )= ()。 $T(c\\boldsymbol{v} + dw + e\\boldsymbol{u}) = ?$"
+        },
+        {
+          "type": "text",
+          "page": 7,
+          "content": "3 下列哪些变换不是线性？输入是 $\\boldsymbol { v } = ( v _ { 1 } , v _ { 2 } ) ;$ (a) $T ( v ) = ( v _ { 2 } , v _ { 1 } )$ (b) $T ( v ) = ( v _ { 1 } , v _ { 1 } )$ (c) $T ( v ) = ( 0 , v _ { 1 } )$ (d) $T ( v ) = ( 0 , 1 )$ (e) $T ( v ) = v _ { 1 } - v _ { 2 }$ (f) $T ( \\pmb { v } ) = \\nu _ { 1 } \\nu _ { 2 }$"
+        },
+        {
+          "type": "text",
+          "page": 8,
+          "content": "4 如果 S与 T是线性变换，T(S(v))是线性还是二次式？"
+        },
+        {
+          "type": "text",
+          "page": 8,
+          "content": "(a) (特殊案例) 若 S(v) = ν 且 T(v) = ν，则 T(S(vν)) = ν 或 $\\nu ^ { 2 } ?$"
+        },
+        {
+          "type": "text",
+          "page": 8,
+          "content": "(b)（一般案例) $S ( \\pmb { v } _ { 1 } + \\pmb { v } _ { 2 } ) = S ( \\pmb { v } _ { 1 } ) + S ( \\pmb { v } _ { 2 } )$ 且 $T ( \\pmb { v } _ { 1 } + \\pmb { v } _ { 2 } ) = T ( \\pmb { v } _ { 1 } ) + T ( \\pmb { v } _ { 2 } )$ 组合成$T ( S ( { \\pmb v } _ { 1 } + { \\pmb v } _ { 2 } ) ) = T ( { \\underline { { \\phantom { S ( { \\pmb v } _ { 1 } + { \\pmb v } _ { 2 } ) } } } } ) = { \\underline { { \\phantom { S ( { \\pmb v } _ { 1 } + { \\pmb v } _ { 2 } ) } } } } + { \\underline { { \\phantom { S ( { \\pmb v } _ { 1 } + { \\pmb v } _ { 2 } ) } } } } .$"
+        },
+        {
+          "type": "text",
+          "page": 8,
+          "content": "5 假设除了 T(0, v2) = (0, 0)之外 T(v) = ν，证明这个变换满足 $T ( c v ) = c T ( v )$ ，但是不满足 $T \\left( \\boldsymbol { v } + \\boldsymbol { w } \\right) = T ( \\boldsymbol { v } ) + T ( \\boldsymbol { w } )$ C"
+        },
+        {
+          "type": "text",
+          "page": 8,
+          "content": "6 下列哪些变换满足 $T \\left( \\boldsymbol { v } + \\boldsymbol { w } \\right) = T ( \\boldsymbol { v } ) + T ( \\boldsymbol { w } ) ?$ 哪些变换满足 $T(c v) = c T(v)$ (a) $T ( \\boldsymbol { v } ) = \\boldsymbol { v } / | | \\boldsymbol { v } | |$ (b) $T(v) = v_1 + v_2 + v_3$ (c) $T(v) = (v_1, 2v_2, 3v_3)$ (d) T(ν) = ν 的最大分量"
+        },
+        {
+          "type": "text",
+          "page": 8,
+          "content": "7 对下列 $\\mathbf { V } = \\mathbf { R } ^ { 2 }$ 到 $\\mathbf { W } = \\mathbf { R } ^ { 2 }$ 的变换，求出 T(T(vν))。证明当 T(v)是线性，则 T(T(v)也是线性。(a) T(ν) = −ν (b) $T(v) = v + (1,1)$ (c) T(v) = 90°旋转 = (−ν2, v1) (d) $T(v) = \\frac{V_2(v_1 + v_2, v_1 + v_2)}{V_2(v_1 + v_2, v_1 + v_2)}$"
+        },
+        {
+          "type": "text",
+          "page": 8,
+          "content": "8 求出 T的值域与核(如同列空间与零空间): (a) $T ( v _ { 1 } , v _ { 2 } ) = ( v _ { 1 } - v _ { 2 } , 0 )$ (b) $T(v_{1},v_{2},v_{3}) = (v_{1},v_{2})$ (c) $T ( v _ { 1 } , v _ { 2 } ) = ( 0 , 0 )$ (d) $T ( v _ { 1 } , v _ { 2 } ) = ( v _ { 1 } , v _ { 1 } )$"
+        },
+        {
+          "type": "text",
+          "page": 8,
+          "content": "9“循环”变换T的定义是 $T(v_{1}, v_{2}, v_{3}) = (v_{2}, v_{3}, v_{1}), T(T(v)) = ? T^{3}(v) = ? T^{100}(v) = ?$对ν使用T一百次。"
+        },
+        {
+          "type": "text",
+          "page": 8,
+          "content": "10 当线性变换的值域是全部的 W且核只有ν = 0时，从 V到 W的线性变换转存在从 W到 V的逆变换，则对于每一个 W 中的 w，T(v)= w有一个解ν。为什么下列的T不可逆？"
+        },
+        {
+          "type": "text",
+          "page": 8,
+          "content": "(a) T(v1, v2) = (ν2, v2) W = R2"
+        },
+        {
+          "type": "text",
+          "page": 8,
+          "content": "(b) $T ( \\nu _ { 1 } , \\nu _ { 2 } ) = ( \\nu _ { 1 } , \\nu _ { 2 } , \\nu _ { 1 } + \\nu _ { 2 } ) \\qquad \\mathbf { W } = \\mathbf { R } ^ { 3 }$"
+        },
+        {
+          "type": "text",
+          "page": 8,
+          "content": "(c) $T ( v _ { 1 } , v _ { 2 } ) = v _ { 1 }$ W = R1"
+        },
+        {
+          "type": "text",
+          "page": 8,
+          "content": "11 如果 T(v) = Aν 且 A 是 m×n，则 T是“左乘 $A ^ { \\prime \\prime }$"
+        },
+        {
+          "type": "text",
+          "page": 8,
+          "content": "(a) 输入与输出空间 V与 W为何？"
+        },
+        {
+          "type": "text",
+          "page": 8,
+          "content": "(b) T 的值域 = A 的列空间 = ？"
+        },
+        {
+          "type": "text",
+          "page": 8,
+          "content": "(c) T 的核 = A 的零空间 = ?"
+        },
+        {
+          "type": "text",
+          "page": 9,
+          "content": "12 假设线性变换 T把(1, 1)转到(2, 2)以及把(2, 0)转到(0, 0)，求 T(v): (a) $\\pmb { v }   =   ( 2 , 2 )$ (b) $\\pmb { v }   =   ( 3 ,   1 )$ (c) $\\pmb { v }   =   ( - 1 ,   1 )$ (d) ${ \\pmb v }   =   ( a ,   b )$"
+        }
+      ]
+    },
+    {
+      "title": "问题13-19会困难一些，输入空间包含所有的2×2矩阵M。",
+      "level": 2,
+      "blocks": [
+        {
+          "type": "text",
+          "page": 9,
+          "content": "13 M 是任意 2×2 矩阵且 $\\boldsymbol{A} = \\begin{bmatrix} 1 & 2 \\\\ 3 & 4 \\end{bmatrix}$ ，变换T的定义是 $T ( M ) = A M .$ 。什么样的矩阵乘法证明T是线性。"
+        },
+        {
+          "type": "text",
+          "page": 9,
+          "content": "14 假设 $\\boldsymbol{A} = \\begin{bmatrix} 1 & 2 \\\\ 3 & 5 \\end{bmatrix}$ ，证明T的值域是整个矩阵空间V且核是零矩阵:"
+        },
+        {
+          "type": "text",
+          "page": 9,
+          "content": "(1) 若 $A M = 0$ 证明M必须是零矩阵。"
+        },
+        {
+          "type": "text",
+          "page": 9,
+          "content": "(2) 对于任意 2×2 矩阵B，求出一个 $A M = B$ 的解。"
+        },
+        {
+          "type": "text",
+          "page": 9,
+          "content": "15 假设 $\\textbf { \\textit { A } } = \\begin{bmatrix} 1 & 2 \\\\ 3 & 6 \\end{bmatrix}$ ，证明单位矩阵I不在T的值域中。求出一个非零矩阵M使得 $T ( M ) = A M$ 是零。"
+        },
+        {
+          "type": "text",
+          "page": 9,
+          "content": "16 假设T把每个2×2矩阵M转置，尝试找出一个矩阵A使得 $AM = M^{\\mathrm{T}}$ ，证明没有矩阵A做得到。给教授:这个线性变换不是来自一个矩阵？这个矩阵应该是 4×4！"
+        },
+        {
+          "type": "text",
+          "page": 9,
+          "content": "17 把每个2×2矩阵转置的变换Γ肯定是线性，下列哪些额外的性质是正确的？"
+        },
+        {
+          "type": "text",
+          "page": 9,
+          "content": "(a) $T ^ { 2 }$ 是单位变换。"
+        },
+        {
+          "type": "text",
+          "page": 9,
+          "content": "(b) T的核是零矩阵。"
+        },
+        {
+          "type": "text",
+          "page": 9,
+          "content": "(c) 每个 2×2 矩阵在 Γ的值域中。"
+        },
+        {
+          "type": "text",
+          "page": 9,
+          "content": "(d) $T ( M ) = - M$ 是不可能。"
+        },
+        {
+          "type": "text",
+          "page": 9,
+          "content": "18 假设 $T ( M ) = \\begin{bmatrix} 1 & 0 \\\\ 0 & 0 \\end{bmatrix} \\begin{bmatrix} M \\end{bmatrix} \\begin{bmatrix} 0 & 0 \\\\ 0 & 1 \\end{bmatrix}$ ，求出一个矩阵使得 $T ( M )   \\neq   0$ 。描述所有使得$T ( M ) = 0$ 的矩阵(核)以及所有的输出矩阵 T(M)(值域)。"
+        },
+        {
+          "type": "text",
+          "page": 9,
+          "content": "19 如果A 与 B 可逆且 $T ( M ) = A M B$ ，求出()M（)形式的 $T ^ { - 1 } ( M )$"
+        }
+      ]
+    },
+    {
+      "title": "问题20-26有关房子变换，输出是 $T ( H ) = A H .$",
+      "level": 2,
+      "blocks": [
+        {
+          "type": "text",
+          "page": 9,
+          "content": "20 你如何从 T(房子)的图形分辨A 是"
+        },
+        {
+          "type": "text",
+          "page": 9,
+          "content": "(a) 对角矩阵？"
+        },
+        {
+          "type": "text",
+          "page": 9,
+          "content": "(b) 秩1矩阵？"
+        },
+        {
+          "type": "text",
+          "page": 9,
+          "content": "(c) 下三角矩阵？"
+        },
+        {
+          "type": "text",
+          "page": 9,
+          "content": "21 对于下列矩阵画出 T(房子)的图形:"
+        },
+        {
+          "type": "formula",
+          "page": 9,
+          "latex": "D = \\begin{bmatrix} 2 & 0 \\\\ 0 & 1 \\end{bmatrix} \\quad  与  \\quad A = \\begin{bmatrix} .7 & .7 \\\\ .3 & .3 \\end{bmatrix} \\quad  与  \\quad U = \\begin{bmatrix} 1 & 1 \\\\ 0 & 1 \\end{bmatrix}"
+        },
+        {
+          "type": "text",
+          "page": 10,
+          "content": "22 $\\boldsymbol{A} = \\begin{bmatrix} a & b \\\\ c & d \\end{bmatrix}$ 在什么条件下使得T(房子)会"
+        },
+        {
+          "type": "text",
+          "page": 10,
+          "content": "(a) 坐直朝上？"
+        },
+        {
+          "type": "text",
+          "page": 10,
+          "content": "(b) 所有方向都扩大3倍？"
+        },
+        {
+          "type": "text",
+          "page": 10,
+          "content": "(c) 不改变形状的旋转？"
+        },
+        {
+          "type": "text",
+          "page": 10,
+          "content": "23当 $T(v) = -v + (1, 0)$ ，描述T(房子)，这个T是“仿射”。"
+        },
+        {
+          "type": "text",
+          "page": 10,
+          "content": "24 改变房子矩阵H多出一个烟囱。"
+        },
+        {
+          "type": "text",
+          "page": 10,
+          "content": "25 标准房子可以用plot2d(H)来画图，o代表圆，-代表线:"
+        },
+        {
+          "type": "text",
+          "page": 10,
+          "content": "x = H(1, :)′ ; y = H(2, :)';\naxis([-1010-10 10]), axis(‘square')【原文错误，少了空格】\nplot(x, y, ′o', x, y, ′-′);"
+        },
+        {
+          "type": "text",
+          "page": 10,
+          "content": "测试 $\\mathrm { p l o t 2 d ( A ^ { * * } H ) }$ 与 $\\mathrm { { \\mathfrak { p } } l o t 2 d ( A ^ { \\circ } { } ^ { * } A ^ { * } H ) }$ ，房子是图8.1的矩阵。"
+        },
+        {
+          "type": "text",
+          "page": 10,
+          "content": "26 对下列矩阵A，不用电脑画出房子 $\\mathrm { A ^ { * } H }$ 的图形:"
+        },
+        {
+          "type": "text",
+          "page": 10,
+          "content": "[0 0.1] [0.5 0.5]] [05 05 与 [1 0]"
+        },
+        {
+          "type": "text",
+          "page": 10,
+          "content": "27 这个代码建立一个θ分成50个角度的向量，它画出单位圆然后画出 T(圆)=椭圆，T(v)= Aν把圆变换成椭圆。"
+        },
+        {
+          "type": "text",
+          "page": 10,
+          "content": "A = [2 1;1 2] %你可以改变 A\ntheta = [0:2 * pi/50:2 * pi];\ncircle = [cos(theta); sin(theta)];\nellipse = A * circle;\naxis([-4 4 -44]); axis('square')\nplot(circle(1,:), circle(2,:), ellipse(1,:), ellipse(2,:))"
+        },
+        {
+          "type": "text",
+          "page": 10,
+          "content": "28 把问题27的圆加上两个眼睛以及一个微笑，(如果一个眼睛深色另一个就用浅色，当脸横跨y轴产生反射时，你才能分辨。）左乘矩阵A得到新的脸。"
+        },
+        {
+          "type": "text",
+          "page": 10,
+          "content": "29 什么样的条件 $\\det A = ad - bc$ ，可以确保输出房子AH会"
+        },
+        {
+          "type": "text",
+          "page": 10,
+          "content": "(a) 挤压成一条线?"
+        },
+        {
+          "type": "text",
+          "page": 10,
+          "content": "(b) 顺时针方向保持它的端点(不是反射)?"
+        },
+        {
+          "type": "text",
+          "page": 10,
+          "content": "(a) 与原始房子有相同的面积？"
+        },
+        {
+          "type": "text",
+          "page": 10,
+          "content": "30 为什么每个从 $\\mathbf { R } ^ { 2 }$ 到 $\\mathbf { R } ^ { 2 }$ 的线性变换T，会把方形变成平行四边形？矩形也是变成平行四边形(如果T不可逆，会被挤压。)"
+        }
+      ]
+    },
+    {
+      "title": "8.2 线性变换的矩阵",
+      "level": 2,
+      "blocks": [
+        {
+          "type": "text",
+          "page": 11,
+          "content": "给定一组输入基底 ${ \\pmb v } _ { 1 } ,   . . . ,   { \\pmb v } _ { n }$ ，如果我们知道 $T ( \\pmb { v } _ { 1 } ) , \\dots , T ( \\pmb { v } _ { n } )$ ，则我们知道所有的\nT(v)：使用线性。\n2“对应 T的矩阵”的列i来自应用 T到输入基底向量 $\\pmb { v } _ { j } \\circ$\n3使用 $\\pmb { w } ^ { \\flat } \\mathbf { S }$ 的输出基底把变换写成 $T ( \\pmb { v } _ { j } ) = a _ { 1 j } \\pmb { w } _ { 1 } + \\cdots + a _ { m j } \\pmb { w } _ { m }$ ，这些 $a _ { i j }$ 进入列 $j _ { \\circ }$\n4 若输入与输出基底 $= I _ { n \\times n }$ 的列与 $I _ { m \\times m }$ 的列，则对应 $T ( { \\pmb x } ) = A { \\pmb x }$ 的矩阵是A。\n5 当基底变成 $\\pmb { \\mathscr { v } } ^ { \\flat } \\mathbf { S }$ 与 $\\pmb { w } ^ { \\flat } \\mathbf { S }$ ，相同T的对应矩阵从A变成 $W ^ { - 1 } A V ,$ 0\n6 最佳基底：V= W= 特征向量以及 V,W等于得到对角Λ与Σ的奇异向量。"
+        },
+        {
+          "type": "text",
+          "page": 11,
+          "content": "下一页会指定一个矩阵给每一个变换T。对于一般的列向量，输入ν在 $\\mathbf { V } = \\mathbf { R } ^ { n }$中且输出 T(v)在 $\\mathbf { W }   =   \\mathbf { R } ^ { m }$ 中，这个变换的矩阵A是m×n，我们在V与W中选择的基底会决定A。"
+        },
+        {
+          "type": "text",
+          "page": 11,
+          "content": "$\\mathbf { R } ^ { n }$ 与 $\\mathbf { R } ^ { m }$ 的标准基底是I的列，这个选择得到一个标准矩阵，则 $T ( { \\pmb v } ) = A { \\pmb v }$ 在正常的方式。但是这些空间会有其他基底，所以其他矩阵也可以代表相同的变换T。线性代数的主题是选择基底得到对应T的最佳矩阵(对角矩阵)。"
+        },
+        {
+          "type": "text",
+          "page": 11,
+          "content": "所有的向量空间V与W有很多基底，每个基底的选择产生一个对应T的矩阵。当输入基底与输出基底不同时，对应 $T ( { \\pmb v } ) = { \\pmb v }$ 的矩阵就不是单位I，它会是“基底矩阵的变化”。下列是关键概念:"
+        },
+        {
+          "type": "text",
+          "page": 11,
+          "content": "假设我们知道输入基底 $\\nu _ { 1 } , . . . , \\nu _ { n }$ 的 T(v),\n矩阵的列1 到列 n 会包含这些输出 T(v1)到 $\\mathbf { T } ( \\pmb { v } _ { n } )$\nA 乘 c = 矩阵乘向量 = 这 n 个列的组合\nAc 是正确组合 c1T(v1) + ... + cnT (vn) = T(v)。"
+        },
+        {
+          "type": "text",
+          "page": 11,
+          "content": "理由 每个ν是基底向量 $\\nu _ { j }$ 的唯一组合 $c _ { 1 } { \\pmb v } _ { 1 } + \\ldots + c _ { n } { \\pmb v } _ { n }$ ，由于T是线性变换(线性的时刻来临)，T(v)必须有与在列中的输出 $T ( \\pmb { \\nu } _ { j } )$ 的相同组合 $c _ { 1 } T ( \\pmb { v } _ { 1 } ) + \\ldots + c _ { n } T \\left( \\pmb { v } _ { n } \\right)$ C我们的第一个例子给出对应在 $\\mathbf { R } ^ { 2 }$ 与 $\\mathbf { R } ^ { 3 }$ 的标准基底的矩阵A。"
+        },
+        {
+          "type": "text",
+          "page": 11,
+          "content": "范例1 假设T把 $\\pmb { v } _ { 1 } = ( 1 , 0 )$ 变换到 $T(v_{1}) = (2, 3, 4)$ ，假设第二个基底向量 $\\pmb { v } _ { 2 }   =   ( 0 ,   1 )$变成 $T(v_{2}) = (5, 5, 5)$ 。若T是从 $\\mathbf { R } ^ { 2 }$ 到 $\\mathbf { R } ^ { 3 }$ 的线性变换，它的“标准矩阵”是 $3 { \\times } 2$这些输出 $T ( \\pmb { v } _ { 1 } )$ 与 $T ( \\pmb { \\nu } _ { 2 } )$ 进入A的列:"
+        },
+        {
+          "type": "formula",
+          "page": 11,
+          "latex": "A = \\begin{bmatrix} 2 & 5 \\\\ 3 & 5 \\\\ 4 & 5 \\end{bmatrix}, \\quad c_1 = 1   且   c_2 = 1   得到   T(v_1 + v_2) = \\begin{bmatrix} 2 & 5 \\\\ 3 & 5 \\\\ 4 & 5 \\end{bmatrix} \\begin{bmatrix} 1 \\\\ 1 \\end{bmatrix} = \\begin{bmatrix} 7 \\\\ 8 \\\\ 9 \\end{bmatrix}"
+        },
+        {
+          "type": "text",
+          "page": 12,
+          "content": "范例2 假设输入空间 $\\mathbf { V } = \\mathbf { R } ^ { 2 }$ ，输出空间 W也是 $\\mathbf { R } ^ { 2 }$ 。假设 $T ( { \\pmb v } ) = { \\pmb v }$ 是单位变换，你会预期这个矩阵是I，但是这个只会发生在输入基底与输出基底相同的时候。我会选择不同的基底来看看矩阵如何创建。"
+        },
+        {
+          "type": "text",
+          "page": 12,
+          "content": "对于这个特例 $T ( { \\pmb v } ) = { \\pmb v } ,$ ，我会把矩阵称为B而不是A，我们只需要从 $\\pmb { v } ^ { \\flat } \\mathbf { S }$ 到 $\\pmb { w } ^ { \\flat } \\mathbf { S }$做基底变换，每个ν是 $w _ { 1 }$ 与 $w _ { 2 }$ 的组合。"
+        },
+        {
+          "type": "formula",
+          "page": 12,
+          "latex": "输入基底 [\\boldsymbol{v}_{1} \\quad \\boldsymbol{v}_{2}]= \\begin{bmatrix} 3 & 6 \\\\ 3 & 8 \\end{bmatrix} \\quad  输出基底 [\\boldsymbol{w}_{1} \\quad \\boldsymbol{w}_{2}]= \\begin{bmatrix} 3 & 0 \\\\ 1 & 2 \\end{bmatrix} \\quad \\begin{aligned}& 基底  \\quad \\boldsymbol{v}_{1}=1\\boldsymbol{w}_{1}+1\\boldsymbol{w}_{2} \\\\& 变换  \\quad \\boldsymbol{v}_{2}=2\\boldsymbol{w}_{1}+3\\boldsymbol{w}_{2}\\end{aligned}"
+        },
+        {
+          "type": "text",
+          "page": 12,
+          "content": "请注意！我利用输出基底 $w _ { 1 }$ 与 $w _ { 2 }$ 来表示输入基底 $\\pmb { v } _ { 1 }$ 与 $\\pmb { v } _ { 2 }$ ，这是因为我们的关键规则。我们把单位变换T应用到每一个输入基底向量: $T ( \\pmb { v } _ { 1 } ) = \\pmb { v } _ { 1 }$ 与 $T ( \\pmb { v } _ { 2 } ) = \\pmb { v } _ { 2 }$ ，然后我们利用输出基底 $w _ { 1 }$ 与 $w _ { 2 }$ 来表示这些输出 $\\pmb { v } _ { 1 }$ 与 $\\pmb { v } _ { 2 }$ 。这些粗体数字1,1,2,3告诉我们矩阵B的列1与列2(基底矩阵的变换): $\\mathit { W B } = V$ 所以 $\\pmb { B } = \\pmb { W } ^ { - 1 } \\pmb { V } ,$"
+        },
+        {
+          "type": "text",
+          "page": 12,
+          "content": "基底变换的矩阵 $\\begin{array} { r l r l } { B } & { { } } & { \\left[ \\begin{array} { l l } { \\pmb { w } _ { 1 } } & { \\pmb { w } _ { 2 } } \\end{array} \\right] \\left[ \\begin{array} { l } { B } \\end{array} \\right] } & { { } = \\left[ \\begin{array} { l } { \\pmb { v } _ { 1 } } \\end{array} \\right. } \\end{array}$ v2] 是 $\\begin{bmatrix} 3 & 0 \\\\ 1 & 2 \\end{bmatrix} \\begin{bmatrix} \\mathbf{1} & \\mathbf{2} \\\\ \\mathbf{1} & \\mathbf{3} \\end{bmatrix} = \\begin{bmatrix} 3 & 6 \\\\ 3 & 8 \\end{bmatrix}$"
+        },
+        {
+          "type": "text",
+          "page": 12,
+          "content": "(1)"
+        },
+        {
+          "type": "text",
+          "page": 12,
+          "content": "当输入基底在矩阵的列，输出基底在矩阵W的列，对应 $T   =   I$ 的基底变换矩阵是 $\\pmb { B } = \\pmb { W } ^ { - 1 } \\pmb { V } ,$"
+        },
+        {
+          "type": "text",
+          "page": 12,
+          "content": "关键 我看到一个了解 $B = W ^ { - 1 } V$ 的清晰方法，假设相同的向量u写成输入基底 $\\pmb { \\mathscr { v } } ^ { \\flat } \\mathbf { S }$的组合以及输出基底 $\\pmb { w } ^ { \\flat } \\mathbf { S }$ 的组合，我会用三种方式来进行:"
+        },
+        {
+          "type": "formula",
+          "page": 12,
+          "latex": "\\begin{aligned}\\boldsymbol{u} &= c_{1}\\boldsymbol{v}_{1} + \\ldots + c_{n}\\boldsymbol{v}_{n} \\\\\\boldsymbol{u} &= d_{1}\\boldsymbol{w}_{1} + \\ldots + d_{n}\\boldsymbol{w}_{n}\\end{aligned}\\quad  是  \\quad\\begin{bmatrix}\\boldsymbol{v}_{1} \\ldots \\boldsymbol{v}_{n}\\end{bmatrix}\\begin{bmatrix}c_{1} \\\\\\vdots \\\\c_{n}\\end{bmatrix}=\\begin{bmatrix}\\boldsymbol{w}_{1} \\ldots \\boldsymbol{w}_{n}\\end{bmatrix}\\begin{bmatrix}d_{1} \\\\\\vdots \\\\d_{n}\\end{bmatrix}\\quad  且  \\quad\\boldsymbol{V}\\boldsymbol{c} = \\boldsymbol{W}\\boldsymbol{d}"
+        },
+        {
+          "type": "text",
+          "page": 12,
+          "content": "$\\pmb { w } ^ { \\flat } \\mathbf { S }$ 新基底的系数d是 $\\pmb { d } = W ^ { - 1 } V \\pmb { c }$ ，则B是 $W ^ { 1 } V$"
+        },
+        {
+          "type": "text",
+          "page": 12,
+          "content": "(2)"
+        },
+        {
+          "type": "text",
+          "page": 12,
+          "content": "这个公式 $B = W ^ { - 1 } V$ 产生世界上最伟大的奥秘之一:当标准基底 $V = I$ 变换成不同基底W，基底变换矩阵不是W而是 $B = W ^ { - 1 }$ 。较大的基底向量有较小的系数！标准基底中的 $\\left[ \\begin{matrix} { x } \\\\ { y } \\\\ \\end{matrix} \\right]$ ，在 $w _ { 1 }$ 与 $w _ { 2 }$ 的基底中有系数 $\\left[ \\boldsymbol { w } _ { 1 } \\; \\boldsymbol { w } _ { 2 } \\right] ^ { - 1 } \\begin{bmatrix} x \\\\ y \\end{bmatrix}$"
+        },
+        {
+          "type": "text",
+          "page": 13,
+          "content": "现在我们对任意的线性变换创建矩阵。假设T把空间 $\\mathbf { V } ( n$ 维)变换到空间 $\\mathbf { W } ( m$ 维),我们选择V的一组基底 ${ \\pmb v } _ { 1 } ,   . . . ,   { \\pmb v } _ { n }$ 以及W的一组基底 $\\pmb { w } _ { 1 } , . . . , \\pmb { w } _ { m } ,$ 矩阵A会是 $m   \\times   n   .$要求得A的第一列，应用T到第一个基底向量 $\\pmb { v } _ { 1 }$ ，输出 $T ( \\pmb { v } _ { 1 } )$ 在W中。"
+        },
+        {
+          "type": "formula",
+          "page": 13,
+          "latex": "T(\\boldsymbol{v}_{1}) \\quad  是  \\mathbf{W}  中的输出基底的一个组合  \\quad a_{11}\\boldsymbol{w}_{1} + \\ldots + a_{m1}\\boldsymbol{w}_{m} 。"
+        },
+        {
+          "type": "text",
+          "page": 13,
+          "content": "这些数字 $a _ { 1 1 } ,   . . . ,   a _ { m 1 }$ 进入A的第一列，从 $\\pmb { v } _ { 1 }$ 变换到 $T ( \\pmb { \\nu } _ { 1 } ) )$ 适配 A乘 $( 1 ,   0 ,   . . . ,   0 )$ ，它得到矩阵的第一列。当Γ是导数以及第一个基底向量是1，它的导数是 $T ( \\pmb { v } _ { 1 } ) = 0$所以对于下列的导数矩阵，A的第一列全部是零。"
+        },
+        {
+          "type": "text",
+          "page": 13,
+          "content": "范例3 输入ν的基底是 $1 , x   , x ^ { 2 } , x ^ { 3 }$ ，输出w的基底是 $1 , x   , x ^ { 2 }$"
+        },
+        {
+          "type": "text",
+          "page": 13,
+          "content": "T取导数: $T ( v ) = d v / d x$ 以及 $\\mathcal { A } = \\mathbf { \\Omega } ^ { \\omega }$ 导数矩阵”"
+        },
+        {
+          "type": "formula",
+          "page": 13,
+          "latex": "c_{1} + c_{2}x + c_{3}x^{2} + c_{4}x^{3}"
+        },
+        {
+          "type": "formula",
+          "page": 13,
+          "latex": "\\frac{dv}{dx}=1c_{2}+2c_{3}x+3c_{4}x^{2}"
+        },
+        {
+          "type": "formula",
+          "page": 13,
+          "latex": "\\boldsymbol{A}\\boldsymbol{c} = \\begin{bmatrix} 0 & \\mathbf{1} & 0 & 0 \\\\ 0 & 0 & \\mathbf{2} & 0 \\\\ 0 & 0 & 0 & \\mathbf{3} \\end{bmatrix} \\begin{bmatrix} c_{1} \\\\ c_{2} \\\\ c_{3} \\\\ c_{4} \\end{bmatrix} = \\begin{bmatrix} c_{2} \\\\ \\mathbf{2}c_{3} \\\\ \\mathbf{3}c_{4} \\end{bmatrix}"
+        },
+        {
+          "type": "text",
+          "page": 13,
+          "content": "关键规则: A的第j列是应用 T到第j个基底向量 $\\nu _ { j }$"
+        },
+        {
+          "type": "formula",
+          "page": 13,
+          "latex": "T(\\boldsymbol{v}_{j}) =  输出基底向量的组合  = a_{11}\\boldsymbol{w}_{1} + \\cdots + a_{m1}\\boldsymbol{w}_{m}\\tag{3}"
+        },
+        {
+          "type": "text",
+          "page": 13,
+          "content": "这些数字进入A，矩阵的创建要得到正确的基底向量，然后线性得到其他正确的向量。每个ν是一个组合 $c _ { 1 } { \\pmb v } _ { 1 } + \\ldots + c _ { n } { \\pmb v } _ { n }$ ，而且 $T ( \\pmb { \\nu } )$ 是 $\\pmb { w } ^ { \\flat } \\mathbf { S }$ 的一个组合。当A乘在v组合的向量 $c = ( c _ { 1 } , . . . , c _ { n } )$ ，Ac 得到在 $T ( \\pmb { \\nu } )$ 组合的系数。这是因为矩阵乘法(组合列)跟T一样是线性。"
+        },
+        {
+          "type": "text",
+          "page": 13,
+          "content": "矩阵A告诉我们T在做什么，每个从V到W的线性变换可以变换成一个矩阵，这个矩阵与基底有关。"
+        },
+        {
+          "type": "text",
+          "page": 13,
+          "content": "范例4 对于积分 $T ^ { \\dagger } ( \\pmb { \\nu } )$ ，第一个基底函数还是1，它的积分是第二个基底函数x，所以“积分矩阵”A†的第一列是(0,1,0,0)。"
+        },
+        {
+          "type": "formula",
+          "page": 13,
+          "latex": "\\begin{aligned} &d_{1} + d_{2}x + d_{3}x^{2}   的积分是: \\\\ &d_{1}x + \\frac{1}{2}d_{2}x^{2} + \\frac{1}{3}d_{3}x^{3}\\\\ \\end{aligned}"
+        },
+        {
+          "type": "formula",
+          "page": 13,
+          "latex": "\\boldsymbol{A}^{+} \\boldsymbol{d} = \\begin{bmatrix} 0 & 0 & 0 \\\\ \\mathbf{1} & 0 & 0 \\\\ 0 & \\frac{\\mathbf{1}}{2} & 0 \\\\ 0 & 0 & \\frac{\\mathbf{1}}{3} \\end{bmatrix} \\begin{bmatrix} d_{1} \\\\ d_{2} \\\\ d_{3} \\end{bmatrix} = \\begin{bmatrix} 0 \\\\ d_{1} \\\\ \\frac{\\mathbf{1}}{2} d_{2} \\\\ \\frac{\\mathbf{1}}{3} d_{3} \\end{bmatrix}"
+        },
+        {
+          "type": "text",
+          "page": 14,
+          "content": "如果你积分一个函数再微分，你得到原来的函数，所以 $\\boldsymbol { \\mathcal { A } } \\boldsymbol { \\mathcal { A } } ^ { + }   =   \\boldsymbol { I } _ { \\circ }$ 但是如果你先微分再积分，常数项丢失了，所以 $A ^ { + } A$ 不是I。1的导数的积分是零:"
+        },
+        {
+          "type": "formula",
+          "page": 14,
+          "latex": "T^{+}T(1)= 零函数的积分 =0"
+        },
+        {
+          "type": "text",
+          "page": 14,
+          "content": "这个结果适配 $A ^ { + } A$ ，它的第一列全部是零。导数T有一个核(常数函数)，它的矩阵A有一个零空间。再说一次主要概念Aν复制了 $T ( \\pmb { \\nu } )$"
+        },
+        {
+          "type": "text",
+          "page": 14,
+          "content": "导数与积分的范例说明了三点，第一，线性变换T无所不在--在微积分，微分方程式与线性代数。第二， $\\mathbf { R } ^ { n }$ 以外的空间很重要-—我们有函数在V与W。第三，如果我们先微分再积分，我们可以执行矩阵相乘 $A ^ { + } A$"
+        }
+      ]
+    },
+    {
+      "title": "矩阵乘积AB 适配变换 TS",
+      "level": 2,
+      "blocks": [
+        {
+          "type": "text",
+          "page": 14,
+          "content": "现在有些东西很重要--矩阵乘法规则的真正理由，最终我们发现了为什么！两个线性变换T与S由两个矩阵A与B代表，现在比较TS与乘积AB:"
+        },
+        {
+          "type": "text",
+          "page": 14,
+          "content": "当我们应用T去变换来自S的输出，我们根据下列规则得到TS"
+        },
+        {
+          "type": "text",
+          "page": 14,
+          "content": "(TS)(u)的定义是 $T ( S ( \\pmb { u } ) )$ ，输出 $S ( u )$ 变成T的输入。"
+        },
+        {
+          "type": "text",
+          "page": 14,
+          "content": "当我们矩阵A到来自B的输出，我们根据下列规则得到乘积AB:"
+        },
+        {
+          "type": "text",
+          "page": 14,
+          "content": "$( A B ) ( { \\pmb x } )$ 的定义是 $A ( B { \\pmb x } )$ ，输出Bx变成A的输入。"
+        },
+        {
+          "type": "text",
+          "page": 14,
+          "content": "矩阵乘法得到正确的矩阵AB来代表TS。"
+        },
+        {
+          "type": "text",
+          "page": 14,
+          "content": "变换S是从空间U到 $V ,$ 它的矩阵B使用U的一组基底 $\\pmb { u } _ { 1 } , . . . , \\pmb { u } _ { p }$ 以及V的一组基底 ${ \\pmb v } _ { 1 } ,   . . . ,   { \\pmb v } _ { n }   \\circ$ 变换T仍然是从V到W，它的矩阵A必须使用相同的V的基底${ \\pmb v } _ { 1 } ,   . . . ,   { \\pmb v } _ { n } \\mathrm { -- }$ 这是S的输出空间，也是T的输入空间。则矩阵AB适配TS。"
+        },
+        {
+          "type": "text",
+          "page": 14,
+          "content": "乘法 线性变换 TS 从 U 中任意的向量 u 开始，来到 Ⅴ 中的 $S ( u )$ 然后到 W 中的 $T ( S ( u ) )$ 。矩阵 $A B$ 从 $\\mathbf { R } ^ { p }$ 任意的x开始，来到 $\\mathbf { R } ^ { n }$ 的 $B x$ 然后到 $\\mathbf { R } ^ { m }$ 的 $A B { \\boldsymbol { x } } ,$矩阵 AB 正确的代表 TS:"
+        },
+        {
+          "type": "formula",
+          "page": 14,
+          "latex": "TS:\\ \\mathbf{U} \\rightarrow \\mathbf{V} \\rightarrow \\mathbf{W}\\quad AB:\\ (m \\times n)(n \\times p)=(m \\times p)"
+        },
+        {
+          "type": "text",
+          "page": 14,
+          "content": "输入是 $\\pmb { u } = x _ { 1 } \\pmb { u } _ { 1 } + \\cdots + x _ { p } \\pmb { u } _ { p }$ ，输出 $T ( S ( \\pmb { u } ) )$ 适配输出 $A B \\pmb { x }$ 。变换 TS 的乘积适配矩阵的乘积AB。"
+        },
+        {
+          "type": "text",
+          "page": 14,
+          "content": "最重要的情况是当空间U,V,W完全相同，他们的基底也完全相同，此时 $m =$ $n = p$ 我们有方形矩阵可以相乘。"
+        },
+        {
+          "type": "text",
+          "page": 14,
+          "content": "范例 5 S把平面旋转θ，T也把平面旋转 $\\theta ,$ 则 TS 旋转 2θ。变换 $T ^ { 2 }$ 对应旋转矩阵 $A ^ { 2 }$ ，角度是2θ:"
+        },
+        {
+          "type": "formula",
+          "page": 14,
+          "latex": "T = S \\quad A = B \\quad T^{2} =  旋转  2\\theta \\quad A^{2} = \\begin{bmatrix} \\cos 2\\theta & -\\sin 2\\theta \\\\ \\sin 2\\theta & \\cos 2\\theta \\end{bmatrix}\\tag{4}"
+        },
+        {
+          "type": "text",
+          "page": 15,
+          "content": "把(变换 $\\cdot ) ^ { 2 }$ 适配(矩阵 $) ^ { 2 }$ ，我们选出 $\\cos 2 \\theta ^ { \\underline { { 1 } } }$ 与 sin 2θ的公式，执行 A乘 A:"
+        },
+        {
+          "type": "formula",
+          "page": 15,
+          "latex": "\\begin{bmatrix} \\cos \\theta & - \\sin \\theta \\\\ \\sin \\theta & \\cos \\theta \\end{bmatrix} \\begin{bmatrix} \\cos \\theta & - \\sin \\theta \\\\ \\sin \\theta & \\cos \\theta \\end{bmatrix} = \\begin{bmatrix} \\cos^2 \\theta - \\sin^2 \\theta & - 2 \\sin \\theta \\cos \\theta \\\\ 2 \\sin \\theta \\cos \\theta & \\cos^2 \\theta - \\sin^2 \\theta \\end{bmatrix}\\tag{5}"
+        },
+        {
+          "type": "text",
+          "page": 15,
+          "content": "比较(4)与(5)得到 $\\cos 2\\theta = \\cos^{2}\\theta - \\sin^{2}\\theta$ 与 $\\sin 2\\theta = 2\\sin \\theta \\cos \\theta$ 。三角函数(二倍角规则)来自线性代数。"
+        },
+        {
+          "type": "text",
+          "page": 15,
+          "content": "范例6 S旋转θ，T旋转-θ，则 $T S   =   I$ 产生 $A B = I \\mathrm { { \\textcirc } }$ 在这个情况下 $T ( S ( \\pmb { u } ) )$ 是 u,我们往前旋转又往后旋转。矩阵要适配，ABx必须等于x，这两个矩阵是逆矩阵。把 $\\cos ( - \\theta ) = \\cos \\theta$ 以及 $\\sin(-\\theta) = -\\sin\\theta$ 代入反向旋转矩阵A:"
+        },
+        {
+          "type": "formula",
+          "page": 15,
+          "latex": "AB = \\begin{bmatrix} \\cos \\theta & \\sin \\theta \\\\ -\\sin \\theta & \\cos \\theta \\end{bmatrix} \\begin{bmatrix} \\cos \\theta & -\\sin \\theta \\\\ \\sin \\theta & \\cos \\theta \\end{bmatrix} = \\begin{bmatrix} \\cos^2 \\theta + \\sin^2 \\theta & 0 \\\\ 0 & \\cos^2 \\theta + \\sin^2 \\theta \\end{bmatrix} = I"
+        }
+      ]
+    },
+    {
+      "title": "选择最佳基底",
+      "level": 2,
+      "blocks": [
+        {
+          "type": "text",
+          "page": 15,
+          "content": "现在来到本书这个段落的最后一个步骤，选择基底对角化矩阵。有了标准基底(I的列)我们的变换T产生某些矩阵A--可能不是对角矩阵，当我们选择不同的基底，不同的矩阵可以代表相同的T，这两个伟大的选择是特征向量与奇异向量。"
+        },
+        {
+          "type": "text",
+          "page": 15,
+          "content": "特征向量 若T是从 $\\mathbf { R } ^ { n }$ 到 $\\mathbf { R } ^ { n }$ 的变换，它的矩阵是方形。但是使用标准基底时，矩阵A可能不是对角矩阵。如果存在n个无关特征向量，选择这些向量作为输入与输出的基底，在这个好基底之下，对应T的矩阵是对角特征值矩阵Λ。"
+        },
+        {
+          "type": "text",
+          "page": 15,
+          "content": "范例7 投影矩阵T把 $\\mathbf { R } ^ { 2 }$ 的每个向量 ${ \\pmb v } = ( x , y )$ 投影到直线 $y = - x$ ，使用标准基底，$\\pmb { v } _ { 1 } = ( 1 , 0 )$ 投影到 $T(v_{1}) = (V_{2}, -V_{2}), v_{2} = (0, 1)$ 投影到 $T(v_{2}) = (-\\%, \\%)$ 。这些是A的列:"
+        },
+        {
+          "type": "formula",
+          "page": 15,
+          "latex": "\\begin{aligned}& 投影矩阵  \\\\& 标准基底  \\\\& 非对角矩阵 \\end{aligned}\\quad A = \\begin{bmatrix}\\frac{1}{2} & -\\frac{1}{2} \\\\-\\frac{1}{2} & \\frac{1}{2}\\end{bmatrix} 有  A^{\\mathrm{T}} = A  以及  A^{2} = A."
+        },
+        {
+          "type": "text",
+          "page": 15,
+          "content": "现在特征向量的重点来了，让他们作为基底向量！对角化！"
+        },
+        {
+          "type": "text",
+          "page": 16,
+          "content": "当基底向量是特征向量时，矩阵变成对角矩阵。"
+        },
+        {
+          "type": "text",
+          "page": 16,
+          "content": "v1 = w1 = (1, -1) 投影到本身: $T ( \\pmb { v } _ { 1 } ) = \\pmb { v } _ { 1 }$ 与 $\\lambda = 1$"
+        },
+        {
+          "type": "text",
+          "page": 16,
+          "content": "$v_{2} = w_{1} = (1,1)$ 投影到零: $T ( \\pmb { v } _ { 2 } ) = \\pmb { 0 }$ 与 $\\lambda   =   0$"
+        },
+        {
+          "type": "formula",
+          "page": 16,
+          "latex": "\\begin{aligned}& 固有向量基底  \\\\& 对角矩阵 \\end{aligned}\\quad  新矩阵是  \\begin{bmatrix} 1 & 0 \\\\ 0 & 0 \\end{bmatrix} = \\begin{bmatrix} \\lambda_1 & 0 \\\\ 0 & \\lambda_2 \\end{bmatrix} = \\Lambda.\\tag{6}"
+        },
+        {
+          "type": "text",
+          "page": 16,
+          "content": "特征向量是最佳基底向量，他们产生特征值矩阵 $\\Lambda$ o"
+        },
+        {
+          "type": "text",
+          "page": 16,
+          "content": "其他输入基底 =输出基底的选择又如何？把这些基底向量放进B的列，我们在上面看到的基底矩阵变换(在标准基底与新基底之间)是 $B _ { \\mathrm { i n } } = B$ 与 $B _ { \\mathrm { o u t } } = B ^ { - 1 }$ , T的新矩阵与 A 相似(similar):"
+        },
+        {
+          "type": "text",
+          "page": 16,
+          "content": "在新基底 $b ^ { \\flat } \\mathbf { s }$ 的 $A _ { \\mathrm { n e w } } = \\pmb { B } ^ { - 1 } A \\pmb { B }$ 与标准基底的 A 相似:"
+        },
+        {
+          "type": "formula",
+          "page": 16,
+          "latex": "A_{b^{\\prime}s}=B^{-1}_{标准到b^{\\prime}s} \\quad A_{标准} \\quad B_{b^{\\prime}s}\\tag{7}"
+        },
+        {
+          "type": "text",
+          "page": 16,
+          "content": "对于变换ITI我使用乘法规则，对应 $I , T , I$ 的矩阵是 $B ^ { - 1 } , A , B$ ，矩阵B包含标准基底的输入向量 $b .$ o"
+        },
+        {
+          "type": "text",
+          "page": 16,
+          "content": "最终我们允许不同的空间V与W，以及不同的基底 $\\pmb { \\mathscr { v } } ^ { \\flat } \\mathbf { S }$ 与 $\\pmb { w } ^ { \\flat } \\mathbf { S }   ,$ 。当我们知道 $T$以及选择的基底，我们得到一个矩阵A，A可能不是对称，甚至不是方形，但是我们永远可以选择 $\\pmb { v } ^ { \\flat } \\mathbf { S }$ 与 $\\pmb { w } ^ { \\flat } \\mathbf { S }$ 得到对角矩阵，这个会是在 $\\boldsymbol { \\mathcal { A } } = \\boldsymbol { U } \\boldsymbol { \\Sigma } \\boldsymbol { V } ^ { \\mathrm { T } }$ 的奇异值矩阵Σ=对角线 $( \\sigma _ { 1 } ,   . . . ,   \\sigma _ { r } )$ o"
+        },
+        {
+          "type": "text",
+          "page": 16,
+          "content": "奇异向量 SVD 说明了 $U ^ { - 1 } A V   =   \\Sigma$ ，右奇异向量 ${ \\pmb v } _ { 1 } ,   . . . ,   { \\pmb v } _ { n }$ 会是输入基底，左奇异向量 $\\pmb { u } _ { 1 } , . . . , \\pmb { u } _ { m }$ 会是输出基底。基于矩阵乘法规则，在新基底中对应相同变换的矩阵是 $B ^ { - 1 } { } _ { \\mathrm { o u t } } A B _ { \\mathrm { i n } } = U ^ { - 1 } A V = \\Sigma$ C"
+        },
+        {
+          "type": "text",
+          "page": 16,
+          "content": "我不能说Σ与A相似，我们现在处理两个基底，输入与输出，两者都是正交单位基底，而且他们维持了向量的长度。遵循David Vogan的好建议，我建议我们说:Σ与A 是“等距映射(isometric)”。"
+        },
+        {
+          "type": "text",
+          "page": 16,
+          "content": "定义若 $Q _ { 1 }$ 与 $Q _ { 2 }$ 是正交矩阵，则 $C = { Q _ { 1 } } ^ { - 1 } A Q _ { 2 }$ 与A是等距映射。"
+        },
+        {
+          "type": "text",
+          "page": 16,
+          "content": "范例8 针对变换 $T   =   \\frac { d } { d x }$ 创建矩阵A，我们选择输入基底 $1 , x , x ^ { 2 } , x ^ { 3 }$ 以及输出基底$1 , x , x ^ { 2 }$ 。矩阵A很简单，不幸的是它不是对角矩阵，但是我们可以反序基底。"
+        },
+        {
+          "type": "text",
+          "page": 16,
+          "content": "现在输入基底是 $x ^ { 3 } , x ^ { 2 } , x , 1$ 以及输出基底是 $x ^ { 2 } , x , 1$ ，基底变换矩阵 $B _ { \\mathrm { i n } }$ 与 $B _ { \\mathrm { o u t } }$ 是排列矩阵。对应 $T ( \\pmb { u } ) = d \\pmb { u } / d x$ 的矩阵在新基底之下是"
+        },
+        {
+          "type": "text",
+          "page": 16,
+          "content": "对角的奇异值矩阵 $B ^ { - 1 } { } _ { \\mathrm { o u t } }   A B _ { \\mathrm { i n } } = \\Sigma$ ，其中 $\\sigma ^ { \\prime } \\mathrm { s } = 3 , 2 , 1$"
+        },
+        {
+          "type": "formula",
+          "page": 16,
+          "latex": "\\boldsymbol { B } ^ { - 1 } \\mathrm { _ { o u t } }   \\boldsymbol { A } \\boldsymbol { B } \\mathrm { _ { i n } } = \\begin{bmatrix} & & & \\\\ & & 1 & \\\\ & 1 & & \\\\ 1 & & & \\end{bmatrix} \\begin{bmatrix} 0 & \\mathbf { 1 } & 0 & 0 \\\\ 0 & 0 & \\mathbf { 2 } & 0 \\\\ 0 & 0 & 0 & \\mathbf { 3 } \\end{bmatrix} \\begin{bmatrix} & & & & 1 \\\\ & & 1 & & \\\\ & 1 & & & \\\\ 1 & & & & \\end{bmatrix} = \\begin{bmatrix} \\mathbf { 3 } & 0 & 0 & 0 \\\\ 0 & \\mathbf { 2 } & 0 & 0 \\\\ 0 & 0 & \\mathbf { 1 } & 0 \\end{bmatrix}\\tag{8}"
+        },
+        {
+          "type": "text",
+          "page": 16,
+          "content": "嗯，这是一个艰难的段落，我们发现 $x ^ { 3 } , x ^ { 2 } , x , 1$ 的导数是 $3 x ^ { 2 } ,$ , 2x, 1, 0。"
+        }
+      ]
+    },
+    {
+      "title": "主要观念的复习",
+      "level": 2,
+      "blocks": [
+        {
+          "type": "text",
+          "page": 17,
+          "content": "1. 如果我们知道基底的 $T ( v _ { 1 } ) , \\ldots , T ( v _ { n } )$ ，线性会决定所有的 T(v)。"
+        },
+        {
+          "type": "text",
+          "page": 17,
+          "content": "线性转换T 矩阵 A(m× n) 2. 输入基底 v1, ..n 在这些基底输出基底 w1, .n 代表T"
+        },
+        {
+          "type": "text",
+          "page": 17,
+          "content": "3. 基底变换矩阵 $B = W^{-1}V = B^{-1}_{ out }B_{ in }$ ，代表单位变换 $T ( { \\pmb v } ) = { \\pmb v }$"
+        },
+        {
+          "type": "text",
+          "page": 17,
+          "content": "4. 若A与B代表T与S，对应S的输出基底是T的输入基底，则矩阵AB代表变换 T(S(u))。"
+        },
+        {
+          "type": "text",
+          "page": 17,
+          "content": "5. 最佳输入-输出基底是A的特征向量与/或奇异向量，则"
+        },
+        {
+          "type": "formula",
+          "page": 17,
+          "latex": "B^{-1}AB = \\Lambda = \\Lambda^{-1} \\quad \\mathrm{对征值} \\quad B^{-1}AB = \\Sigma = \\Lambda^{-1}"
+        }
+      ]
+    },
+    {
+      "title": "已解范例",
+      "level": 2,
+      "blocks": [
+        {
+          "type": "text",
+          "page": 17,
+          "content": "8.2A 2×2矩阵的空间有4个“向量”作为一组基底:"
+        },
+        {
+          "type": "formula",
+          "page": 17,
+          "latex": "\\boldsymbol{v}_{1}=\\begin{bmatrix}1&0\\\\0&0\\end{bmatrix}\\quad\\boldsymbol{v}_{2}=\\begin{bmatrix}0&1\\\\0&0\\end{bmatrix}\\quad\\boldsymbol{v}_{3}=\\begin{bmatrix}0&0\\\\1&0\\end{bmatrix}\\quad\\boldsymbol{v}_{4}=\\begin{bmatrix}0&0\\\\0&1\\end{bmatrix}"
+        },
+        {
+          "type": "text",
+          "page": 17,
+          "content": "T是转置每个2×2矩阵的线性变换，在此基底(输出基底=输入基底)下，什么矩阵代表 T？逆矩阵 $\\boldsymbol { \\mathcal { A } } ^ { - 1 } = \\boldsymbol { \\mathcal { ? } }$ 逆反转置运算的变换 $T ^ { - 1 } = ~ ?$"
+        },
+        {
+          "type": "text",
+          "page": 17,
+          "content": "解 转置这4个“基底矩阵”再交换 $\\pmb { v } _ { 2 }$ 与 $\\pmb { v } _ { 3 }$"
+        },
+        {
+          "type": "formula",
+          "page": 17,
+          "latex": "\\begin{array} { r } { T \\mathopen { } \\mathclose \\bgroup \\left( \\pmb { v } _ { 1 } \\aftergroup \\egroup \\right) = \\pmb { v } _ { 1 } } \\\\ { T \\mathopen { } \\mathclose \\bgroup \\left( \\pmb { v } _ { 2 } \\aftergroup \\egroup \\right) = \\pmb { v } _ { 3 } } \\\\ { T \\mathopen { } \\mathclose \\bgroup \\left( \\pmb { v } _ { 3 } \\aftergroup \\egroup \\right) = \\pmb { v } _ { 2 } } \\\\ { T \\mathopen { } \\mathclose \\bgroup \\left( \\pmb { v } _ { 4 } \\aftergroup \\egroup \\right) = \\pmb { v } _ { 4 } } \\end{array}"
+        },
+        {
+          "type": "text",
+          "page": 17,
+          "content": "得到A的4个列"
+        },
+        {
+          "type": "formula",
+          "page": 17,
+          "latex": "\\boldsymbol{A} = \\begin{bmatrix} 1 & 0 & 0 & 0 \\\\ 0 & 0 & 1 & 0 \\\\ 0 & 1 & 0 & 0 \\\\ 0 & 0 & 0 & 1 \\end{bmatrix}"
+        },
+        {
+          "type": "text",
+          "page": 17,
+          "content": "逆矩阵 $\\boldsymbol { A } ^ { - 1 }$ 与A相同，逆变换 $T ^ { - 1 }$ 与T相同。如果我们转置再转置，最终的矩阵等于原始的矩阵。"
+        },
+        {
+          "type": "text",
+          "page": 17,
+          "content": "注意2×2矩阵的空间是4维，所以矩阵A(对应转置T)是4×4。A的零空间是Z 以及T的核是零矩阵-—唯一转置后得到零的矩阵。A 的特征值是1,1,1,-1。"
+        },
+        {
+          "type": "text",
+          "page": 17,
+          "content": "哪条矩阵线有 $T ( A ) = A ^ { \\mathrm { T } } = - A$ ，其中特征值λ=-1？"
+        }
+      ]
+    },
+    {
+      "title": "问题1-4延伸第一导数的范例到高阶导数。",
+      "level": 2,
+      "blocks": [
+        {
+          "type": "text",
+          "page": 18,
+          "content": "1 变换 S取得二次(第二)导数，维持 $1 , x , x ^ { 2 } , x ^ { 3 }$ 作为输入基底 $\\scriptstyle { \\pmb { v } } _ { 1 } , \\; { \\pmb { v } } _ { 2 } , \\; { \\pmb { v } } _ { 3 } , \\; { \\pmb { v } } _ { 4 }$ ，也作为输出基底 $w _ { 1 } ,   w _ { 2 } ,   w _ { 3 } ,   w _ { 4 }$ 。使用 $\\pmb { w } ^ { \\flat } \\mathbf { S }$ 写出 $S ( \\pmb { v } _ { 1 } ) ,   S ( \\pmb { v } _ { 2 } ) ,   S ( \\pmb { v } _ { 3 } ) ,   S ( \\pmb { v } _ { 4 } )$ ，求出对应S的 4×4 矩阵 $A _ { 2 }$"
+        },
+        {
+          "type": "text",
+          "page": 18,
+          "content": "2 什么函数有S(v)=0？他们落在二次导数S的核。什么向量落在问题1中 S的矩阵 $A _ { 2 }$ 的零空间？"
+        },
+        {
+          "type": "text",
+          "page": 18,
+          "content": "3 给定一次导数矩阵 $A _ { 1 }$ 与二次导数矩阵 $A _ { 2 }$ ，其中 $A _ { 2 }$ 不是矩形矩阵 $A _ { 1 }$ 的平方:"
+        },
+        {
+          "type": "formula",
+          "page": 18,
+          "latex": "A_{1} = \\begin{bmatrix} 0 & 1 & 0 & 0 \\\\ 0 & 0 & 2 & 0 \\\\ 0 & 0 & 0 & 3 \\end{bmatrix},  不允许  A_{1}^{2} = A_{2}"
+        },
+        {
+          "type": "text",
+          "page": 18,
+          "content": "加入一个零行4到 $A _ { 1 }$ ，使得输出空间=输入空间，比较 ${ A _ { 1 } } ^ { 2 }$ 与 $A _ { 2 }$ 。结论:我们希望输出基底=基底，则 $m = n$"
+        },
+        {
+          "type": "text",
+          "page": 18,
+          "content": "4 (a)一次与二次导数的乘积 TS产生三次导数，加入零得到4×4矩阵，然后计算 $A _ { 1 } A _ { 2 } = A _ { 3 }$"
+        },
+        {
+          "type": "text",
+          "page": 18,
+          "content": "(b) 矩阵 ${ A _ { 2 } } ^ { 2 }$ 对应 $S ^ { 2 } = 4$ 次导数，为什么这个是零？"
+        }
+      ]
+    },
+    {
+      "title": "问题5-9有关特定变换T与它的矩阵A。",
+      "level": 2,
+      "blocks": [
+        {
+          "type": "text",
+          "page": 18,
+          "content": "5 基底 $\\pmb { \\nu } _ { 1 } ,   \\pmb { \\nu } _ { 2 } ,   \\pmb { \\nu } _ { 3 }$ 与 $w _ { 1 } ,   w _ { 2 } ,   w _ { 3 }$ ，假设 $T ( \\pmb { v } _ { 1 } ) = \\pmb { w } _ { 2 }$ 与 $T ( \\pmb { v } _ { 2 } ) = T ( \\pmb { v } _ { 3 } ) = \\pmb { w } _ { 1 } + \\pmb { w } _ { 3 }$ ，T是一个线性变换。求矩阵A然后乘向量(1,1,1)。当输入是 $\\boldsymbol { v } _ { 1 } + \\boldsymbol { v } _ { 2 } + \\boldsymbol { v } _ { 3 }$ 时，来自T的输出为何？"
+        },
+        {
+          "type": "text",
+          "page": 18,
+          "content": "6 由于 $T ( \\boldsymbol { v } _ { 2 } ) = T ( \\boldsymbol { v } _ { 3 } ) , \\quad T ( \\boldsymbol { v } ) = \\boldsymbol { 0 }$ 的解是ν=\\_。什么向量在A的零空间中？求出 $T ( \\pmb { v } ) = \\pmb { w } _ { 2 }$ 的全部解。"
+        },
+        {
+          "type": "text",
+          "page": 18,
+          "content": "7 找出一个不在A的列空间中的向量。求出一个不在变换T的值域的 $\\pmb { w } ^ { \\flat } \\mathbf { S }$ 组合。"
+        },
+        {
+          "type": "text",
+          "page": 18,
+          "content": "8 你没有足够的信息来决定 $T ^ { 2 }$ ，为什么它的矩阵不一定是 $A ^ { 2 } ?$ 你还需要什么更多的信息？"
+        },
+        {
+          "type": "text",
+          "page": 18,
+          "content": "9 求出A的秩。这个秩不是整个输出空间 W的维度，它是T的\\_的维度。"
+        }
+      ]
+    },
+    {
+      "title": "问题10-13 有关特定变换T与它的矩阵A。",
+      "level": 2,
+      "blocks": [
+        {
+          "type": "text",
+          "page": 18,
+          "content": "10 假设 $T(\\boldsymbol{v}_{1}) = \\boldsymbol{w}_{1} + \\boldsymbol{w}_{2} + \\boldsymbol{w}_{3}$ 与 $T(v_{2}) = w_{2} + w_{3}$ 与 $T ( \\boldsymbol { v } _ { 3 } ) = \\boldsymbol { w } _ { 3 }$ ，利用这些基底向量求出对应T的矩阵A。什么样的输入向量ν使得 $T(v) = w_1$"
+        },
+        {
+          "type": "text",
+          "page": 18,
+          "content": "11 逆反问题10的矩阵A，同时逆反变换 $T { -- } T ^ { - 1 } ( \\pmb { w } _ { 1 } )$ 与 $T ^ { - 1 } ( \\pmb { w } _ { 2 } )$ 与 $T ^ { - 1 } ( \\pmb { w } _ { 3 } ) = ?$"
+        },
+        {
+          "type": "text",
+          "page": 18,
+          "content": "12 下列哪些是正确？为什么其中一个是荒谬的？(a) $T ^ { - 1 } T   =   I$ (b) $T ^ { - 1 } T ( \\pmb { v } _ { 1 } ) = \\pmb { v } _ { 1 }$ (c) $T ^ { - 1 } T ( \\pmb { w } _ { 1 } ) = \\pmb { w } _ { 1 }$"
+        },
+        {
+          "type": "text",
+          "page": 18,
+          "content": "网址:linear.neocities.org 邮箱:876152660@qq.com"
+        },
+        {
+          "type": "text",
+          "page": 19,
+          "content": "13 假设空间 V与 W 有相同的基底 $\\pmb { v } _ { 1 }$ 与 $\\pmb { v } _ { 2 }$"
+        },
+        {
+          "type": "text",
+          "page": 19,
+          "content": "(a) 描述一个变换到本身的变换 T(不是I)。"
+        },
+        {
+          "type": "text",
+          "page": 19,
+          "content": "(b) 描述一个 $T = T ^ { 2 }$ 的变换(不是I)。"
+        },
+        {
+          "type": "text",
+          "page": 19,
+          "content": "(c) 为什么相同的 T 不能同时用在(a)与(b)。"
+        }
+      ]
+    },
+    {
+      "title": "问题14-19有关基底变换。",
+      "level": 2,
+      "blocks": [
+        {
+          "type": "text",
+          "page": 19,
+          "content": "14 (a) 什么矩阵 B把(1, 0)变换到(2, 5)以及把(0, 1)变换到(1,3)?"
+        },
+        {
+          "type": "text",
+          "page": 19,
+          "content": "(b) 什么矩阵 C把(2, 5)变换到(1,0)以及把(1,3)变换到(0, 1)?"
+        },
+        {
+          "type": "text",
+          "page": 19,
+          "content": "(c) 为什么没有矩阵把(2, 6)变换到(1, 0)以及把(1,3)变换到(0,1)?"
+        },
+        {
+          "type": "text",
+          "page": 19,
+          "content": "15 (a) 什么矩阵 M把(1, 0)变换到(0, 1)以及把(r, t)变换到(s, u)?"
+        },
+        {
+          "type": "text",
+          "page": 19,
+          "content": "(b) 什么矩阵 N把(a, c)变换到(b, d)以及把(1, 0)变换到(0, 1)?"
+        },
+        {
+          "type": "text",
+          "page": 19,
+          "content": "(c) 什么样的 a, b, c, d 的条件使得(b)不可能?"
+        },
+        {
+          "type": "text",
+          "page": 19,
+          "content": "16 (a) 问题15中，M与N然后产生一个矩阵可以把 $( a , c )$ 变换到(r, t)以及把 $( b , d )$变换到(s, u)?"
+        },
+        {
+          "type": "text",
+          "page": 19,
+          "content": "(b) 什么矩阵把(2, 5)变换到(1,1)以及把(1,3)变换到(0,2)?17"
+        },
+        {
+          "type": "text",
+          "page": 19,
+          "content": "17 如果你维持相同的基底但是放置成不同顺序，基底变换矩阵B是一个\\_矩阵。如果你维持基底向量在原来顺序却改变长度，B是一个矩阵。"
+        },
+        {
+          "type": "text",
+          "page": 19,
+          "content": "18 把轴向量(1,0)与(0,1)旋转一个角度θ的矩阵是Q，在新的(旋转后)轴之下，原始(1,0)的坐标为何？如何逆反是个棘手的问题，画出图形或是求解a与b:"
+        },
+        {
+          "type": "formula",
+          "page": 19,
+          "latex": "Q = \\begin{bmatrix} \\cos \\theta & - \\sin \\theta \\\\ \\sin \\theta & \\cos \\theta \\end{bmatrix} \\quad \\begin{bmatrix} 1 \\\\ 0 \\end{bmatrix} = a \\begin{bmatrix} \\cos \\theta \\\\ \\sin \\theta \\end{bmatrix} + b \\begin{bmatrix} - \\sin \\theta \\\\ \\cos \\theta \\end{bmatrix}"
+        },
+        {
+          "type": "text",
+          "page": 19,
+          "content": "19 把(1, 0)与(0, 1)变换到(1, 4)与(1, 5)的矩阵 B 是 。组合 $a ( 1 ,   4 ) + b ( 1 ,   5 )$等于(1,0)，求 $(a,b) = ( \\quad , \\quad )$ 。(1,0)的新坐标与 B或 $B ^ { - 1 }$ 的关联为何？"
+        },
+        {
+          "type": "text",
+          "page": 19,
+          "content": "问题20-23有关二次多项式 $y = A + Bx + Cx^{2}$ 的空间。"
+        },
+        {
+          "type": "text",
+          "page": 19,
+          "content": "20 在 x = 1 时抛物线 $w _ { 1 } = \\% ( x ^ { 2 } + x ) = 1$ ，在 $x = 0$ 与 $x = - 1$ 时抛物线是零。求出抛物线 $w _ { 2 }$ 与 $w _ { 3 }$ ，然后使用线性求出 y(x)。"
+        },
+        {
+          "type": "text",
+          "page": 19,
+          "content": "(a) x = 0 时 $w_{2}=1;\\ x=1$ 与 x = -1 时 $w _ { 2 } = 0$ C"
+        },
+        {
+          "type": "text",
+          "page": 19,
+          "content": "(b) x = -1 时 $w_{3}=0;\\ x=0$ 与 $x = 1$ 时 $w _ { 3 } = 0$ O"
+        },
+        {
+          "type": "text",
+          "page": 19,
+          "content": "(c) x = 1 时 $y(x) = 4; x = 0$ 时 $y(x)=5,\\ x=-1$ 时 $y ( x )   =   6$ 。使用 $w _ { 1 } , w _ { 2 } , w _ { 3 } .$"
+        },
+        {
+          "type": "text",
+          "page": 19,
+          "content": "21 二次多项式的一组基底是 $\\nu _ { 1 } = 1$ 与 $\\nu _ { 2 } = x$ 与 $\\nu _ { 3 } = x ^ { 2 }$ ，另一组基底来自问题20的 $w _ { 1 }$ 与 $w _ { 2 }$ 与 $w _ { 3 }   ,$ 。求出两个基底变换矩阵，分别从 $w ^ { \\flat } \\mathbf { s }$ 到 $\\nu ^ { \\flat } \\mathbf { S }$ 以及 $\\nu ^ { \\flat } \\mathbf { S }$ 到 ${ \\boldsymbol { w } } ^ { \\flat } \\mathbf { S }   .$"
+        },
+        {
+          "type": "text",
+          "page": 20,
+          "content": "22 如果抛物线 $y = A + Bx + Cx^{2}$ 在 $x = a$ 时抛物线=4，在 $x = b$ 时抛物线=5，在$x = c$ 时抛物线= 6，则A,B, C的三个方程式为何？求出 $3 { \\times } 3$ 矩阵的行列式，这个矩阵把4,5,6的数值变换到抛物线--还是有其他方式？"
+        },
+        {
+          "type": "text",
+          "page": 20,
+          "content": "23在 $m _ { 1 } , m _ { 2 } , . . . , m _ { 9 }$ 的什么条件下，下列三个抛物线构成所有抛物线 $a + b x + c x ^ { 2 }$空间的一组基底？"
+        },
+        {
+          "type": "formula",
+          "page": 20,
+          "latex": "\\boldsymbol{v}_{1}=m_{1}+m_{2}x+m_{3}x^{2}, \\quad \\boldsymbol{v}_{2}=m_{4}+m_{5}x+m_{6}x^{2}, \\quad \\boldsymbol{v}_{3}=m_{7}+m_{8}x+m_{9}x^{2}"
+        },
+        {
+          "type": "text",
+          "page": 20,
+          "content": "24 Gram-Schmidt 程序把 $\\boldsymbol{a}_{1}, \\boldsymbol{a}_{2}, \\boldsymbol{a}_{3}$ 变成正交基底 $\\pmb { q } _ { 1 } ,   \\pmb { q } _ { 2 } ,   \\pmb { q } _ { 3 }$ ，这些是 $A = Q R$ 的列。证明 R 是从 $\\pmb { a } ^ { \\flat } \\mathbf { S }$ 到 ${ \\pmb q } ^ { \\flat } { \\bf s }$ 的基底变换矩阵(当 $A = QR,\\ a_{2}$ 是 $\\dot { \\boldsymbol { q } ^ { \\prime } } \\boldsymbol { s }$ 的什么组合？)"
+        },
+        {
+          "type": "text",
+          "page": 20,
+          "content": "25 消元法使用 $A = L U$ 把A的行变成U的行，A的行2是U的行的什么组合？写成 $A ^ { \\mathrm { T } } = U ^ { \\mathrm { T } } L ^ { \\mathrm { T } }$ 处理列，基底变换矩阵是 $B = L ^ { \\mathrm { T } }$ ，如果矩阵是 ，我们就有了基底。"
+        },
+        {
+          "type": "text",
+          "page": 20,
+          "content": "26 假设 $\\pmb { \\nu } _ { 1 } ,   \\pmb { \\nu } _ { 2 } ,   \\pmb { \\nu } _ { 3 }$ 是对应T的特征向量，这个表示 $T ( \\boldsymbol { v } _ { i } ) = \\lambda _ { i } \\boldsymbol { v } _ { i } , \\quad i = 1 , 2 , 3$ 。当输入与输出基底都是 $\\pmb { v } ^ { \\flat } \\mathbf { S }$ 时，对应T的矩阵是什么？"
+        },
+        {
+          "type": "text",
+          "page": 20,
+          "content": "27 每个可逆的线性变换可以用I作为它的矩阵！选择任意输入基底 ${ \\pmb v } _ { 1 } , . . . , { \\pmb v } _ { n } ,$ 选择 $w _ { i } = T ( v _ { i } )$ 作为输出基底。为什么T必须是可逆？"
+        },
+        {
+          "type": "text",
+          "page": 20,
+          "content": "28 利用 $\\pmb { v } _ { 1 } = \\pmb { w } _ { 1 }$ 与 $\\pmb { v } _ { 2 } = \\pmb { w } _ { 2 }$ ，求出下列 $T   ^ { \\circ } \\mathbf { s }$ 的标准矩阵:(a) $T ( \\pmb { v } _ { 1 } ) = \\pmb { 0 }$ 与 $T ( \\boldsymbol { v } _ { 2 } ) = 3 \\boldsymbol { v } _ { 1 }$ (a) $T(v_1) = v_1   与   T(v_1 + v_2) = v_1$"
+        },
+        {
+          "type": "text",
+          "page": 20,
+          "content": "29 假设T把xy平面横跨x轴做反射，S把xy平面横跨y轴做反射。若 ${ \\pmb v }   =   ( x , y )$则 S(T(v))为何？找出对于乘积 $S T$ 的简单描述。"
+        },
+        {
+          "type": "text",
+          "page": 20,
+          "content": "30 假设 T是跨越 $4 5 ^ { \\circ }$ 直线的反射，S是横跨y轴的反射。若 $\\pmb { v }   =   ( 2 ,   1 )$ 则 $T ( \\pmb { v } ) = ( 1$ 2)。求 $S ( T ( \\pmb { v } ) )$ 与 $T ( S ( \\pmb { \\nu } ) )$ ，通常 $S T \\neq T S$ 0"
+        },
+        {
+          "type": "text",
+          "page": 20,
+          "content": "31 两个反射的乘积是一个旋转。把反射矩阵相乘求出旋转矩阵:"
+        },
+        {
+          "type": "formula",
+          "page": 20,
+          "latex": "\\begin{bmatrix} \\cos 2\\theta & \\sin 2\\theta \\\\ \\sin 2\\theta - \\cos 2\\theta \\end{bmatrix} \\begin{bmatrix} \\cos 2\\alpha & \\sin 2\\alpha \\\\ \\sin 2\\alpha - \\cos 2\\alpha \\end{bmatrix}"
+        },
+        {
+          "type": "text",
+          "page": 20,
+          "content": "32 假设 A 是秩 $r = 2$ 的 $3 { \\times } 4$ 矩阵且 $T ( { \\pmb v } ) = A { \\pmb v }$ ，从A的行空间选择 $\\pmb { v } _ { 1 }$ 与 $\\pmb { v } _ { 2 }$ 以及从零空间选择 $\\pmb { v } _ { 3 }$ 与 $\\nu _ { 4 }$ 作为输入基底。选择列空间的 $\\boldsymbol{w}_{1}=A \\boldsymbol{v}_{1}, \\quad \\boldsymbol{w}_{2}=A \\boldsymbol{v}_{2}$ 以及来自 $A ^ { \\mathrm { T } }$ 的零空间的 $\\pmb { w } _ { 3 }$ 作为输出基底向量。在这些基底下，什么样特别简单的矩阵可以代表 $T ?$"
+        },
+        {
+          "type": "text",
+          "page": 20,
+          "content": "33 已解范例8.2A中， $2 { \\times } 2$ 矩阵的空间M有基底 $\\scriptstyle { \\mathfrak { v } } _ { 1 } ,   { \\mathfrak { v } } _ { 2 } ,   { \\mathfrak { v } } _ { 3 } ,   { \\mathfrak { v } } _ { 4 } .$ 。假设T是用 $\\begin{bmatrix} a & b \\\\ c & d \\end{bmatrix}$去乘每个基底矩阵，当 $\\pmb { w } ^ { \\flat } \\mathbf { S }$ 等于 $\\pmb { \\mathscr { v } } ^ { \\flat } \\mathbf { S }$ 时，什么样的 $4 { \\times } 4$ 矩阵A在矩阵空间中可以代表变换 T?"
+        },
+        {
+          "type": "text",
+          "page": 20,
+          "content": "34 是非题:如果我们知道 $\\mathbf { R } ^ { n }$ 中 n 个相异非零向量的 $T ( \\pmb { \\nu } )$ ，则我们知道 $\\mathbf { R } ^ { n }$ 中每个向量ν的 $T ( \\pmb { \\nu } )$"
+        }
+      ]
+    },
+    {
+      "title": "8.3 搜寻好基底",
+      "level": 2,
+      "blocks": [
+        {
+          "type": "text",
+          "page": 21,
+          "content": "1 在新的输入基底 $B _ { \\mathrm { i n } }$ 与新的输出基底 $B _ { \\mathrm { o u t } }$ 下，每个矩阵A变成 $B _ { \\mathrm { o u t } } ^ { - 1 } A B _ { \\mathrm { i n } } \\circ$"
+        },
+        {
+          "type": "text",
+          "page": 21,
+          "content": "2 $B _ { \\mathrm { i n } } = B _ { \\mathrm { o u t } } = 4$ 的广义特征向量”产生乔丹形式 $J   =   B ^ { - 1 } A B$ 0"
+        },
+        {
+          "type": "text",
+          "page": 21,
+          "content": "3 傅里叶矩阵 $F = B_{ in } = B_{ out }$ 对角化每个循环矩阵(使用FFT)。"
+        },
+        {
+          "type": "text",
+          "page": 21,
+          "content": "4正弦与余弦，勒让德与契比雪夫:这些是函数空间的伟大基底。"
+        },
+        {
+          "type": "text",
+          "page": 21,
+          "content": "这是本书的重要段落，我害怕大部分读者会跳过去--或是没有精读，这是说明基底概念的第一章。第六章介绍特征向量x与第七章找出奇异向量ν与u，这是两位胜利者，但是很多其他的选择是非常有价值的。"
+        },
+        {
+          "type": "text",
+          "page": 21,
+          "content": "首先是段落8.2的纯代数，然后是好基底，输入基底向量是 $B _ { \\mathrm { i n } }$ 的列，输出基底向量是 $B _ { \\mathrm { o u t } }$ 的列。 $B _ { \\mathrm { i n } }$ 与 $B _ { \\mathrm { o u t } }$ 永远是可逆--基底向量无关!"
+        },
+        {
+          "type": "text",
+          "page": 21,
+          "content": "纯代数 若A是在标准基底下对应变换T的矩阵，则"
+        },
+        {
+          "type": "formula",
+          "page": 21,
+          "latex": "\\boldsymbol{B}_{ out } - \\boldsymbol{A} \\boldsymbol{B}_{ in }\\tag{1}"
+        },
+        {
+          "type": "text",
+          "page": 21,
+          "content": "标准基底向量是单位矩阵的列: $B _ { \\mathrm { i n } } = I _ { n \\times n }$ 与 $\\boldsymbol { B } _ { \\mathrm { o u t } } = \\boldsymbol { I } _ { m \\times m }$ C"
+        },
+        {
+          "type": "text",
+          "page": 21,
+          "content": "我们现在选择特殊的基底使得矩阵比A更清楚更简单，当 $B _ { \\mathrm { i n } } = B _ { \\mathrm { o u t } } = B$ ，方形矩阵 $B ^ { - 1 } A B$ 与A相似。"
+        },
+        {
+          "type": "text",
+          "page": 21,
+          "content": "应用代数 应用都与选择优质基底有关，下列是4个重要的向量选择以及3个函数的选择。段落8.2说明特征向量与奇异向量产生Λ与Σ，乔丹形式是新的:1 $B _ { \\mathrm { i n } } = B _ { \\mathrm { o u t } } =$ 特征向量矩阵X，则 $X ^ { - 1 } A X =$ 特征值在Λ。"
+        },
+        {
+          "type": "text",
+          "page": 21,
+          "content": "这个选择需要A是方形矩阵且有n个无关的特征向量，“A必须可以对角化”，当 $B _ { \\mathrm { i n } } = B _ { \\mathrm { o u t } }$ 是特征向量矩阵X时，我们得到A。"
+        },
+        {
+          "type": "text",
+          "page": 21,
+          "content": "2 $B _ { \\mathrm { i n } } = V$ 与 $B _ { \\mathrm { o u t } } = U ;$ A的奇异向量，则 $U ^ { - 1 } A V =$ 对角Σ。"
+        },
+        {
+          "type": "text",
+          "page": 21,
+          "content": "当 $B _ { \\mathrm { i n } }   =   B _ { \\mathrm { o u t } }$ 是奇异向量矩阵V与U时，Σ是奇异值矩阵(有 $\\sigma _ { 1 } ,   . . . ,   \\sigma _ { r }$ 在对角线)。回顾这些 $B _ { \\mathrm { i n } }$ 与 $B _ { \\mathrm { o u t } }$ 的列是 $A ^ { \\mathrm { T } } A$ 与 $\\boldsymbol { A } \\boldsymbol { A } ^ { \\mathrm { T } }$ 的正交单位特征向量，则 $\\boldsymbol { A } = \\boldsymbol { U } \\boldsymbol { \\Sigma } \\boldsymbol { V } ^ { \\mathrm { T } }$ 得到 $= U ^ { - 1 } A V _ { \\circ }$ 0"
+        },
+        {
+          "type": "text",
+          "page": 21,
+          "content": "3 $B _ { \\mathrm { i n } } = B _ { \\mathrm { o u t } } = { } ^ { \\alpha } A$ 的广义特征向量”，则 $B^{-1}AB =$ 乔丹形式 $J _ { \\circ }$"
+        },
+        {
+          "type": "text",
+          "page": 21,
+          "content": "A是方形矩阵但是它可能只有s个无关的特征向量，(若 $s = n$ ，则B是X而且J是Λ。）所有情形下乔丹创建 $n - s$ 个额外的“广义(generalized)”特征向量，目标在使得乔丹形式J尽可能是对角:"
+        },
+        {
+          "type": "text",
+          "page": 21,
+          "content": "i) 沿着J的对角线有 n 个方形的方块。"
+        },
+        {
+          "type": "text",
+          "page": 21,
+          "content": "ii) 每个方块有一个特征值λ与一个特征向量以及在对角线上方的 $1 \\mathrm { s }$好案例:有n个1×1的方块，每个方块有一个特征值，则J就是Λ(对角)。"
+        },
+        {
+          "type": "text",
+          "page": 22,
+          "content": "范例1 乔丹矩阵J有特征值λ = 2, 2, 3, 3(两个双重特征值)，因为J是三角形。这些特征值落在对角线。对于λ=2有两个无关特征向量，但是对应λ=3只有一条特征向量直线。对于每个矩阵 $C = B J B ^ { - 1 }$ 与J相似是成立的。"
+        },
+        {
+          "type": "formula",
+          "page": 22,
+          "latex": "\\begin{aligned}& 乔丹矩阵  \\quad J = \\left[ \\begin{array}{cc}2 &  \\\\& 2 \\\\&  \\\\& \\left( \\begin{matrix}3 & 1 \\\\0 & 3 \\\\\\end{matrix} \\right) \\\\\\end{array} \\right] &\\begin{array}{l}&  两个  1 \\times 1  方块  \\\\&  一个  2 \\times 2  方块  \\\\&  三个固有向量  \\\\&  固有值  2, 2, 3, 3 \\\\\\end{array}\\end{aligned}"
+        },
+        {
+          "type": "text",
+          "page": 22,
+          "content": "对应λ=2的特征向量是 $\\pmb { x } _ { 1 } = ( 1 , 0 , 0 , 0 )$ 与 $\\pmb { x } _ { 2 } = ( 0 , 1 , 0 , 0 )$ ，对应λ=3的一个特征向量是 $\\pmb { x } _ { 3 } = ( 0 , 0 , 1 , 0 )$ 。这个乔丹形式的“广义特征向量”是第四个标准基底 $\\pmb { x } _ { 4 } = ( 0$ 0,0,1)，J的特征向量(正常与广义)刚好是单位矩阵I的列 $\\pmb { x } _ { 1 } , \\pmb { x } _ { 2 } , \\pmb { x } _ { 4 } , \\pmb { x } _ { 4 }$"
+        },
+        {
+          "type": "text",
+          "page": 22,
+          "content": "注意 $(J - 3I)x_{4} = x_{3}$ ，广义向量 $x _ { 4 }$ 与真正的特征向量 $x _ { 3 }$ 产生关联，真正的 $x _ { 4 }$会有 $(J - 3I)x_{4} = \\mathbf{0}$ ，但是这里没有出现。"
+        },
+        {
+          "type": "text",
+          "page": 22,
+          "content": "每个与J相似的矩阵 $C = B J B ^ { - 1 }$ 会有真正的特征向量 $\\boldsymbol { b } _ { 1 } ,   \\boldsymbol { b } _ { 2 } ,   \\boldsymbol { b } _ { 3 }$ 在B的前三列，B的第四列会是一个C的广义特征向量 $b _ { 4 }$ ，并且紧扣真正的 $b _ { 3 }$ 。下列是一个快速证明:利用 $B { \\pmb x } _ { 3 } = { \\pmb b } _ { 3 }$ 与 $B { \\pmb x } _ { 4 } = { \\pmb b } _ { 4 }$ 说明第四列 $b _ { 4 }$ 借由 $(C - 3I)\\boldsymbol{b}_{4} = \\boldsymbol{b}_{3}$ 紧扣 $b _ { 3 }$ o"
+        },
+        {
+          "type": "formula",
+          "page": 22,
+          "latex": "( B J B ^ { - 1 } - 3 I ) \\pmb { b } _ { 4 } = B J \\pmb { x } _ { 4 } - 3 B \\pmb { x } _ { 4 } = B ( J - 3 I ) \\pmb { x } _ { 4 } = B \\pmb { x } _ { 3 } = \\pmb { b } _ { 3 }\\tag{2}"
+        },
+        {
+          "type": "text",
+          "page": 22,
+          "content": "乔丹定理的重点是每个方形矩阵A有一整组的特征向量与广义特征向量，当这些向量进入B的列，矩阵 $B ^ { - 1 } A B = J$ 是乔丹形式。基于范例1，下列是J的描述。"
+        }
+      ]
+    },
+    {
+      "title": "乔丹形式",
+      "level": 2,
+      "blocks": [
+        {
+          "type": "text",
+          "page": 22,
+          "content": "对于每个A，我们想要选择B使得 $\\boldsymbol { B } ^ { - 1 } \\boldsymbol { A } \\boldsymbol { B }$ 是尽可能对角。当A有一整组的n个特征向量，他们进入B的列，则B=X，矩阵 $X ^ { 1 } A X$ 是对角矩阵，句号。这是A的乔丹形式--当A可以对角化。在广义情况下，特征向量缺失，无法得到Λ。"
+        },
+        {
+          "type": "text",
+          "page": 22,
+          "content": "假设A有s个无关的特征向量，则它与有s个方块的乔丹矩阵相似，每个方块有一个特征值在对角线，而且有1's在特征值的上方。这个方块对应A的确切的一个特征值，则B既有正常的特征向量也有广义特征向量。"
+        },
+        {
+          "type": "text",
+          "page": 22,
+          "content": "当有n个特征向量时，全部n个方块都是1×1，这个情况下 $J = \\Lambda$"
+        },
+        {
+          "type": "text",
+          "page": 22,
+          "content": "对于任意方形矩阵 $\\boldsymbol { A } = \\boldsymbol { B } \\boldsymbol { J } \\boldsymbol { B } ^ { - 1 }$ ，乔丹形式是微分方程式 $d \\pmb { u } / d t = A \\pmb { u }$ 的解。其中解 $e ^ { A t } \\pmb { u } ( 0 )$ 变成 $\\pmb { u } ( t )   =   B e ^ { J t } B ^ { - 1 } \\pmb { u } ( 0 )$ ，J是三角形，它的矩阵指数 $e ^ { J t }$ 包含 $e ^ { \\lambda t }$ 乘次方$1 , t , . . . , t ^ { s - 1 }$ o"
+        },
+        {
+          "type": "text",
+          "page": 23,
+          "content": "(乔丹形式) 如果A有个无关的特征向量，则它与有个乔丹方块在对角线的乔丹矩阵相似，某个矩阵 B把A 放进乔丹形式:"
+        },
+        {
+          "type": "text",
+          "page": 23,
+          "content": "乔丹形式"
+        },
+        {
+          "type": "formula",
+          "page": 23,
+          "latex": "\\boldsymbol{B}^{-1} \\boldsymbol{A} \\boldsymbol{B} = \\begin{bmatrix} J_{1} & & \\\\ & \\ddots & \\\\ & & J_{s} \\end{bmatrix} = \\boldsymbol{J}^{\\mathrm{T}}\\tag{3}"
+        },
+        {
+          "type": "text",
+          "page": 23,
+          "content": "每个方块 $J _ { i }$ 有一个特征值 $\\lambda _ { i }$ 与一个特征向量与位于对角线上方的 $1 \\mathrm { s }$"
+        },
+        {
+          "type": "text",
+          "page": 23,
+          "content": "乔丹方块"
+        },
+        {
+          "type": "formula",
+          "page": 23,
+          "latex": "J_{i} = \\begin{bmatrix} \\lambda_{i} & 1 & & \\\\ & \\bullet & \\bullet & \\\\ & & \\bullet & 1 \\\\ & & & \\lambda_{i} \\end{bmatrix}\\tag{4}"
+        },
+        {
+          "type": "text",
+          "page": 23,
+          "content": "如果他们共享相同的乔丹形式 $J ,$ 则矩阵相似—否则就不相似。"
+        },
+        {
+          "type": "text",
+          "page": 23,
+          "content": "乔丹形式对于每个丢失的特征向量有一个非对角线的1(1's就在特征值旁边)，在每个相似矩阵的家族中，我们选择一个杰出的成员称为J，它是近乎对角(可能的话是完全对角)，我们可以快速求解 $d { \\pmb u } / d t = J { \\pmb u }$ 然后取次方 $j ^ { k }$ 。这个家族其他的矩阵都有 $\\boldsymbol { B } \\boldsymbol { J } \\boldsymbol { B } ^ { - 1 }$ 的形式。"
+        },
+        {
+          "type": "text",
+          "page": 23,
+          "content": "乔丹定理在我的教科书“线性代数与应用”中有证明，请参考那本书(或是更进阶的书)的证明。这项推理相当错综复杂，乔丹形式在实际计算上也不是那么流行-它的计算不稳定，A的一点轻微变化就会分离重复的特征值，并且移除非对角线的 $1 \\mathrm { s }$ --乔丹变回对角Λ。"
+        },
+        {
+          "type": "text",
+          "page": 23,
+          "content": "无论证明与否，你已经捕捉到相似性的中心概念--在保留重要性质下，使得A尽可能简单。最佳基底B得到 $B^{-1}AB = J$"
+        },
+        {
+          "type": "text",
+          "page": 23,
+          "content": "问题若 $A ^ { 2 }$ =零矩阵，求出特征值以及所有可能的乔丹形式。"
+        },
+        {
+          "type": "text",
+          "page": 23,
+          "content": "答案 特征值必须全部是零，因为 $A { \\pmb x } = \\lambda { \\pmb x }$ 得到 $A^{2} \\boldsymbol{x} = \\lambda^{2} \\boldsymbol{x} = 0 \\boldsymbol{x}$ 。A的乔丹形式有$\\bar { J } ^ { 2 } = 0$ ，因为 $J^{2} = (\\boldsymbol{B}^{-1} \\boldsymbol{A} \\boldsymbol{B}) (\\boldsymbol{B}^{-1} \\boldsymbol{A} \\boldsymbol{B}) = \\boldsymbol{B}^{-1} \\boldsymbol{A}^{2} \\boldsymbol{B} = \\boldsymbol{0}$ 。J的每个方块有 $\\lambda = 0$ 在对角线，检视方块大小是1,2,3的 $J _ { k } ^ { \\; 2 }$ i"
+        },
+        {
+          "type": "formula",
+          "page": 23,
+          "latex": "\\left[ 0 \\right] ^ { 2 } = \\left[ 0 \\right] \\quad \\begin{bmatrix} 0 & 1 \\\\ 0 & 0 \\end{bmatrix} ^ { 2 } = \\begin{bmatrix} 0 & 0 \\\\ 0 & 0 \\end{bmatrix} \\quad \\begin{bmatrix} 0 & 1 & 0 \\\\ 0 & 0 & 1 \\\\ 0 & 0 & 0 \\end{bmatrix} ^ { 2 } = \\begin{bmatrix} 0 & 0 & 1 \\\\ 0 & 0 & 0 \\\\ 0 & 0 & 0 \\end{bmatrix}"
+        },
+        {
+          "type": "text",
+          "page": 23,
+          "content": "结论:若 $\\mathcal { J } ^ { 2 } = 0$ 则所有的方块大小必须是1或2， $J ^ { 2 }$ 在 $3 { \\times } 3$ 时不是零。"
+        },
+        {
+          "type": "text",
+          "page": 23,
+          "content": "J的秩(与A)会是1's的全部个数，最大的秩是 $n / 2$ ，这个发生在有 $n / 2$ 个方块，每个方块的大小是2而且秩是1。"
+        },
+        {
+          "type": "text",
+          "page": 24,
+          "content": "现在应用数学最伟大的基底来了，他们的离散形式是 $\\mathbf { R } ^ { n }$ 中的向量，连续形式是函数空间中的函数。由于他们是一劳永逸的选择，不需要知道矩阵A，这些基底 $B _ { \\mathrm { i n } }   =   B _ { \\mathrm { o u t } }$ 可能无法把A对角化，但是对应用数学的许多重要矩阵来说，矩阵$\\boldsymbol { B } ^ { - 1 } \\boldsymbol { A } \\boldsymbol { B }$ 已经接近对角。【下方的4是接421页的3】"
+        },
+        {
+          "type": "text",
+          "page": 24,
+          "content": "4 $B _ { \\mathrm { i n } } = B _ { \\mathrm { o u t } } =$ 傅里叶矩阵F，则Fx 是x的离散傅里叶变换。"
+        },
+        {
+          "type": "text",
+          "page": 24,
+          "content": "这些字词告诉我们:方程式(6)的傅里叶矩阵有 $[ ( 1 , \\lambda , \\lambda ^ { 2 } , \\lambda ^ { 3 } )$ 的列是非常重要，这些是容易处理的优质基底。"
+        },
+        {
+          "type": "text",
+          "page": 24,
+          "content": "我们会问:哪些矩阵被F对角化？这次我们从特征向量 $( 1 , \\lambda , \\lambda ^ { 2 } , \\lambda ^ { 3 } )$ 开始，然后找出拥有这些特征向量的矩阵:"
+        },
+        {
+          "type": "formula",
+          "page": 24,
+          "latex": "\\begin{aligned}& 若  \\lambda^{4} = 1  则  \\quad P\\boldsymbol{x} =\\begin{bmatrix}0 & 1 & 0 & 0 \\\\0 & 0 & 1 & 0 \\\\0 & 0 & 0 & 1 \\\\1 & 0 & 0 & 0\\end{bmatrix}\\begin{bmatrix}1 \\\\\\lambda \\\\\\lambda^{2} \\\\\\lambda^{3}\\end{bmatrix}= \\lambda\\begin{bmatrix}1 \\\\\\lambda \\\\\\lambda^{2} \\\\\\lambda^{3}\\end{bmatrix}= \\lambda\\boldsymbol{x}.\\end{aligned}\\tag{5}"
+        },
+        {
+          "type": "text",
+          "page": 24,
+          "content": "P是排列矩阵，方程式 $P { \\pmb x } = \\lambda { \\pmb x }$ 说明x是特征向量而且λ是P的特征值。注意向量方程式的第4行是如何变成 $1 = \\lambda ^ { 4 }$ ，这个λ的规则使得所有事情有效。"
+        },
+        {
+          "type": "text",
+          "page": 24,
+          "content": "这个给出了4个不同的特征值λ？是的！这4个数字 $\\lambda = 1, i, -1, -i$ 全部都满足$\\lambda ^ { 4 } = 1$ 。(你知道 $i ^ { 2 } = - 1$ ，两边平方得到 $i ^ { 4 } = 1   \\mathrm { { _ { \\circ } } }   )$ 所以这4个数是P的特征值，每个特征值对应它的特征向量 $x = (1, \\lambda, \\lambda^2, \\lambda^3)$ 。特征向量矩阵F对角化排列矩阵 $P ;$"
+        },
+        {
+          "type": "formula",
+          "page": 24,
+          "latex": "特征值矩阵  \\Lambda \\quad \\begin{bmatrix} 1 & & & \\\\ & i & & \\\\ & & -1 & \\\\ & & & -i \\end{bmatrix} \\quad \\begin{bmatrix}  固有向量矩阵是  \\\\  傅里叶矩阵  F \\end{bmatrix} \\begin{bmatrix} 1 & 1 & 1 & 1 \\\\ 1 & i & -1 & -i \\\\ 1 & i^2 & 1 & \\left(-i\\right)^2 \\\\ 1 & i^3 & -1 & \\left(-i\\right)^3 \\end{bmatrix}\\tag{6}"
+        },
+        {
+          "type": "text",
+          "page": 24,
+          "content": "这些F的列是正交，因为他们是P的特征向量(一个正交矩阵)，不幸的是傅里叶矩阵F是复数(它是世界上最重要的复数矩阵)，利用快速傅里叶变换，可以很快速的执行乘法Fx百万次。FFT在段落9.3。"
+        },
+        {
+          "type": "text",
+          "page": 24,
+          "content": "关键问题:除了P之外的其他矩阵有相同的特征向量矩阵F吗？我们知道 $P ^ { 2 }$与 $P ^ { 3 }$ 与 $P ^ { 4 }$ 有与P相同的特征值，相同的的矩阵F可以对角化所有P的次方，并且 $P ^ { 2 }$ 与 $P ^ { 3 }$ 与 $P ^ { 4 }$ 的特征值是数字 $\\lambda ^ { 2 }$ 与 $\\lambda ^ { 3 }$ 与 $\\lambda ^ { 4 }$ 。例如 $P ^ { 2 } { \\pmb x } = \\lambda ^ { 2 } { \\pmb x }$"
+        },
+        {
+          "type": "formula",
+          "page": 24,
+          "latex": "\\boldsymbol{P}^{2} \\boldsymbol{x} = \\begin{bmatrix} 0 & 0 & 1 & 0 \\\\ 0 & 0 & 0 & 1 \\\\ 1 & 0 & 0 & 0 \\\\ 0 & 1 & 0 & 0 \\end{bmatrix} \\begin{bmatrix} 1 \\\\ \\lambda \\\\ \\lambda^{2} \\\\ \\lambda^{3} \\end{bmatrix} = \\lambda^{2} \\begin{bmatrix} 1 \\\\ \\lambda \\\\ \\lambda^{2} \\\\ \\lambda^{3} \\end{bmatrix} = \\lambda^{2} \\boldsymbol{x}  ,当  \\lambda^{4} = 1"
+        },
+        {
+          "type": "text",
+          "page": 25,
+          "content": "4次方是特殊情况，因为 $P ^ { 4 } = I _ { 5 }$ ，当我们进行4次的“循环排列”， $P ^ { 4 } \\pmb { x }$ 与我们开始的x相同， $P ^ { 4 }   =   I$ 的特征值就是1,1,1,1，而且这个数字1与P的所有特征值的4次方是一致的: $1 ^ { 4 }   = 1$ 且 $i ^ { 4 } = 1$ 且 $\\left( - 1 \\right) ^ { 4 }   = 1$ 且 $\\left( - i \\right) ^ { 4 }   = 1$"
+        },
+        {
+          "type": "text",
+          "page": 25,
+          "content": "多一个步骤带来更多的矩阵，若P与 $P ^ { 2 }$ 与 $P ^ { 3 }$ 与 $P ^ { 4 }   =   I$ 有相同的特征向量矩阵$F ,$ ，则任意的组合 $C = c_{1}P + c_{2}P^{2} + c_{3}P^{3} + c_{0}I$ 也有相同的 $F ;$"
+        },
+        {
+          "type": "formula",
+          "page": 25,
+          "latex": "循环矩阵  $\\boldsymbol{C} = \\begin{bmatrix}c_{0} & c_{1} & c_{2} & c_{3} \\\\c_{3} & c_{0} & c_{1} & c_{2} \\\\c_{2} & c_{3} & c_{0} & c_{1} \\\\c_{1} & c_{2} & c_{3} & c_{0}\\end{bmatrix}$ $\\begin{array}{l}  有固有向量在傅里叶矩阵  \\; F \\\\  有  \\; 4 \\;  个固有值  \\; c_0 + c_1 \\lambda + c_2 \\lambda^2 + c_3 \\lambda^3 \\\\  来自  \\; 4 \\;  个数字  \\; \\lambda = 1 , \\; i , \\; -1 , \\; -i \\\\  来自  \\; \\lambda = 1  的固有值是  \\; c_0 + c_1 + c_2 + c_3\\end{array}$"
+        },
+        {
+          "type": "text",
+          "page": 25,
+          "content": "这是一大步，我们发现所有的矩阵(循环矩阵C)的特征向量是F中的傅里叶向量，我们也知道C的4个特征值，但是直到现在我们还没有给出一个公式或是一个名称:"
+        },
+        {
+          "type": "formula",
+          "page": 25,
+          "latex": "\\begin{array}{l}\\boldsymbol{C}  的四个  \\\\ 固有值来自  \\\\ 傅里叶转换  \\boldsymbol{F} \\boldsymbol{c} \\\\\\end{array}\\quad \\boldsymbol{F} \\boldsymbol{c}=\\begin{bmatrix}1 & 1 & 1 & 1 \\\\1 & i & -1 & -i \\\\1 & -1 & 1 & -1 \\\\1 & -i & -1 & i \\\\\\end{bmatrix}\\begin{bmatrix}c_{0} \\\\c_{1} \\\\c_{2} \\\\c_{3} \\\\\\end{bmatrix}=\\begin{array}{l}c_{0}+c_{1}+c_{2}+c_{3} \\\\c_{0}+ic_{1}-c_{2}-ic_{3} \\\\c_{0}-c_{1}+c_{2}-c_{3} \\\\c_{0}-ic_{1}-c_{2}+ic_{3} \\\\\\end{array}"
+        },
+        {
+          "type": "text",
+          "page": 25,
+          "content": "范例2 相同的概念一样适用于傅里叶矩阵F与一个任意大小的循环矩阵 $C , 2 { \\times } 2$的矩阵看起来很平凡但是他们很有用。现在P的特征值是 $\\lambda ^ { 2 } = 1$ 而不是 $\\lambda ^ { 4 } = 1$ ，而且不需要复数 $i \\colon \\lambda   =   \\pm 1$ o"
+        },
+        {
+          "type": "formula",
+          "page": 25,
+          "latex": "F = \\begin{bmatrix} 1 & 1 \\\\ 1 & -1 \\end{bmatrix} \\quad P = \\begin{bmatrix} 0 & 1 \\\\ 1 & 0 \\end{bmatrix} \\quad C = \\begin{bmatrix} c_0 I + c_1 P \\\\ c_0 I + c_1 P \\end{bmatrix} \\quad C = \\begin{bmatrix} c_0 & c_1 \\\\ c_1 & c_0 \\end{bmatrix}"
+        },
+        {
+          "type": "text",
+          "page": 25,
+          "content": "C的特征值是 $c _ { 0 } + c _ { 1 }$ 与 $c _ { 0 } - c _ { 1 }$ ，当向量c是 $\\left| \\left( c _ { 0 } ,   c _ { 1 } \\right) \\right.$ ，这些特征值来自傅里叶变换$F c _ { 1 }$ ，变换Fc给出任意大小的C的特征值。"
+        },
+        {
+          "type": "text",
+          "page": 25,
+          "content": "注意循环矩阵有常数对角线，相同的数字 $c _ { 0 }$ 沿着主对角线，数字 $c _ { 1 }$ 在对角线上方，而且包围或是环绕对角线直到C的东南角，这说明了“循环”的名字，它可以指出矩阵是周期性或是循环性。甚至λ的次方也是循环的，因为 $\\lambda ^ { 4 } = 1$ 得到 $\\lambda ^ { 5 }$ $\\lambda ^ { 6 } , \\lambda ^ { 7 } , \\lambda ^ { 8 } = \\lambda , \\lambda ^ { 2 } , \\lambda ^ { 3 } , \\lambda ^ { 4 }$"
+        },
+        {
+          "type": "text",
+          "page": 25,
+          "content": "常数沿着对角线是C的一个主要性质，它对应微分方程式的常数系数，这正是傅里叶的完美工作！"
+        },
+        {
+          "type": "formula",
+          "page": 25,
+          "latex": "d^{2}u/dt^{2}=-u \\quad 的解是 \\quad u=c_{0}\\cos t+c_{1}\\sin t"
+        },
+        {
+          "type": "formula",
+          "page": 25,
+          "latex": "方程式  $\\begin{array} { r l } { \\boldsymbol { d } ^ { 2 } \\boldsymbol { u } / \\boldsymbol { d } t ^ { 2 } = t \\boldsymbol { u } } \\end{array}$  无法由基础函数求解"
+        },
+        {
+          "type": "text",
+          "page": 25,
+          "content": "这些方程式是线性，第一个是简单弹簧的震荡方程式，它是牛顿定律 $f   =   m a$其中质量 $m = 1$ $a = d ^ { 2 } u / d t ^ { 2 }$ ，以及力 $f   =   - u .$ 。常数系数产生你实际可以求解的微分方程式。"
+        },
+        {
+          "type": "text",
+          "page": 26,
+          "content": "方程式 $u ^ { \\prime \\prime } = t u$ 有一个变数系数t，这是物理学与光学的“埃里 $\\left( \\mathrm{A} \\mathrm{i} \\mathrm{r} \\mathrm{y} \\right)^{\\mathrm{p}}$ 方程式(它的推导可以解释彩虹)，当t通过零，解会完全改变，这些解需要无限级数。在此我们不讨论。"
+        },
+        {
+          "type": "text",
+          "page": 26,
+          "content": "重点是常数系数的方程式有简单解 $e ^ { \\lambda t }$ ，你把 $e ^ { \\lambda t }$ 代入微分方程式求出λ，这个数字λ就好像特征值。对于 $u = \\cos t$ 与 $u = \\sin t$ ，这个数字就是 $\\lambda = i  。$ 欧拉伟大的公式 $e^{it} = \\cos t + i\\sin t$ 引入复数，就好像我们在 $P$ 与 $C$ 看到的特征值一样。"
+        }
+      ]
+    },
+    {
+      "title": "函数空间的基底",
+      "level": 2,
+      "blocks": [
+        {
+          "type": "text",
+          "page": 26,
+          "content": "对于x的函数，第一个基底我会想到包含次方的 $1 , x , x ^ { 2 } , x ^ { 3 } , \\ldots ;$ ，不幸的是，这是一组很糟糕的基底。这些函数 $x ^ { n }$ 只是刚好无关， $x ^ { 1 0 }$ 几乎就是其他基底向量 $1 , x , \\ldots ,$ $x ^ { 9 }$ 的组合，实际上不可能使用这些劣质的“病态”基底去计算。"
+        },
+        {
+          "type": "text",
+          "page": 26,
+          "content": "如果我们有的是向量而不是函数，对于优质基底的测试要检视 $\\boldsymbol { B } ^ { \\mathrm { T } } \\boldsymbol { B }$ ，这个矩阵包含基底向量(B的列)之间的全部内积，当 $\\boldsymbol { B } ^ { \\mathrm { T } } \\boldsymbol { B } = \\boldsymbol { I } ,$ ，基底是正交单位，这是最好的可能。但是基底 $1,x,x^{2},... 产$ 生邪恶的希尔伯特矩阵: $\\boldsymbol { B } ^ { \\mathrm { T } } \\boldsymbol { B }$ 的最大特征值与最小特征值之间的比值超级巨大，一个巨大的条件数(condition number)表示一个不快乐的基底选择。"
+        },
+        {
+          "type": "text",
+          "page": 26,
+          "content": "注解 现在B的列是函数而不是向量，我们仍然使用 $\\boldsymbol { B } ^ { \\mathrm { T } } \\boldsymbol { B }$ 去测试无关性质，所以我们需要知道两个函数的点积(内积是比较好的名字)--这些是 $\\boldsymbol { B } ^ { \\mathrm { T } } \\boldsymbol { B }$ 中的数字。"
+        },
+        {
+          "type": "text",
+          "page": 26,
+          "content": "向量的点积就是 $\\boldsymbol{x}^{\\mathrm{T}} \\boldsymbol{y} = x_{1} y_{1} + \\cdots + x_{n} y_{n}$ ，函数的内积使用积分而不是相加，但是概念是完全适用:"
+        },
+        {
+          "type": "formula",
+          "page": 26,
+          "latex": "\\begin{aligned} 内积 (\\boldsymbol{f}, \\boldsymbol{g}) \\quad & = \\quad \\int f\\big(x\\big)g\\big(x\\big)dx \\\\ 复数内积 (\\boldsymbol{f}, \\boldsymbol{g}) \\quad & = \\quad \\int \\overline{f\\big(x\\big)}g\\big(x\\big)dx , \\quad \\overline{f} =  共轭复数  \\\\ 加权内积 (\\boldsymbol{f}, \\boldsymbol{g})_w \\quad & = \\quad \\int w\\big(x\\big)\\overline{f\\big(x\\big)}g\\big(x\\big)dx , w =  加权函数 \\end{aligned}"
+        },
+        {
+          "type": "text",
+          "page": 26,
+          "content": "当积分从 $x = 0$ 到 $x = 1$ ， $x ^ { i }$ 与 $x ^ { j }$ 的内积是"
+        },
+        {
+          "type": "formula",
+          "page": 26,
+          "latex": "\\int_{0}^{1} x^{i} x^{j} dx = \\frac{x^{i + j + 1}}{i + j + 1} \\bigg|_{x = 0}^{x = 1} = \\frac{1}{i + j + 1} = \\frac{1}{i + j + 1}"
+        },
+        {
+          "type": "text",
+          "page": 26,
+          "content": "借由变成 $x   =   - 1$ 到 $x = 1$ 对称的区间，我们立刻得到全部偶函数与全部奇函数的正交性:"
+        },
+        {
+          "type": "formula",
+          "page": 26,
+          "latex": "\\int_{-1}^{1} x^2   x^5   dx = 0 \\quad \\int_{-1}^{1} \\mathbf{even}(x) \\mathbf{odd}(x)   dx = 0"
+        },
+        {
+          "type": "text",
+          "page": 26,
+          "content": "这项改变使得一半的基底函数与另一半的基底函数正交。继续使用对称区间-1到1(或是-π到π)是如此简单，但是我们想要一组比次方项 $x ^ { n }$ 更好的基底--希望是正交基底。"
+        },
+        {
+          "type": "text",
+          "page": 26,
+          "content": "网址:linear.neocities.org 邮箱:876152660@qq.com"
+        }
+      ]
+    },
+    {
+      "title": "函数空间的正交基底",
+      "level": 2,
+      "blocks": [
+        {
+          "type": "text",
+          "page": 27,
+          "content": "下列是针对理论与计算的三个领先的偶-奇基底:"
+        },
+        {
+          "type": "text",
+          "page": 27,
+          "content": "5. 傅里叶基底 $1,\\sin x,\\cos x,\\sin 2x,\\cos 2x,\\ldots$"
+        },
+        {
+          "type": "text",
+          "page": 27,
+          "content": "6. 勒让德基底"
+        },
+        {
+          "type": "formula",
+          "page": 27,
+          "latex": "1,x,x^{2}-\\frac{1}{3},x^{3}-\\frac{3}{5}x,\\ldots"
+        },
+        {
+          "type": "text",
+          "page": 27,
+          "content": "7. 契比雪夫基底 $1 , x , 2 x ^ { 2 } - 1 , 4 x ^ { 3 } - 3 x , \\ldots$"
+        },
+        {
+          "type": "text",
+          "page": 27,
+          "content": "傅里叶基底函数(正弦与余弦)全部都是周期性，他们每隔 $2 \\pi$ 的区间一再重复这是因为 $\\cos \\left( x + 2 \\pi \\right) = \\cos x$ 与 $\\sin \\left( x + 2 \\pi \\right) = \\sin x$ 。所以这些基底对于函数f(x)特别的好，使得他们本身也是周期性: $f(x + 2\\pi) = f(x)$"
+        },
+        {
+          "type": "text",
+          "page": 27,
+          "content": "这组基底也是正交，每个正弦与余弦跟其他的正弦与余弦都是正交，我们当然不期待基底函数 cos nx 与本身正交"
+        },
+        {
+          "type": "text",
+          "page": 27,
+          "content": "最重要的是正弦-余弦基底对于近似也是特别的棒，如果我们有一个平滑的周期函数，则一些正弦与余弦(低频率)是我们全部需要的。f(x)的突跳以及信号中的杂讯会在较高频率看到(较大的n)，我们希望并且期待信号不会被杂讯淹没。"
+        },
+        {
+          "type": "text",
+          "page": 27,
+          "content": "傅里叶变换把 $f ( x )$ 与自己傅里叶级数中的系数 $a _ { k }$ 与 $b_{k}  产$ 生关联:"
+        },
+        {
+          "type": "text",
+          "page": 27,
+          "content": "傅里叶级数 $f(x) = a_{0} + b_{1}\\sin x + a_{1}\\cos x + b_{2}\\sin 2x + a_{2}\\cos 2x + \\ldots$"
+        },
+        {
+          "type": "text",
+          "page": 27,
+          "content": "我们看到函数空间是无限维度，它利用无限多的基底函数去完美捕捉一个典型函数 $f ( x )$ ，但是每个系数的公式(例如 $a _ { 3 } )$ 就像向量b 在通过a的直线的投影一样的 $\\boldsymbol{b}^{\\mathrm{T}} \\boldsymbol{a} / \\boldsymbol{a}^{\\mathrm{T}} \\boldsymbol{a}$ o"
+        },
+        {
+          "type": "text",
+          "page": 27,
+          "content": "现在我们把函数 $f ( x )$ 投影在函数空间中通过 cos 3x 的直线:"
+        },
+        {
+          "type": "formula",
+          "page": 27,
+          "latex": "a_{3} = \\frac{\\left( f(x),\\ \\cos 3x \\right)}{\\left( \\cos 3x,\\ \\cos 3x \\right)} = \\frac{\\int f(x)\\cos 3x\\ dx}{\\int \\cos 3x\\cos 3x\\ dx}\\tag{7}"
+        },
+        {
+          "type": "text",
+          "page": 27,
+          "content": "范例3 三角学里面的二倍角公式是 $\\cos 2x = 2\\cos^{2}x - 1$ ，这个告诉我们 $\\cos^{2}x = \\gamma_{2}$ $+ \\sqrt[1]{2} \\cos 2x$ ，一个非常短的傅里叶级数，所以 $\\sin ^{2}x=\\%-\\%\\cos 2x$ O"
+        },
+        {
+          "type": "text",
+          "page": 27,
+          "content": "傅里叶级数就是函数空间的线性代数。我会在第十章有关应用的章节作为亮点，好好的说明。"
+        }
+      ]
+    },
+    {
+      "title": "勒让德多项式与契比雪夫多项式",
+      "level": 2,
+      "blocks": [
+        {
+          "type": "text",
+          "page": 28,
+          "content": "勒让德多项式是应用格莱姆-施密特概念的结果(段落4.4)，计划是正交化这些次方项 $1 ,   x ,   x ^ { 2 } ,   \\ldots \\circ$ 首先在-1到1的区间，奇函数x已经与偶函数1正交，他们的乘积(x)(1)= x的积分是零。但是 $x ^ { 2 }$ 与1的内积是 $\\int x ^ { 2 } d x = 2 / 3$ :"
+        },
+        {
+          "type": "formula",
+          "page": 28,
+          "latex": "\\frac{\\left( x^{2}, 1 \\right)}{\\left( 1, 1 \\right)} = \\frac{\\int x^{2} dx}{\\int 1 dx} = \\frac{2 / 3}{2} = \\frac{1}{3}"
+        },
+        {
+          "type": "text",
+          "page": 28,
+          "content": "同理奇数次方 $x ^ { 3 }$ 在奇函数x的方向上有一个分量 $3 x / 5$"
+        },
+        {
+          "type": "formula",
+          "page": 28,
+          "latex": "\\frac{x^{3}}{(x, x)}=\\frac{\\int x^{4} d x}{\\int x^{2} d x}=\\frac{2 / 5}{2 / 3}=\\frac{3}{5}"
+        },
+        {
+          "type": "text",
+          "page": 28,
+          "content": "继续对 $x ^ { 4 } , x ^ { 5 } , \\ldots$ 使用格莱姆-施密特，得到每个勒让德函数--一组优质基底。"
+        },
+        {
+          "type": "text",
+          "page": 28,
+          "content": "最终我们转移到契比雪夫多项式 $1,x,2x^{2}-1,4x^{3}-3x,$ ，他们不是来自格莱姆-施密特，而是与1， $\\cos \\theta , \\cos 2 \\theta , \\cos 3 \\theta$ 有关，这个给出了巨大的计算优势--我们可以使用快速傅里叶变换。当我们令 $x = \\cos \\theta,$ 会出现契比雪夫与傅里叶的关联:"
+        },
+        {
+          "type": "text",
+          "page": 28,
+          "content": "契比雪夫"
+        },
+        {
+          "type": "text",
+          "page": 28,
+          "content": "到傅里叶"
+        },
+        {
+          "type": "formula",
+          "page": 28,
+          "latex": "2x^{2}-1=2\\left(\\cos\\theta\\right)^{2}-1=\\cos2\\theta"
+        },
+        {
+          "type": "formula",
+          "page": 28,
+          "latex": "4x^{3}-3x=4\\left(\\cos\\theta\\right)^{3}-3\\left(\\cos\\theta\\right)=\\cos3\\theta"
+        },
+        {
+          "type": "text",
+          "page": 28,
+          "content": "第 $n ^ { \\mathrm { t h } }$ 次的契比雪夫多项式 $T _ { n } ( x )$ 变换成傅里叶的 $\\cos n\\theta = T_{n}(\\cos \\theta)$"
+        },
+        {
+          "type": "text",
+          "page": 28,
+          "content": "注解这些多项式是一个大型软件计划“chebfun”的基础，每个函数f(x)被一个超级精确的契比雪夫近似取代，你可以积分f(x)，可以求解 $f ( x ) = 0$ ，可以求出极大值与极小值。不止如此，你可以求解关于 $f ( x )$ 的微分方程式--快速又高度精确。"
+        },
+        {
+          "type": "text",
+          "page": 28,
+          "content": "当 chebfun利用多项式取代了f(x)，你已经准备好解决问题了。"
+        }
+      ]
+    },
+    {
+      "title": "主要观念的复习",
+      "level": 2,
+      "blocks": [
+        {
+          "type": "text",
+          "page": 28,
+          "content": "1. 若矩阵B是良好条件(well-conditioned)，就是好基底。正交基底是最佳。"
+        },
+        {
+          "type": "text",
+          "page": 28,
+          "content": "2. 若 $\\boldsymbol{\\Lambda} = \\boldsymbol{B}^{-1} \\boldsymbol{A} \\boldsymbol{B}$ 是对角矩阵，也是好基底，但是乔丹形式J非常不稳定。"
+        },
+        {
+          "type": "text",
+          "page": 28,
+          "content": "3. 傅里叶矩阵可以对角化常数系数周期方程式:完美。"
+        },
+        {
+          "type": "text",
+          "page": 28,
+          "content": "4. 基底 $1 , x , x ^ { 2 } , \\ldots$ 得到 $\\boldsymbol { B } ^ { \\mathrm { T } } \\boldsymbol { B }$ = 希尔伯特矩阵:糟糕的计算。"
+        },
+        {
+          "type": "text",
+          "page": 28,
+          "content": "5. 勒让德与契比雪夫多项式是函数空间的极佳基底。"
+        }
+      ]
+    },
+    {
+      "title": "问题集8.3",
+      "level": 2,
+      "blocks": [
+        {
+          "type": "text",
+          "page": 29,
+          "content": "1 范例1中， $J - 3 I$ 的秩是多少？它的零空间的维度是多少？这个维度给出了 $\\lambda =$ 3对应的无关特征向量的个数。"
+        },
+        {
+          "type": "text",
+          "page": 29,
+          "content": "代数倍数值是2，因为 $\\operatorname* { d e t } \\left( J - \\lambda I \\right)$ 有重复因子 $( \\lambda - 3 ) ^ { 2 }$ 。几何倍数值是1，因为只有一个无关的特征向量。"
+        },
+        {
+          "type": "text",
+          "page": 29,
+          "content": "2 这些矩阵 $A _ { 1 }$ 及 $A _ { 2 }$ 与J相似，求解 $A _ { 1 } B _ { 1 } = B _ { 1 } J$ 与 $A _ { 2 } B _ { 2 } = B _ { 2 } J ,$ ，找出基底矩阵 $B _ { 1 }$与 $B _ { 2 }$ ，其中 $J   =   B _ { 1 } { } ^ { - 1 } A _ { 1 } B _ { 1 }$ 与 $J = B_{2}^{-1}A_{2}B_{2}$"
+        },
+        {
+          "type": "text",
+          "page": 29,
+          "content": "3 方块转置 $\\textbf { J } ^ { \\mathrm { T } }$ 与J有相同的三重特征值2(只有一个特征向量)，求出基底变换矩阵B使得 $J   =   B ^ { - 1 } J ^ { \\mathrm { T } } B ($ 表示 $B J   =   J ^ { \\mathrm { T } } B )$ :"
+        },
+        {
+          "type": "formula",
+          "page": 29,
+          "latex": "J = \\begin{bmatrix} 2 & 1 & 0 \\\\ 0 & 2 & 1 \\\\ 0 & 0 & 2 \\end{bmatrix} \\qquad J^{\\mathrm{T}} = \\begin{bmatrix} 2 & 0 & 0 \\\\ 1 & 2 & 0 \\\\ 0 & 1 & 2 \\end{bmatrix}"
+        },
+        {
+          "type": "text",
+          "page": 29,
+          "content": "4 J与K是有相同的零特征值与相同的秩2的乔丹形式，但是请证明不存在可逆的B可以求解 $B K = J B$ ，所以K与J不相似:"
+        },
+        {
+          "type": "formula",
+          "page": 29,
+          "latex": "\\begin{aligned} &J = \\begin{bmatrix} 0 & 1 & 0 & 0 \\\\& 0 & 0 & 0 \\\\& & 0 & 1 \\\\& & & 0 \\\\&\\end{bmatrix} \\quad  晧  \\quad K = \\begin{bmatrix} 0 & 1 & 0 & 0 \\\\& 0 & 1 & 0 \\\\& & 0 & 0 \\\\& & & 0 \\\\&\\end{bmatrix}\\\\ \\end{aligned}"
+        },
+        {
+          "type": "text",
+          "page": 29,
+          "content": "5 若 $\\boldsymbol { \\mathcal { A } } ^ { 3 } = \\boldsymbol { 0 }$ 显示所有的λ=0，以及所有的乔丹方块有 $J ^ {   3 } = 0$ ，且大小是1或2或3，所以 $\\mathrm { r a n k } ( A ) \\leq 2 n / 3$ 。若 $\\boldsymbol { \\mathcal { A } } ^ { n } = \\boldsymbol { 0 }$ ，为什么 $\\operatorname { r a n k } ( A ) \\leq n$"
+        },
+        {
+          "type": "text",
+          "page": 29,
+          "content": "6 证明 $\\pmb { u } ( t ) = \\left[ \\begin{matrix} { t e ^ { \\lambda t } } \\\\ { e ^ { \\lambda t } } \\end{matrix} \\right]$ 可以求解 $\\frac { d \\pmb { u } } { d t } = J \\pmb { u }$ ，其中 $J = \\begin{bmatrix} \\lambda & 1 \\\\ 0 & \\lambda \\end{bmatrix}$ 且 $\\pmb { u } ( 0 ) { = } { \\left[ \\begin{matrix} { 0 } \\\\ { 1 } \\end{matrix} \\right] }$"
+        },
+        {
+          "type": "text",
+          "page": 29,
+          "content": "7 证明差方程式 $v_{k + 2} - 2\\lambda v_{k + 1} + \\lambda^{2}v_{k} = 0$ 的解是 $\\nu _ { k }   = \\lambda ^ { k }$ 以及 $\\nu _ { k }   =   k \\lambda ^ { k }$ 。这些对应到问题6的 $e ^ { \\lambda t }$ 与 $t e ^ { \\lambda t }$"
+        },
+        {
+          "type": "text",
+          "page": 29,
+          "content": "8 $\\lambda ^ { 3 } = 1$ 的3个解是什么？他们是复数 $\\lambda = \\cos \\theta + i \\sin \\theta = e^{i \\theta}$ 则 $\\lambda ^ { 3 } = e ^ { 3 i \\theta } = 1$其中角度3θ是0或2π或 $4 \\pi _ { \\circ }$ 写出 $3 { \\times } 3$ 傅里叶矩阵，其中列是 $( 1 , \\lambda , \\lambda ^ { 2 } )$"
+        },
+        {
+          "type": "text",
+          "page": 29,
+          "content": "9 从问题8，确认任意 3×3 的循环 C矩阵都有特征向量 $( 1 , \\lambda , \\lambda ^ { 2 } )$ 。若你的矩阵C的对角线包含 $c _ { 0 } ,   c _ { 1 } ,   c _ { 2 }$ ，则它的特征值在 $F c$ 中。"
+        },
+        {
+          "type": "text",
+          "page": 29,
+          "content": "10 使用公式(7)求出 $f(x)=\\left\\{\\begin{aligned}1, & \\quad -L \\leq x \\leq L \\\\ 0, & \\quad L \\leq |x| \\leq 2\\pi\\end{aligned}\\right.$ 的傅里叶级数中的 $a_{3}\\cos 3x 。$"
+        }
+      ]
+    }
+  ]
+}
