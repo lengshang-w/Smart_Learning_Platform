@@ -127,7 +127,7 @@ class AnalysisTests(unittest.TestCase):
         self.assertTrue(self.service.raw_path(task['calls'][0]['callId']).exists())
         self.assertEqual(list((self.db.settings.resources_path / 'published').glob('*.json')), [])
         with self.db.connection() as c:
-            request = c.execute('SELECT request_snapshot_json FROM model_calls').fetchone()[0]
+            request = c.execute('SELECT t.input_snapshot_json FROM model_calls c JOIN video_analysis_tasks t USING(task_id)').fetchone()[0]
             self.assertNotIn('https://', request.split('prompt')[0])
             self.assertEqual(c.execute('SELECT previous_task_id FROM video_analysis_tasks').fetchone()[0], None)
 

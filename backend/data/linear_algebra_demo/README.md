@@ -18,4 +18,6 @@ python -m backend.tools.import_linear_algebra_demo
 
 数据包已排除测试教师 2 的账号、资源，以及该教师一道题在本课程中的组卷关系。历史作答未引用该题。包内没有视频二进制、原始模型响应和访问密钥。
 
+迁移 0027 后模型调用表不再重复保存输入快照。导入脚本兼容此数据包中的旧 `request_snapshot_json` 字段，会忽略该字段，完整输入仍由原任务的 `input_snapshot_json` 保存。
+
 导入后用演示教师查看正式资源库，用演示学生进入课程查看三个已绑定视频。播放还需要原 MP4 保留在 OSS，在本地后端配置 `OSS_BUCKET=2026zygc`、`OSS_REGION=cn-beijing`、`OSS_ENDPOINT=https://oss-cn-beijing.aliyuncs.com` 和单独分发的只读 AccessKey ID、Secret。查看已发布结果和播放均无需 DashScope 密钥。

@@ -14,16 +14,20 @@ _LOG_LOCK = threading.Lock()
 from .prompts import ANSWER_PROMPT, PLAN_PROMPT, KNOWLEDGE_PLAN_PROMPT
 from .llm import ModelError
 from .resources import public_resource
+from .vocabulary import load_candidates
 
 
 class LearningAssistant:
-    def __init__(self, resources, vectors, embedder, client, settings, knowledge=None, knowledge_vectors=None):
+    def __init__(self, resources, vectors, embedder, client, settings, knowledge=None, knowledge_vectors=None,
+                 *, knowledge_candidates=None):
         self.resources = resources
         self.vectors = vectors
         self.embedder = embedder
         self.client = client
         self.settings = settings
         self.knowledge = knowledge
+        self.candidate_provider = load_candidates if knowledge_candidates is None else None
+        self.knowledge_candidates = knowledge_candidates or []
         self.resource_index = None
         self.knowledge_index = None
         if knowledge is not None:
@@ -44,6 +48,7 @@ class LearningAssistant:
                     or not all(isinstance(p, str) and p.strip() for p in points)):
                 raise ValueError("knowledge_points 必须为有界非空字符串数组")
             result["knowledge_points"] = list(dict.fromkeys(p.strip() for p in points))
+            self._check_points(result['knowledge_points'])
         return result
 
     def retrieve(self, needs):
@@ -101,15 +106,17 @@ class LearningAssistant:
             answer = re.sub(citation_pattern, lambda match: f"[{match.group(1)}]", answer)
             # PDF 与 title 从本轮证据回填，保证展示全部来源且不依赖模型抄写。
             cited = list(dict.fromkeys(re.findall(r"\[(k_[A-Za-z0-9_]+)\]", answer)))
+            if knowledge_hits and not cited:
+                raise ValueError('基于知识库的回答必须引用本轮 knowledge_id，以生成参考资料')
             evidence = {item["knowledge_id"]: item for item in knowledge_hits}
             references = []
             for key in cited:
                 sources = evidence[key].get("sources", [])
                 if sources:
                     references.append(f"[{key}] " + "；".join(
-                        f"{source['source']} / {source['title']}" for source in sources))
+                        f"{source.get('filename', source['source'])} / {source['title']}" for source in sources))
             if references:
-                answer = answer.rstrip() + "\n\n知识来源：\n" + "\n".join(references)
+                answer = answer.rstrip() + "\n\n参考资料：\n" + "\n".join(references)
         sources = {item["segment_id"]: item for item in candidates}
         checked, seen = [], set()
         for item in recommendations:
@@ -134,7 +141,14 @@ class LearningAssistant:
         if (not isinstance(values, list) or not 1 <= len(values) <= self.settings.max_needs
                 or not all(isinstance(v, str) and v.strip() for v in values)):
             raise ValueError("knowledge_points 必须为有界非空字符串数组")
-        return list(dict.fromkeys(v.strip() for v in values))
+        points = list(dict.fromkeys(v.strip() for v in values))
+        self._check_points(points)
+        return points
+
+    def _check_points(self, points):
+        allowed = {p['name'] for p in self.knowledge_candidates}
+        if any(point not in allowed for point in points):
+            raise ValueError('knowledge_points 必须逐字选自 knowledge_candidates 中的正式名称')
 
     def ask(self, question, history=None):
         if not isinstance(question, str) or not question.strip():
@@ -149,6 +163,11 @@ class LearningAssistant:
             context["conversation_history"] = history
         try:
             if self.knowledge is not None:
+                if self.candidate_provider:
+                    self.knowledge_candidates = self.candidate_provider()
+                context['knowledge_candidates'] = self.knowledge_candidates
+                record['knowledge_candidate_ids'] = [p['point_id'] for p in self.knowledge_candidates]
+                record['knowledge_retrieval'] = 'knowledge_point_only'
                 stage = "知识点分解"
                 query_points = self.client.ask_json(KNOWLEDGE_PLAN_PROMPT,
                     {**context, "max_knowledge_points": self.settings.max_needs}, self._validate_query_points)

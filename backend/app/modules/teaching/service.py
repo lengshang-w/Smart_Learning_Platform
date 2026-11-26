@@ -68,6 +68,12 @@ class TeachingService:
         }
         if quizzes:
             payload['quizzes'] = [list(q) for q in quizzes]
+        documents = c.execute('''SELECT sd.section_id,sd.document_id,sd.sort_order
+            FROM section_documents sd JOIN sections s USING(section_id) WHERE s.course_id=?
+            ORDER BY sd.section_id,sd.sort_order,sd.document_id''', (course_id,)).fetchall()
+        # Preserve existing publication hashes for courses with no documents.
+        if documents:
+            payload['documents'] = [list(d) for d in documents]
         return hashlib.sha256(json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode('utf-8')).hexdigest()
 
     def publish_course(self, course_id, user_id):
@@ -81,6 +87,10 @@ class TeachingService:
                 raise TeachingError('COURSE_EMPTY', '请先建立至少一个小节', 409)
             for section in sections:
                 self._validate_videos(c, json.loads(section['video_ids_json']), json.loads(section['required_video_ids_json']), course_id)
+            if c.execute('''SELECT 1 FROM section_documents sd JOIN sections s USING(section_id)
+                    JOIN documents d USING(document_id) WHERE s.course_id=? AND d.category_id IS NOT ?''',
+                    (course_id,course['category_id'])).fetchone():
+                raise TeachingError('RESOURCE_CATEGORY_MISMATCH', '文档与课程必须属于同一类别', 409)
             # First publication raises every section from V0 to V1; later publications keep it.
             c.execute("UPDATE sections SET revision=MAX(revision,1) WHERE chapter_id IN (SELECT chapter_id FROM chapters WHERE course_id=?)", (course_id,))
             digest = self._arrangement_hash(c, course_id)
@@ -200,6 +210,7 @@ class TeachingService:
                                  (course_id,)).fetchall()
             resources = c.execute("""SELECT sv.section_id,v.video_id,v.title,v.duration_ms FROM section_videos sv
                 JOIN sections s USING(section_id) JOIN videos v USING(video_id) WHERE s.course_id=?""", (course_id,)).fetchall()
+            documents = self._course_documents(c, course_id)
         metadata = {}
         for video in resources:
             metadata.setdefault(video['section_id'], {})[video['video_id']] = {
@@ -215,6 +226,7 @@ class TeachingService:
             'chapters': [{
                 'chapterId': chapter['chapter_id'], 'title': chapter['title'], 'sortOrder': chapter['sort_order'],
                 'sections': [{**self._section_summary(s), 'quizTitle': s['quiz_title'],
+                              'documents': documents.get(s['section_id'], []),
                               'videoDetails': metadata.get(s['section_id'], {})}
                              for s in by_chapter.get(chapter['chapter_id'], [])],
             } for chapter in chapters],
@@ -684,16 +696,28 @@ class TeachingService:
                 return None
             chapters = c.execute('SELECT * FROM chapters WHERE course_id=? ORDER BY sort_order, chapter_id', (course_id,)).fetchall()
             sections = c.execute("SELECT * FROM teaching_sections WHERE course_id=? AND course_status='published' ORDER BY chapter_id, sort_order, section_id", (course_id,)).fetchall()
+            documents = self._course_documents(c, course_id)
         by_chapter = {}
         for section in sections:
             by_chapter.setdefault(section['chapter_id'], []).append(section)
         return {'courseId': course['course_id'], 'name': course['name'], 'teacher': course['teacher_name'],
                 'chapters': [{'chapterId': chapter['chapter_id'], 'title': chapter['title'], 'sections': [
                     {'sectionId': s['section_id'], 'title': s['title'], 'videoIds': json.loads(s['video_ids_json']),
+                     'documents': documents.get(s['section_id'], []),
                      'requiredVideoIds': json.loads(s['required_video_ids_json']), 'publishedVersion': s['revision']}
                     for s in by_chapter.get(chapter['chapter_id'], [])]} for chapter in chapters]}
 
     # -- helpers -----------------------------------------------------------
+
+    @staticmethod
+    def _course_documents(c, course_id):
+        result = {}
+        for row in c.execute('''SELECT sd.section_id,sd.document_id,sd.sort_order,d.title,d.original_filename,d.size_bytes
+                FROM section_documents sd JOIN sections s USING(section_id) JOIN documents d USING(document_id)
+                WHERE s.course_id=? ORDER BY sd.section_id,sd.sort_order,sd.document_id''', (course_id,)):
+            result.setdefault(row['section_id'], []).append(dict(documentId=row['document_id'], title=row['title'],
+                originalFilename=row['original_filename'],sizeBytes=row['size_bytes'],sortOrder=row['sort_order']))
+        return result
 
     def _validate_videos(self, connection, video_ids, required_video_ids, course_id):
         if len(video_ids) != len(set(video_ids)):

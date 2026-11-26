@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -23,6 +24,12 @@ def seed_test_candidates(database):
                 (f"{fixture['pool_id']}:{order}", fixture['pool_id'], name, order, fixture['source'], utc_now()))
 
 
+def request_fingerprint(configuration):
+    """Hash teacher-submitted intent, excluding mutable server templates/config."""
+    canonical = json.dumps(configuration, ensure_ascii=False, sort_keys=True, separators=(',', ':'))
+    return hashlib.sha256(canonical.encode('utf-8')).hexdigest()
+
+
 class AnalysisService:
     def __init__(self, database, store, client):
         self.db, self.store, self.client = database, store, client
@@ -43,14 +50,37 @@ class AnalysisService:
                 [{'pool_id': 'category:' + row['category_id'], 'source': 'category', 'name': row['knowledge_set_name'],
                   'category_id': row['category_id'], 'knowledge_revision': row['knowledge_revision'], 'total': row['total']} for row in categories])
 
-    def create(self, video_id, user_id, request_key, pool_id=None, confirm_reanalysis=False):
+    def create(self, video_id, user_id, request_key, pool_id=None, confirm_reanalysis=False, *,
+               selected_point_ids=None, knowledge_revision=None, additional_requirements=''):
         if not isinstance(request_key, str) or not 1 <= len(request_key) <= 128:
             raise UploadError('INVALID_REQUEST_KEY', '缺少有效的分析请求幂等键')
+        if not isinstance(additional_requirements, str) or len(additional_requirements) > 2000:
+            raise UploadError('INVALID_REQUIREMENTS', '附加要求最多 2000 字')
+        additional_requirements = additional_requirements.strip()
+        if selected_point_ids is not None and (not isinstance(selected_point_ids, list) or not selected_point_ids
+                or any(not isinstance(point, str) or not point for point in selected_point_ids)
+                or len(set(selected_point_ids)) != len(selected_point_ids)):
+            raise UploadError('INVALID_POINT_SELECTION', '请至少选择一个知识点，且不得重复')
+        if selected_point_ids is not None and knowledge_revision is None:
+            raise UploadError('KNOWLEDGE_REVISION_REQUIRED', '选择子集前请读取最新知识点候选')
+        configuration = {'pool_id': pool_id, 'selected_point_ids': sorted(selected_point_ids) if selected_point_ids is not None else None,
+                         'knowledge_revision': knowledge_revision, 'additional_requirements': additional_requirements}
+        fingerprint = request_fingerprint(configuration)
         with self.db.transaction() as connection:
             old = connection.execute('SELECT * FROM video_analysis_tasks WHERE request_key=?', (request_key,)).fetchone()
             if old:
                 if old['video_id'] != video_id or old['requested_by'] != user_id:
                     raise UploadError('REQUEST_KEY_CONFLICT', '幂等键与其他请求冲突', 409)
+                old_snapshot = json.loads(old['input_snapshot_json'])
+                old_fingerprint = old_snapshot.get('request_fingerprint')
+                if old_fingerprint is None:
+                    old_configuration = old_snapshot.get('request_configuration', {
+                        'pool_id': old_snapshot.get('pool_id'), 'selected_point_ids': None,
+                        'knowledge_revision': None, 'additional_requirements': '',
+                    })
+                    old_fingerprint = request_fingerprint(old_configuration)
+                if old_fingerprint != fingerprint:
+                    raise UploadError('REQUEST_KEY_CONFLICT', '幂等键已用于其他分析配置，请重新提交', 409)
                 return {'taskId': old['task_id'], 'status': old['status'], 'reused': True}
             if not self.client.configured():
                 raise UploadError('MODEL_NOT_CONFIGURED', '请先填写后端模型 API Key 与端点并重启', 503)
@@ -85,16 +115,25 @@ class AnalysisService:
                 points = [dict(row) for row in rows]
                 candidate_source = 'category'
                 knowledge_revision = category['knowledge_revision']
+                if configuration['knowledge_revision'] is not None and configuration['knowledge_revision'] != knowledge_revision:
+                    raise UploadError('KNOWLEDGE_REVISION_CHANGED', '知识点候选已更新，请重新读取并确认本次选择', 409)
             elif pool_id:
                 rows = connection.execute('SELECT candidate_id,name FROM resource_knowledge_candidates WHERE pool_id=? ORDER BY sort_order', (pool_id,)).fetchall()
                 if not rows:
                     raise UploadError('POOL_NOT_FOUND', '候选池不存在，请刷新候选组后重试')
                 points = [dict(row) for row in rows]
                 candidate_source = 'test_fixture'
+            if selected_point_ids is not None:
+                allowed = {point['candidate_id'] for point in points}
+                if not set(selected_point_ids) <= allowed:
+                    raise UploadError('INVALID_POINT_SELECTION', '所选知识点不属于本次类别的最新候选')
+                points = [point for point in points if point['candidate_id'] in selected_point_ids]
             labels = load_labels()
             snapshot = {
                 'pool_id': pool_id, 'knowledge_points': [row['name'] for row in points],
                 'knowledge_candidates': points, 'candidate_source': candidate_source, 'candidate_category_id': candidate_category_id, 'candidate_knowledge_revision': knowledge_revision,
+                'selection_mode': 'subset' if selected_point_ids is not None else 'all',
+                'additional_requirements': additional_requirements, 'request_fingerprint': fingerprint,
                 'teaching_roles': labels['teaching_roles'], 'presentation_modes': labels['presentation_modes'],
                 'labels_version': labels['version'], 'prompt_version': PROMPT_VERSION, 'max_labels_per_field': 2, 'max_video_knowledge_points': 3,
                 'duration_ms': video['duration_ms'], 'category_id': video['category_id'],
@@ -310,6 +349,12 @@ class AnalysisService:
                         error_message='视频正在发布或已发布，分析任务已停止'
                     WHERE task_id=?""", (utc_now(), row['task_id']))
                 return True
+            current = connection.execute('SELECT source_task_id FROM video_understandings WHERE video_id=?', (row['video_id'],)).fetchone()
+            if current and current['source_task_id'] != row['previous_task_id']:
+                connection.execute("""UPDATE video_analysis_tasks SET status='interrupted',finished_at=?,
+                    error_code='STALE_REANALYSIS',error_message='已有更新的理解草稿，请基于最新草稿重新理解'
+                    WHERE task_id=?""", (utc_now(), row['task_id']))
+                return True
             task = dict(row)
             connection.execute("UPDATE video_analysis_tasks SET status='running',started_at=COALESCE(started_at,?),finished_at=NULL WHERE task_id=?", (utc_now(), task['task_id']))
             call_no = connection.execute('SELECT COALESCE(max(call_no),0)+1 FROM model_calls WHERE task_id=?', (task['task_id'],)).fetchone()[0]
@@ -320,10 +365,10 @@ class AnalysisService:
             signed = self.store.sign(task['oss_bucket'], task['oss_object_key'])
             with self.db.transaction() as connection:
                 connection.execute('''INSERT INTO model_calls
-                    (call_id,task_id,call_no,model,prompt_version,request_snapshot_json,status,started_at,raw_response_path)
-                    VALUES (?,?,?,?,?,?,'running',?,?)''',
+                    (call_id,task_id,call_no,model,prompt_version,status,started_at,raw_response_path)
+                    VALUES (?,?,?,?,?,'running',?,?)''',
                     (call_id, task['task_id'], call_no, snapshot['model'], snapshot['prompt_version'],
-                     json.dumps({'video_id': task['video_id'], **snapshot}, ensure_ascii=False), utc_now(),
+                     utc_now(),
                      self.db.settings.relative_resource_path(raw_path)))
             started = time.monotonic()
             raw = self.client.analyze(signed['playUrl'], snapshot['prompt'], snapshot)

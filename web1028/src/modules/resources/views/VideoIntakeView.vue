@@ -3,6 +3,8 @@ import { useRoute, useRouter } from 'vue-router'
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import { teachingRequest } from '../../teaching/api.js'
 import VideoReviewPanel from '../components/VideoReviewPanel.vue'
+import ReanalysisDialog from '../components/ReanalysisDialog.vue'
+const reanalysisVideoId = ref(null)
 const route = useRoute(), router = useRouter()
 const uploadTarget = computed(() => route.query.sectionId && route.query.courseId ? route.query : null)
 const boundTarget = ref(null), bindingDialog = ref(null), fileInput = ref(null)
@@ -146,17 +148,12 @@ async function refreshTasks() {
 }
 async function reanalyze(videoId) {
   if (!categoryId.value || analysisBusy.value) return
-  if (!window.confirm('重新理解会再次请求模型，可能产生费用。新结果校验成功后将替换当前待审核草稿，继续？')) return
-  analysisBusy.value = true
-  if (!requestKeys.has(videoId)) requestKeys.set(videoId, crypto.randomUUID())
-  try {
-    await request(`/videos/${videoId}/analysis-tasks`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ requestKey: requestKeys.get(videoId), categoryId: categoryId.value }) })
-    requestKeys.delete(videoId); taskPage.value = 1
-    message.value = '重新理解任务已创建。原草稿会保留到新结果校验成功。'
-    await Promise.all([refreshTasks(), refreshVideos()])
-  } catch (error) { reportError(error) }
-  finally { analysisBusy.value = false }
+  reanalysisVideoId.value = videoId
+}
+async function reanalysisCreated() {
+  reanalysisVideoId.value = null; taskPage.value = 1
+  message.value = '重新理解任务已创建，本次候选与附加要求已冻结。原草稿会保留到新结果校验成功。'
+  await Promise.all([refreshTasks(), refreshVideos()]).catch(reportError)
 }
 async function analyze(video) {
   if (!categoryId.value || !candidatePool.value || !video.canAnalyze) return
@@ -192,6 +189,7 @@ async function taskMove(offset) { taskPage.value += offset; await refreshTasks()
 async function reviewChanged() { await Promise.all([refreshTasks(), refreshVideos()]).catch(reportError) }
 watch(categoryId, () => {
   categoryGeneration += 1
+  reanalysisVideoId.value = null
   file.value = null; title.value = ''; message.value = ''; result.value = null
   draft.value = null
   videos.value = []; pending.value = []; tasks.value = []
@@ -278,6 +276,8 @@ onBeforeUnmount(() => { categoryGeneration += 1; clearInterval(taskTimer) })
     </section>
     <VideoReviewPanel v-if="draft" :key="draft.resultId" :result-id="draft.resultId" :category-id="categoryId"
       :analysis-active="draftAnalysisActive" :reanalyzing="analysisBusy" @bound="showBound" @changed="reviewChanged" @reanalyze="reanalyze" />
+    <ReanalysisDialog v-if="reanalysisVideoId" :key="reanalysisVideoId" :video-id="reanalysisVideoId" :category-id="categoryId"
+      @close="reanalysisVideoId = null" @created="reanalysisCreated" />
     </div>
   </div>
 </template>

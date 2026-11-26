@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 from types import SimpleNamespace as NS
 import test_playback as fixtures
 from backend.app.core.auth import AuthService
@@ -34,6 +35,31 @@ class CourseProgressTests(unittest.TestCase):
         event=EvidenceInput(eventId=f'{student}-{sid}-{key}',sessionId=session['sessionId'],sequence=seq,kind='complete',positionMs=0,offsetMs=0,activeRanges=[])
         self.learning.record(student,event)
         self.learning.record(student,event)
+
+    def test_recent_duration_clips_intervals_and_ignores_session_open_time(self):
+        now = 1800000000000
+        cutoff = now - 7 * 86400000
+        self.learning.now = lambda: now
+        def interval(start, end, student='demo-student', section=None):
+            return dict(student_id=student, section_id=section or self.sids[0],
+                        opened_at='2000-01-01T00:00:00.000Z', start_ms=start, end_ms=end)
+        rows = [
+            interval(cutoff - 10000, cutoff + 10000),
+            interval(cutoff + 5000, cutoff + 15000),
+            interval(cutoff - 20000, cutoff),
+            interval(now - 5000, now + 10000),
+            interval(now + 10000, now + 20000),
+            interval(cutoff, cutoff + 1000, student='s2'),
+            interval(cutoff, cutoff + 2000, section=self.sids[1]),
+        ]
+        with patch('backend.app.modules.student.service.quiz_intervals', return_value=rows):
+            value = self.learning.course_progress(self.cid)
+        section = value['sections'][0]
+        student = next(row for row in section['students'] if row['studentId'] == 'demo-student')
+        self.assertEqual(student['recent7DurationMs'], 20000)
+        other = next(row for row in section['students'] if row['studentId'] == 's2')
+        self.assertEqual(other['recent7DurationMs'], 1000)
+        self.assertEqual(value['sections'][1]['students'][0]['recent7DurationMs'], 2000)
 
     def test_mean_includes_zero_and_differs_from_fully_completed_rate(self):
         for student in ('demo-student','s2'):

@@ -28,8 +28,8 @@ class DatabaseTests(unittest.TestCase):
 
     def call(self, connection, call="c1", task="t1", number=1):
         connection.execute("""INSERT INTO model_calls
-            (call_id, task_id, call_no, model, prompt_version, request_snapshot_json,
-             status, started_at) VALUES (?, ?, ?, 'test-model', 'v1', '{}', 'succeeded', ?)""",
+            (call_id, task_id, call_no, model, prompt_version,
+             status, started_at) VALUES (?, ?, ?, 'test-model', 'v1', 'succeeded', ?)""",
             (call, task, number, utc_now()))
 
     def result(self, connection, result="r1", task="t1", call="c1", video="demo-video-001"):
@@ -80,7 +80,7 @@ class DatabaseTests(unittest.TestCase):
             self.assertEqual(connection.execute("SELECT count(*) FROM videos").fetchone()[0], 1)
             self.assertEqual(connection.execute("SELECT title FROM videos").fetchone()[0], "user edit")
             self.assertEqual(connection.execute("SELECT course_id FROM videos").fetchone()[0], None)
-            self.assertEqual(connection.execute("SELECT count(*) FROM schema_migrations").fetchone()[0], 28)
+            self.assertEqual(connection.execute("SELECT count(*) FROM schema_migrations").fetchone()[0], 30)
         for directory in ("raw", "published", "logs"):
             self.assertTrue((self.settings.resources_path / directory).is_dir())
 
@@ -111,7 +111,7 @@ class DatabaseTests(unittest.TestCase):
             self.db.initialize(migrations)
         with self.db.connection() as connection:
             self.assertIsNone(connection.execute("SELECT name FROM sqlite_master WHERE name='should_rollback'").fetchone())
-            self.assertEqual(connection.execute("SELECT count(*) FROM schema_migrations").fetchone()[0], 28)
+            self.assertEqual(connection.execute("SELECT count(*) FROM schema_migrations").fetchone()[0], 30)
         new.unlink()
         (migrations / first.name).write_text(first.read_text(encoding="utf-8") + "\n-- changed\n", encoding="utf-8")
         with self.assertRaisesRegex(RuntimeError, "Applied migration changed"):

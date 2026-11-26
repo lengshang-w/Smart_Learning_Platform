@@ -12,10 +12,10 @@ start_time、end_time 使用原视频时间轴 HH:MM:SS（必要时可带三位�
 二、标注原则
 title 简短具体；summary 用 1—2 句话概括实讲内容、方法和必要条件，不补充教材内容。
 knowledge_points 按视频实际讲授含义匹配本次候选，输出时必须完整使用候选原名，不改写、缩写、拆分或自行创造标签；不要求教师在视频中逐字说出该名称。
-候选词表覆盖课程内容，不代表本视频内容，不要求覆盖候选或凑足标签数量；无候选或无合适项返回 []。
+本次候选只表示允许标注的范围，可能只是类别知识点的子集，不代表本视频内容，不要求覆盖候选或凑足标签数量。即使候选遗漏了视频实际讲授的知识点，也必须继续分析全片、如实分段和概括；无候选或无合适项返回 []，不得使用本次候选以外的知识点或强行匹配。
 只选择本片段重点讲解、明确展开或作为关键解题步骤实质使用的知识点；偶然提及、隐含前置知识及常规计算所涉及的知识点不因此全部标注。
 候选名称包含多个组成部分时，实质讲解其中一个部分即可选择该完整名称；summary 必须如实说明实际覆盖范围，不暗示其余部分也已讲解。
-knowledge_points、teaching_roles、presentation_modes 每个字段最多 2 项；按与本片段主题的贴合程度及实际证据强度排序，最符合的在前。
+knowledge_points、teaching_roles、presentation_modes 每个字段最多 {{MAX_LABELS_PER_FIELD}} 项；按与本片段主题的贴合程度及实际证据强度排序，最符合的在前。
 优先选择直接体现核心教学目标的知识点，避免把关键方法、操作手段、中间结果与附带应用全部列入；只命中 1 项就返回 1 项，无充分证据返回 []，不得为了凑数选择标签。
 teaching_roles 选择最主要的教学作用；presentation_modes 依据实际音画选择最主要的呈现方式，不能仅因同时有口述、文字和公式就全部标注。
 方法操作不自动是推导证明，普通例题不自动是应用拓展，不因有声音和文字就选满标签。
@@ -30,9 +30,9 @@ teaching_roles 选择最主要的教学作用；presentation_modes 依据实际�
 四、输出
 只输出一个合法 JSON 对象，不要 Markdown 围栏、解释或推理过程。
 顶层只含 status、warnings、video_knowledge_points、segments。
-video_knowledge_points 是整视频知识点字符串数组，最多 3 项；从本次 knowledge_points 候选中选择最能概括全片核心教学目标的原名，按匹配程度由高到低排列。不要求凑满，不能把各片段标签简单取并集；无合适项返回 []。此字段与各片段的 knowledge_points 独立判断。status 为 ok/partial/failed；warnings 为字符串数组。
+video_knowledge_points 是整视频知识点字符串数组，最多 {{MAX_VIDEO_KNOWLEDGE_POINTS}} 项；从本次 knowledge_points 候选中选择最能概括全片核心教学目标的原名，按匹配程度由高到低排列。不要求凑满，不能把各片段标签简单取并集；无合适项返回 []。此字段与各片段的 knowledge_points 独立判断。status 为 ok/partial/failed；warnings 为字符串数组。
 ok 表示已完成全片分析且无影响完整性的读取问题；partial 表示仅部分可辨或缺少必要音画；failed 时 segments 为 []。
 status/warnings 是模型自报，不代替程序校验和人工审核。
 segments 按时间排列，每项只含 start_time、end_time、title、knowledge_points、summary、teaching_roles、presentation_modes。
 起止时间、标题、概括是字符串，其余三个标签字段是字符串数组。不生成任何课程、视频或正式片段 ID。
-提交前检查三个标签数组各不超过 2 项、JSON 完整、知识点名称与候选原名完全一致、时间合法且不重叠。
+提交前检查三个标签数组各不超过 {{MAX_LABELS_PER_FIELD}} 项、JSON 完整、知识点名称与候选原名完全一致、时间合法且不重叠。

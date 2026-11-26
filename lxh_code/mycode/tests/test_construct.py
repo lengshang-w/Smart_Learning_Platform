@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from mycode.construct import main
 from mycode.knowledge import (build_draft, refine_draft, normalize_document,
@@ -25,13 +26,19 @@ class FakeClient:
                  "sources": [{"source": context["source"], "title": context["title"]}]},
             ]})
         if "knowledge_point" in system:
-            return validate({"paragraphs": [{"id": p["id"], "knowledge_point": "单位向量"}
+            return validate({"paragraphs": [{"id": p["id"], "knowledge_point_id": 'unit-vector'}
                                              for p in context["paragraphs"]]})
         return validate({"paragraphs": [{"content": "对于非零向量 $v$，$u=v/\\|v\\|$ 是与 $v$ 同方向的单位向量，其长度为一。",
                                          "input_ids": [p["id"] for p in context["paragraphs"]]}]})
 
 
 class ConstructTests(unittest.TestCase):
+    def setUp(self):
+        fake = patch('mycode.vocabulary.load_candidates', return_value=[
+            {'point_id': 'unit-vector', 'name': '单位向量', 'category_id': 'linear-algebra'}])
+        fake.start()
+        self.addCleanup(fake.stop)
+
     def test_mineru_version_requires_ocr_fix(self):
         for installed in ("4.1.0", "4.1.7"):
             check_mineru_version(installed)
@@ -167,7 +174,8 @@ class ConstructTests(unittest.TestCase):
                 label_knowledge(out, BadClient(), {"model": "fake"})
             label_knowledge(out, FakeClient(), {"model": "fake"})
             result = parse_paragraphs((out / "knowledge.txt").read_text(encoding="utf-8"), True)[0]
-            self.assertEqual(result, {**records[0], "knowledge_point": "单位向量"})
+            self.assertEqual(result, {**records[0], "knowledge_point": "单位向量",
+                                     'knowledge_point_id': 'unit-vector', 'category_id': 'linear-algebra'})
 
     def test_draft_rejects_invented_source_or_rewritten_title(self):
         class InventingClient:

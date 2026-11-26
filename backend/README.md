@@ -1,5 +1,9 @@
 # 平台统一后端：Python + FastAPI
 
+2026-11-24：新增正式 PDF 入库、小节绑定、学生下载及 D 的 OSS 原件同步工具。接口、配置与交接边界见 [文档上传与下载后端接入1124](../docs/文档上传与下载后端接入1124.md)。新增迁移 `0026_documents.sql`，没有新增知识库任务表。前端已接入上传文档页、小节文档管理、学生下载及正式资源库的 ID／上传者筛选。
+
+更新按钮接口为 `POST /api/resources/documents/knowledge-update`，GET 同路径查询进度。`DOCUMENT_KNOWLEDGE_ASSISTANT_ENABLED=false` 默认只同步 PDF，设为 `true` 并重启后端后才执行助手知识库更新；不需要前端改变调用方式。
+
 日常运行的统一入口为仓库根目录 `python main.py`，自动准备前端构建并启动本后端。完整 Conda 环境见根目录 `environment.yml`；以下 `python -m backend` 方式仍可用于独立启动后端和前端热更新开发。
 
 2026-11-22：学生端新增跨周阶段学习目标，按课程章节、截止日期和实际完成记录规划多日学习；接口、完成口径及后续教师端对接见 [学生阶段学习目标](../docs/zrj/学生阶段学习目标1122.md)。

@@ -4,9 +4,10 @@ import { useRoute, useRouter } from 'vue-router'
 import { teachingRequest } from '../../teaching/api.js'
 import { resourceRequest } from '../api.js'
 import VideoReviewPanel from '../components/VideoReviewPanel.vue'
+import DocumentBrowser from '../components/DocumentBrowser.vue'
 
 const route = useRoute(), router = useRouter()
-const tab = computed(() => route.query.tab === '题目' ? '题目' : '视频与片段')
+const tab = computed(() => ['题目', '文档'].includes(route.query.tab) ? route.query.tab : '视频与片段')
 const categories = ref([]), categoryId = ref(''), categoryDetail = ref(null)
 const videoResultId = computed(() =>
   route.query.categoryId === categoryId.value && typeof route.query.videoResultId === 'string' ? route.query.videoResultId : '')
@@ -80,6 +81,7 @@ async function loadVideos() {
   }
 }
 function loadActiveList() {
+  if (tab.value === '文档') return Promise.resolve()
   return tab.value === '题目' ? loadQuestions() : loadVideos()
 }
 function filterVideos() {
@@ -139,7 +141,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="question-library">
+  <div class="page-container question-library">
     <header class="page-heading"><div><h1>正式资源库</h1><p>浏览课程类别中的正式资源。</p></div></header>
     <section class="panel context-panel">
       <label for="library-category">课程类别</label>
@@ -150,7 +152,7 @@ onMounted(async () => {
       <p v-if="categoryError" class="error" role="alert">{{ categoryError }}</p>
     </section>
     <div class="tabs" role="tablist" aria-label="资源类型">
-      <button v-for="name in ['视频与片段', '题目']" :key="name" type="button" role="tab"
+      <button v-for="name in ['视频与片段', '文档', '题目']" :key="name" type="button" role="tab"
         :aria-selected="tab === name" :class="{ active: tab === name }" @click="setTab(name)">{{ name }}</button>
     </div>
     <template v-if="tab === '视频与片段'">
@@ -194,6 +196,10 @@ onMounted(async () => {
         </template>
       </section>
     </template>
+    <section v-else-if="tab === '文档'" class="panel question-panel" aria-label="正式文档">
+      <div class="section-head"><h2>文档</h2><RouterLink class="link-button" :to="{ path: '/teacher/document-intake', query: categoryId ? { categoryId } : {} }">上传文档</RouterLink></div>
+      <DocumentBrowser :category-id="categoryId" />
+    </section>
     <section v-else class="panel question-panel" aria-label="正式题目">
       <div class="section-head"><h2>题目</h2><button type="button" class="primary" @click="newQuestion">新建题目</button></div>
       <p v-if="!categoryId" class="muted">选择课程类别后浏览题目。</p>

@@ -20,6 +20,9 @@ class ChatClient:
     def __init__(self, settings):
         if not settings.api_key.strip():
             raise ValueError("请在 mycode/config.py 中填写 API_KEY")
+        address = urlsplit(settings.base_url)
+        if address.scheme not in ('http', 'https') or not address.hostname:
+            raise ModelError('百炼服务地址无效，请检查 DASHSCOPE_BASE_URL 或 config.py 中的 BASE_URL')
         self.settings = settings
         self.opener = build_opener(ProxyHandler() if settings.use_system_proxy else ProxyHandler({}))
 

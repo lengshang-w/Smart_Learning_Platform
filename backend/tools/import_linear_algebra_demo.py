@@ -44,9 +44,9 @@ def add_row(c, table, row):
         insert(c, table, row)
 
 
-def install_publication(directory, row, rollback):
+def install_publication(directory, row, rollback, package=PACKAGE):
     filename = str(UUID(row['result_id'])) + '.json'
-    data = (PACKAGE / 'published' / filename).read_bytes()
+    data = (package / 'published' / filename).read_bytes()
     if hashlib.sha256(data).hexdigest() != row['published_sha256']:
         raise ValueError(f'正式 JSON 校验失败：{filename}')
     dest = directory / filename
@@ -59,8 +59,8 @@ def install_publication(directory, row, rollback):
         output.write(data)
 
 
-def import_demo(settings):
-    data = json.loads((PACKAGE / 'data.json').read_text(encoding='utf-8'))
+def import_demo(settings, package=PACKAGE):
+    data = json.loads((package / 'data.json').read_text(encoding='utf-8'))
     if set(data) != set(TABLES):
         raise ValueError('数据包表清单不匹配')
     db = Database(settings)
@@ -82,6 +82,10 @@ def import_demo(settings):
                                            "AND name='new_session_revision_required'").fetchone()[0]
                 c.execute('DROP TRIGGER new_session_revision_required')
             for row in data[table]:
+                if table == 'model_calls':
+                    # Pre-0027 packages duplicated task inputs in every call.
+                    # The original task snapshot is imported separately.
+                    row = {key: value for key, value in row.items() if key != 'request_snapshot_json'}
                 if not keys or not set(row) <= names:
                     raise ValueError(f'{table} 字段不匹配，请使用与数据包配套的代码版本')
                 identity = tuple(row[key] for key in keys)
@@ -97,7 +101,7 @@ def import_demo(settings):
         if c.execute('PRAGMA foreign_key_check').fetchone():
             raise ValueError('导入后外键检查失败')
         for row in data['video_understandings']:
-            install_publication(settings.resources_path / 'published', row, rollback)
+            install_publication(settings.resources_path / 'published', row, rollback, package)
         # Commit before releasing file cleanup callbacks.
         c.commit()
         rollback.pop_all()
