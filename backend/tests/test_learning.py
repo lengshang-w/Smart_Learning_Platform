@@ -10,6 +10,7 @@ from backend.app.main import create_app
 from backend.app.modules.student.models import SessionInput, EvidenceInput
 from backend.app.modules.student.service import LearningService, DAY_MS, union_duration
 from backend.app.modules.student.contracts import TeachingGateway
+from watch_fixture import seed_watch
 
 
 class BoundTeaching(TeachingGateway):
@@ -109,20 +110,50 @@ class LearningTests(unittest.TestCase):
         self.clock += 1000
         self.learning.record('demo-student', self.event(a))
         self.assertEqual(self.learning.course_progress('course-1')['completion']['value'], 0)
-        for seq in (2, 3):
+        watch_a = seed_watch(self.db, a, 'watch-a')
+        for seq in (watch_a, watch_a + 1):
             self.learning.record('demo-student', self.event(a, f'complete-{seq}', sequence=seq, kind='complete', ranges=[]))
         self.assertEqual(self.learning.course_progress('course-1')['completion']['value'], .5)
         b = self.start('b', source='course', courseId='course-1', chapterId='w1', sectionId='s2')
         self.assertEqual(b['progress']['positionMs'], 1000)
         self.assertFalse(b['completed'])
-        self.learning.record('demo-student', self.event(b, 'complete-b', offset=0, position=1000, kind='complete', ranges=[]))
+        watch_b = seed_watch(self.db, b, 'watch-b')
+        self.learning.record('demo-student', self.event(b, 'complete-b', offset=0, position=1000, sequence=watch_b, kind='complete', ranges=[]))
         self.assertEqual(self.learning.course_progress('course-1')['completion']['value'], 1)
         self.assertEqual(self.learning.portrait('demo-student')['stats']['completedVideoCount'], 1)
+
+    def test_completion_requires_mostly_watched_video(self):
+        session = self.start()
+        self.clock += 31000
+        self.learning.record('demo-student', self.event(session, 'watch-half', offset=30000, position=30000,
+            ranges=[{'startOffsetMs': n * 2500, 'endOffsetMs': (n + 1) * 2500,
+                     'fromPositionMs': n * 2500, 'toPositionMs': (n + 1) * 2500} for n in range(12)]))
+        early = self.event(session, 'early-complete', sequence=2, offset=30000, position=30000, ranges=[], kind='complete')
+        first = self.learning.record('demo-student', early)
+        self.assertFalse(first['completed'])
+        self.assertIn('80%', first['completionMessage'])
+        self.assertFalse(self.learning.progress('demo-student', 'demo-video-001')['completed'])
+        self.clock += 21000
+        self.learning.record('demo-student', self.event(session, 'watch-rest', sequence=3, offset=50000, position=50000,
+            ranges=[{'startOffsetMs': 30000 + n * 2500, 'endOffsetMs': 30000 + (n + 1) * 2500,
+                     'fromPositionMs': 30000 + n * 2500, 'toPositionMs': 30000 + (n + 1) * 2500} for n in range(8)]))
+        replay = self.learning.record('demo-student', early)
+        self.assertEqual(replay, {**first, 'duplicate': True})
+        finished = self.event(session, 'late-complete', sequence=4, offset=50000, position=50000,
+                              ranges=[], kind='complete')
+        self.assertTrue(self.learning.record('demo-student', finished)['completed'])
+        self.assertTrue(self.learning.record('demo-student', finished)['completed'])
+        self.assertTrue(self.learning.progress('demo-student', 'demo-video-001')['completed'])
+        with self.db.connection() as c:
+            self.assertEqual(c.execute("SELECT kind FROM learning_events WHERE event_id='early-complete'").fetchone()[0],
+                             'checkpoint')
+            self.assertEqual(c.execute('SELECT source_event_id FROM learning_completions').fetchone()[0], 'late-complete')
 
     def test_heartbeat_not_mastery_and_completion_needs_canonical_points(self):
         a = self.start(); self.clock += 1000
         self.learning.record('demo-student', self.event(a))
-        self.learning.record('demo-student', self.event(a, 'complete-a', sequence=2, kind='complete', ranges=[]))
+        watch_a = seed_watch(self.db, a, 'watch-heartbeat')
+        self.learning.record('demo-student', self.event(a, 'complete-a', sequence=watch_a, kind='complete', ranges=[]))
         self.assertEqual(self.learning.portrait('demo-student')['points'], [])
         self.learning.teaching = BoundTeaching()
         b = self.start('mapped'); self.clock += 1000
@@ -133,7 +164,8 @@ class LearningTests(unittest.TestCase):
         self.publication.read_published=lambda rid: {**original(rid),'knowledge_point_source':'course',
             'video_knowledge_point_ids':['c-point'],'video_knowledge_points':['C正式知识点']}
         c = self.start('course', source='course', courseId='course-1', sectionId='s1')
-        self.learning.record('demo-student', self.event(c, 'mapped-completion', offset=0, ranges=[], kind='complete'))
+        watch_c = seed_watch(self.db, c, 'watch-mapped')
+        self.learning.record('demo-student', self.event(c, 'mapped-completion', offset=0, ranges=[], kind='complete', sequence=watch_c))
         p = self.learning.portrait('demo-student')
         self.assertIsNone(p['points'][0]['mastery'])
         self.assertIsNone(p['radar'][0]['value'])
@@ -143,7 +175,8 @@ class LearningTests(unittest.TestCase):
         self.assertNotIn('mapped-completion', p['radar'][2]['evidenceRefs'])
         self.learning.teaching.get_points = lambda _, course_id=None: [{'id': f'point-{i}', 'name': f'知识点{i}'} for i in (1, 2, 3)]
         d = self.start('three-points', source='course', courseId='course-1', sectionId='s2')
-        self.learning.record('demo-student', self.event(d, 'three-complete', offset=0, ranges=[], kind='complete'))
+        watch_d = seed_watch(self.db, d, 'watch-three')
+        self.learning.record('demo-student', self.event(d, 'three-complete', offset=0, ranges=[], kind='complete', sequence=watch_d))
         knowledge = self.learning.portrait('demo-student')['radar'][0]
         self.assertIsNone(knowledge['value'])
         self.assertEqual(knowledge['evidenceRefs'], [])

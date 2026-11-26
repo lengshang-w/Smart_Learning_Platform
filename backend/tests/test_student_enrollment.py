@@ -8,6 +8,7 @@ from backend.app.main import create_app
 from backend.app.modules.student.learning_plan import LearningPlanService
 from backend.app.modules.student.portrait_rules import TZ, DAY_MS, behavior_scores
 from backend.app.modules.teaching.service import TeachingService
+from watch_fixture import seed_watch
 
 
 class EnrollmentTests(unittest.TestCase):
@@ -77,7 +78,10 @@ class EnrollmentTests(unittest.TestCase):
             self.assertEqual(len(c.get('/api/student/courses').json()['items']),1)
             self.assertEqual(c.get(f'/api/student/courses/{self.cid}/tree').status_code,200)
             session=c.post('/api/student/learning-sessions',json=payload).json()
-            self.assertEqual(c.post('/api/evidence',json={'eventId':'done','sessionId':session['sessionId'],'sequence':1,'kind':'complete','offsetMs':0,'positionMs':0,'activeRanges':[]}).status_code,202)
+            sequence = seed_watch(self.db, session)
+            done = c.post('/api/evidence',json={'eventId':'done','sessionId':session['sessionId'],'sequence':sequence,'kind':'complete','offsetMs':0,'positionMs':0,'activeRanges':[]})
+            self.assertEqual(done.status_code,202)
+            self.assertTrue(done.json()['completed'])
             progress=c.get(f'/api/student/courses/{self.cid}/progress').json()
             self.assertEqual(progress['completion']['value'],1)
             self.assertEqual(progress['completedItems'],[{'sectionId':self.sid,'videoId':'demo-video-001'}])
@@ -92,7 +96,7 @@ class EnrollmentTests(unittest.TestCase):
             self.login(c,'student')
             self.assertEqual(c.get('/api/student/courses').json()['items'],[])
             self.assertEqual(c.post('/api/student/learning-sessions',json=payload).status_code,403)
-            self.assertEqual(c.post('/api/evidence',json={'eventId':'after-removal','sessionId':session['sessionId'],'sequence':2,'kind':'checkpoint','offsetMs':0,'positionMs':0,'activeRanges':[]}).status_code,403)
+            self.assertEqual(c.post('/api/evidence',json={'eventId':'after-removal','sessionId':session['sessionId'],'sequence':sequence+1,'kind':'checkpoint','offsetMs':0,'positionMs':0,'activeRanges':[]}).status_code,403)
 
     def test_rejection_reapply_and_closed_course(self):
         with TestClient(self.app) as c:

@@ -97,10 +97,11 @@ onMounted(load)
     <p v-else-if="loading" class="course-state" role="status">正在加载课程目录…</p>
     <section v-else-if="tree" class="panel course-catalog">
       <p v-if="progress">本课程有效学习 {{ (progress.studyDurationMs/60000).toFixed(1) }} 分钟 · 必学完成 {{ progress.completion.ready ? (progress.completion.value*100).toFixed(1)+'%' : progress.completion.reason }}</p>
+      <p v-if="progress?.quiz">本课程测验表现 {{ progress.quiz.ready ? (progress.quiz.value * 100).toFixed(1) + '%' : progress.quiz.reason }}</p>
       <section v-if="progress" class="course-progress" aria-label="我的课程完成率">
         <strong v-if="progress.completion.ready">已完成 {{ progress.completedRequiredItems }} / {{ progress.requiredItemCount }} 项必学视频</strong>
         <progress v-if="progress.completion.ready" :value="progress.completedRequiredItems" :max="progress.requiredItemCount" aria-label="必学视频进度"></progress>
-        <p>以主动标记完成为依据；选学视频与测验不计入。按当前课程安排计算，安排变化后比例可能变化。</p>
+        <p>以主动标记完成为依据（有效观看需达到片长的 80%）；选学视频与测验不计入。按当前课程安排计算，安排变化后比例可能变化。</p>
         <p>课程版本 V{{ progress.courseVersion }} · 统计于 {{ new Date(progress.computedAt).toLocaleString('zh-CN') }}</p>
         <p v-if="progress.excludedRequiredCount">{{ progress.excludedRequiredCount }} 项因资源未发布或绑定失效，暂不计入分子和分母。</p>
         <p v-if="scopeNotice" role="status">{{ scopeNotice }}</p>

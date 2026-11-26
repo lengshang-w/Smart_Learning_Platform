@@ -9,7 +9,7 @@ from fastapi import HTTPException
 
 from .contracts import TeachingGateway
 from .portrait_rules import RULE_VERSION, ACTIVE_DAY_MS, PortraitGateway, behavior_scores
-from .quiz_analytics import personal as quiz_personal
+from .quiz_analytics import course_report, measure as quiz_measure, personal as quiz_personal
 from .advanced_portrait import calculate as advanced_portrait
 
 DAY_MS = 86400000
@@ -65,6 +65,23 @@ def completion_scope(session):
     return 'direct' if session['source'] == 'direct' else encode([session['course_id'], session['section_id']])
 
 
+COMPLETION_WATCH_RATIO = 0.8
+
+
+def watched_ms(connection, student_id, session):
+    """Effective watch time already saved for the same video and completion scope."""
+    if session['source'] == 'direct':
+        rows = connection.execute('''SELECT i.start_ms,i.end_ms FROM learning_intervals i
+            JOIN learning_events e USING(event_id) JOIN learning_sessions s USING(session_id)
+            WHERE s.student_id=? AND s.video_id=? AND s.source='direct' ''', (student_id, session['video_id']))
+    else:
+        rows = connection.execute('''SELECT i.start_ms,i.end_ms FROM learning_intervals i
+            JOIN learning_events e USING(event_id) JOIN learning_sessions s USING(session_id)
+            WHERE s.student_id=? AND s.video_id=? AND s.source='course' AND s.course_id=? AND s.section_id=?''',
+            (student_id, session['video_id'], session['course_id'], session['section_id']))
+    return union_duration([(row[0], row[1]) for row in rows])
+
+
 def metric(value=None, reason='', **extra):
     return {'ready': value is not None, 'value': value, 'reason': reason, **extra}
 
@@ -100,7 +117,7 @@ class LearningService:
 
     def start(self, student_id, data):
         if data.source == 'assistant':
-            return {'tracking': False, 'reason': '助手学习本周不计入课程统计和学生画像', 'progress': None}
+            return {'tracking': False, 'reason': '助手来源学习不计入课程统计和学生画像', 'progress': None}
         raw = data.model_dump(by_alias=True)
         if raw.get('chapterId') is None:
             raw.pop('chapterId', None)  # Preserve pre-migration request hashes for retry.
@@ -168,7 +185,12 @@ class LearningService:
             if old:
                 if old['student_id'] != student_id or old['request_hash'] != key:
                     raise HTTPException(409, '事件编号冲突，未覆盖原记录')
-                return {'accepted': True, 'duplicate': True, 'eventId': data.event_id}
+                response = {'accepted': True, 'duplicate': True, 'eventId': data.event_id}
+                if data.kind == 'complete':
+                    response['completed'] = old['kind'] == 'complete'
+                    if not response['completed']:
+                        response['completionMessage'] = json.loads(old['payload_json'])['completionMessage']
+                return response
             session = c.execute('SELECT * FROM learning_sessions WHERE session_id=? AND student_id=?', (data.session_id, student_id)).fetchone()
             if not session:
                 raise HTTPException(404, '学习会话不存在')
@@ -193,9 +215,20 @@ class LearningService:
                 previous_end = item.end_offset_ms
             if data.kind == 'complete' and data.active_ranges:
                 raise HTTPException(422, '完成标记不能携带观看时长')
+            kind, completion_message = data.kind, ''
+            if data.kind == 'complete' and session['duration_ms']:
+                watched = watched_ms(c, student_id, session)
+                required = session['duration_ms'] * COMPLETION_WATCH_RATIO
+                if watched < required:
+                    # Keep the checkpoint and consume the sequence without creating completion evidence.
+                    kind = 'checkpoint'
+                    completion_message = (f'有效观看 {watched / 60000:.1f} 分钟，未达到片长的 80%'
+                                          f'（{required / 60000:.1f} 分钟），暂不能标记完成')
+            payload = ({**raw, 'kind': kind, 'completionMessage': completion_message}
+                       if completion_message else raw)
             c.execute('''INSERT INTO learning_events(event_id,session_id,sequence,kind,position_ms,observed_at,received_at,payload_json,request_hash)
                 VALUES (?,?,?,?,?,?,?,?,?)''',
-                (data.event_id, data.session_id, data.sequence, data.kind, data.position_ms, iso(observed), iso(now), encode(raw), key))
+                (data.event_id, data.session_id, data.sequence, kind, data.position_ms, iso(observed), iso(now), encode(payload), key))
             for ordinal, item in enumerate(data.active_ranges):
                 c.execute('INSERT INTO learning_intervals VALUES (?,?,?,?,?,?)', (data.event_id, ordinal,
                           session['opened_ms'] + item.start_offset_ms, session['opened_ms'] + item.end_offset_ms,
@@ -206,11 +239,16 @@ class LearningService:
                 position_ms=excluded.position_ms,observed_at=excluded.observed_at,source_event_id=excluded.source_event_id,updated_at=excluded.updated_at
                 WHERE excluded.observed_at > video_progress.observed_at''',
                       (student_id, session['video_id'], data.position_ms, iso(observed), data.event_id, iso(now)))
-            if data.kind == 'complete':
+            if kind == 'complete':
                 scope = completion_scope(session)
                 c.execute('INSERT OR IGNORE INTO learning_completions VALUES (?,?,?,?,?,?)',
-                          (student_id, session['video_id'], scope, data.event_id, iso(observed), 'manual-completion-v1'))
-        return {'accepted': True, 'duplicate': False, 'eventId': data.event_id}
+                          (student_id, session['video_id'], scope, data.event_id, iso(observed), 'manual-completion-v2'))
+        response = {'accepted': True, 'duplicate': False, 'eventId': data.event_id}
+        if data.kind == 'complete':
+            response['completed'] = kind == 'complete'
+            if completion_message:
+                response['completionMessage'] = completion_message
+        return response
 
     def rows(self, student_id):
         with self.db.connection() as c:
@@ -394,8 +432,9 @@ class LearningService:
         for course in courses:
             summary = self.course_progress(course['course_id'], student_id)
             if summary['items']:
-                course_summaries.append({'courseId': course['course_id'], 'name': course['name'],
-                                         'courseStatus': summary['courseStatus'], **summary['items'][0]})
+                # 先把学生进度摊开，再用课程字段覆盖，避免学生姓名盖掉课程名
+                course_summaries.append({**summary['items'][0], 'courseId': course['course_id'],
+                                         'name': course['name'], 'courseStatus': summary['courseStatus']})
         return {'stats': portrait['stats'], 'completion': metric(reason='各课程进度分别提供，请读取 courses'), 'learningPosition': position,
                 'recent': recent, 'profileSummary': portrait['diagnosis'], 'snapshotId': portrait['snapshotId'], 'tasks': [], 'courses': course_summaries}
 
@@ -424,6 +463,10 @@ class LearningService:
                       '暂无有效必学视频' if not required else '包含暂不支持的必学类型' if not supported else '')
             roster_ids = sorted(set(roster or []))
             selected_ids = [s for s in roster_ids if only_student is None or s == only_student]
+            own_quiz = quiz_measure([])
+            if only_student in selected_ids:
+                report = course_report(self.db, course_id, student=only_student, connection=c)
+                own_quiz = report['students'][0]['quiz']
             all_events = [dict(r) for r in c.execute('''SELECT e.event_id,s.student_id,s.video_id,s.section_id,s.session_id,s.opened_at,
                 f.source_event_id AS completion_event FROM learning_events e JOIN learning_sessions s USING(session_id)
                 LEFT JOIN learning_completions f ON f.source_event_id=e.event_id AND f.student_id=s.student_id
@@ -454,7 +497,7 @@ class LearningService:
                 'completedRequiredItems': done if supported else None, 'requiredItemCount': len(required) if raw is not None else None,
                 'requiredItems': details, 'pendingItems': [d for d in details if not d['completed']],
                 'completedItems': [{'sectionId': s, 'videoId': v} for s,v in sorted(facts)],
-                'quiz': metric(reason='测验本周暂缓')})
+                'quiz': own_quiz})
         mean = sum(i['completion']['value'] for i in items)/len(items) if supported and items else None
         fully = sum(i['completedRequiredItems']==len(required) for i in items) if supported else None
         average_duration = sum(i['studyDurationMs'] for i in items)/len(items) if items else None
@@ -537,4 +580,4 @@ class LearningService:
                 'fullyCompletedCount': fully if supported and items else None,
                 'fullyCompletedRate': metric(fully/len(items) if supported and items else None,'' if supported and items else missing),
                 'chapters': chapters, 'sections': sections,
-                'quiz': metric(reason='测验本周暂缓'), 'items': items}
+                'quiz': own_quiz, 'items': items}

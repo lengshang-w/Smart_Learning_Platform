@@ -8,6 +8,7 @@ import test_pathway as fixture
 import test_student_enrollment as enrollment_fixture
 from backend.app.modules.student.stage_goals import StageGoalInput, progress
 from backend.app.modules.student.models import SessionInput, EvidenceInput
+from watch_fixture import seed_watch
 from backend.app.modules.teaching.gateway import CourseTeachingGateway
 from backend.app.modules.student.week_schedule import plan_day
 
@@ -65,8 +66,9 @@ class StageGoalTests(unittest.TestCase):
         session = self.learning.start('demo-student', SessionInput(
             requestKey='stage-finish', videoId='demo-video-001', source='course', courseId=self.cid,
             chapterId=self.week, sectionId=self.sid))
+        seq = seed_watch(self.db, session, 'watch-stage')
         self.learning.record('demo-student', EvidenceInput(
-            eventId='stage-finish', sessionId=session['sessionId'], sequence=1,
+            eventId='stage-finish', sessionId=session['sessionId'], sequence=seq,
             kind='complete', offsetMs=0, positionMs=0, activeRanges=[]))
         result = self.path.current('demo-student')
         self.assertEqual(result['weeklyGoals']['items'][0]['status'], 'completed')

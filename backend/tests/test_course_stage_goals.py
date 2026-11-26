@@ -8,6 +8,7 @@ from backend.app.modules.teaching.stage_goals import CourseGoalService, CourseGo
 from backend.app.modules.student.stage_goals import StageGoalInput
 from backend.app.modules.student.models import SessionInput, EvidenceInput
 from backend.app.modules.teaching.gateway import CourseTeachingGateway
+from watch_fixture import seed_watch
 
 
 class CourseStageGoalTests(unittest.TestCase):
@@ -75,8 +76,9 @@ class CourseStageGoalTests(unittest.TestCase):
         self.learning.now=lambda:int(self.clock.timestamp()*1000)
         session=self.learning.start('demo-student',SessionInput(requestKey='finish-goal',videoId='demo-video-001',
             source='course',courseId=self.cid,chapterId=self.week,sectionId=self.sid))
+        seq=seed_watch(self.db,session,'watch-course-stage')
         self.learning.record('demo-student',EvidenceInput(eventId='finish-goal',sessionId=session['sessionId'],
-            sequence=1,kind='complete',offsetMs=0,positionMs=0,activeRanges=[]))
+            sequence=seq,kind='complete',offsetMs=0,positionMs=0,activeRanges=[]))
         self.assertEqual(self.path.current('demo-student')['weeklyGoals']['items'][0]['status'],'completed')
 
     def test_http_owner_and_member_progress(self):

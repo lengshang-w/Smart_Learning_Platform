@@ -73,6 +73,8 @@ class QuizPortraitTests(unittest.TestCase):
         self.assertEqual(summary['value'],0)
 
     def test_teacher_http_and_personal_quiz_data_not_leaked(self):
+        from backend.app.modules.teaching.gateway import CourseTeachingGateway
+        self.learning.teaching = CourseTeachingGateway(self.teaching)
         self.submit()
         with TestClient(self.app) as client:
             url=f'/api/teacher/courses/{self.cid}/quiz-learning'
@@ -82,7 +84,16 @@ class QuizPortraitTests(unittest.TestCase):
             response=client.get(url)
             self.assertEqual(response.status_code,200,response.text)
             self.assertEqual(response.json()['quiz']['value'],0)
+            teacher = client.get(f'/api/teacher/course-progress?courseId={self.cid}').json()
             p=client.get('/api/teacher/students/demo-student/portrait')
             self.assertEqual(p.status_code,200,p.text)
             self.assertIn('quizSummary',p.json())
             self.assertTrue(next(a for a in p.json()['radar'] if a['key']=='quiz')['ready'])
+            token = self.app.state.auth_service.login(
+                dict(username='student',password='Student123!',role='student'),'student-test')[1]
+            client.cookies.set(COOKIE,token)
+            own = client.get(f'/api/student/courses/{self.cid}/progress')
+            self.assertEqual(own.status_code,200,own.text)
+            self.assertEqual(own.json()['quiz'],teacher['items'][0]['quiz'])
+            self.assertTrue(own.json()['quiz']['ready'])
+            self.assertEqual(own.json()['quiz']['value'],0)
