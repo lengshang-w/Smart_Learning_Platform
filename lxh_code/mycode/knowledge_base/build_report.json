@@ -1,0 +1,12 @@
+{
+  "draft_paragraphs": 91,
+  "knowledge_paragraphs": 83,
+  "model": "qwen3.8-flash",
+  "batch_chars": 6000,
+  "version": "knowledge-v2-sources-points",
+  "refine_policy": "input_ids_source_union",
+  "label_complete": true,
+  "note": "模型按全局主题相似度聚拢后的有界批次去重，跨批次语义重复仍需抽查。",
+  "knowledge_points": 80,
+  "label_model": "qwen3.8-flash"
+}

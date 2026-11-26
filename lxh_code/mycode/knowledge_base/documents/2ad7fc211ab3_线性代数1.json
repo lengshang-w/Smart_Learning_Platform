@@ -1,0 +1,2460 @@
+{
+  "source": "线性代数1.pdf",
+  "chapters": [
+    {
+      "title": "向量引论",
+      "level": 2,
+      "blocks": [
+        {
+          "type": "text",
+          "page": 1,
+          "content": "线性代数的中心是两个运算--都是针对向量。我们把向量相加得到 $\\pmb { v } \\pmb { + } \\pmb { w }$ ，我们用数字 $c$ 与 $d$ 乘向量得到 $c \\boldsymbol { v }$ 与 $d \\boldsymbol { w }$ ，组合这两种运算 $( c \\nu$ 加到 $d w )$ 得到线性组合 $c \\boldsymbol { v }$ $\\pm   d \\pmb { w }$"
+        },
+        {
+          "type": "text",
+          "page": 1,
+          "content": "线性组合"
+        },
+        {
+          "type": "formula",
+          "page": 1,
+          "latex": "c \\boldsymbol{v} + d \\boldsymbol{w} = c \\begin{bmatrix} 1 \\\\ 1 \\end{bmatrix} + d \\begin{bmatrix} 2 \\\\ 3 \\end{bmatrix} = \\begin{bmatrix} c + 2d \\\\ c + 3d \\end{bmatrix}"
+        },
+        {
+          "type": "text",
+          "page": 1,
+          "content": "范例 $\\boldsymbol{v} + \\boldsymbol{w} = \\begin{bmatrix} 1 \\\\ 1 \\end{bmatrix} + \\begin{bmatrix} 2 \\\\ 3 \\end{bmatrix} = \\begin{bmatrix} 3 \\\\ 4 \\end{bmatrix}$ 是 $c = d = 1$ 的组合。"
+        },
+        {
+          "type": "text",
+          "page": 1,
+          "content": "线性组合是这个主题中最重要的概念！有时候我们需要一个特定的组合，选择 $c = 2$ 与 $d   = 1$ 产生 $c v + d w = ( 4 , 5 )$ 。其他时候我们想要ν与 $\\pmb w$ 全部的组合(来自所有的 $c$ 与 $d )$ o"
+        },
+        {
+          "type": "text",
+          "page": 1,
+          "content": "向量 $c \\nu$ 落在一条直线，当w不在这条线上时，组合 $c { \\pmb v } + d { \\pmb w }$ 会形成整个二维平面。如果从4维空间的4个向量 $u , v , w , z$ 开始，他们的组合 $c \\boldsymbol{u} + d \\boldsymbol{v} + e \\boldsymbol{w} +$ fz好像会形成一个空间--但不是绝对，向量以及他们的组合可以形成一个平面或是一条直线。"
+        },
+        {
+          "type": "text",
+          "page": 1,
+          "content": "第一章说明建立所有事物的中心观念，我们从二维与三维向量开始，这些向量比较容易制图，之后再讨论更高的维度。线性代数最深刻的特征在于如何平顺的将这些步骤扩展到n维空间。纵使不可能画出10维的向量，你内心的蓝图依然完全正确。"
+        },
+        {
+          "type": "text",
+          "page": 1,
+          "content": "这是本书的目的(推进到n维空间)。第一步是段落1.1与1.2的运算，段落1.3介绍三个基本概念。"
+        },
+        {
+          "type": "text",
+          "page": 1,
+          "content": "1.1 向量加法 $\\nu + w$ 与线性组合 $c v + d w$ o"
+        },
+        {
+          "type": "text",
+          "page": 1,
+          "content": "1.2 两个向量的点积(dot product) $\\nu \\cdot w$ 与长度 $\\| \\boldsymbol { \\mathscr { v } } \\| = \\sqrt { \\boldsymbol { \\mathscr { v } } \\cdot \\boldsymbol { \\mathscr { v } } }$"
+        },
+        {
+          "type": "text",
+          "page": 1,
+          "content": "1.3 矩阵A，线性方程组 $A x   =   b$ ，解 $x   =   A ^ { - 1 } b$"
+        }
+      ]
+    },
+    {
+      "title": "1.1 向量与线性组合",
+      "level": 2,
+      "blocks": [
+        {
+          "type": "text",
+          "page": 2,
+          "content": "$3 \\nu + 5 \\psi$ 是向量ν与w的线性组合 $c { \\pmb v } + d { \\pmb w }$ 的一个典型。"
+        },
+        {
+          "type": "text",
+          "page": 2,
+          "content": "2当 $\\pmb { v } = \\left[ \\begin{matrix} { 1 } \\\\ { 1 } \\end{matrix} \\right]$ 与 $\\boldsymbol { w } = \\left[ \\begin{matrix} { 2 } \\\\ { 3 } \\end{matrix} \\right]$ 时，前述的组合是 $3 \\begin{bmatrix} 1 \\\\ 1 \\end{bmatrix} + 5 \\begin{bmatrix} 2 \\\\ 3 \\end{bmatrix} = \\begin{bmatrix} 3 + 10 \\\\ 3 + 15 \\end{bmatrix} = \\begin{bmatrix} 13 \\\\ 18 \\end{bmatrix}$"
+        },
+        {
+          "type": "text",
+          "page": 2,
+          "content": "3 在 xy 平面，向量 $\\begin{bmatrix} 2 \\\\ 3 \\end{bmatrix} = \\begin{bmatrix} 2 \\\\ 0 \\end{bmatrix} + \\begin{bmatrix} 0 \\\\ 3 \\end{bmatrix}$ ，首先横跨到 $x = 2$ 再往上到 $y = 3$"
+        },
+        {
+          "type": "text",
+          "page": 2,
+          "content": "4 组合 $c \\left[ \\begin{matrix} { 1 } \\\\ { 1 } \\\\ \\end{matrix} \\right] + d \\left[ \\begin{matrix} { 2 } \\\\ { 3 } \\\\ \\end{matrix} \\right]$ 形成整个xy平面，他们产生每个 $\\left[ \\begin{matrix} { x } \\\\ { y } \\\\ \\end{matrix} \\right]$"
+        },
+        {
+          "type": "text",
+          "page": 2,
+          "content": "5 组合 $c \\begin{bmatrix} 1 \\\\ 1 \\\\ 1 \\end{bmatrix} + d \\begin{bmatrix} 2 \\\\ 3 \\\\ 4 \\end{bmatrix}$ 形成 $x y z$ 空间中的一个平面。 $\\begin{bmatrix} 1 \\\\ 1 \\\\ 1 \\end{bmatrix}, \\begin{bmatrix} 3 \\\\ 4 \\\\ 5 \\end{bmatrix}$ 形成相同的平面。"
+        },
+        {
+          "type": "text",
+          "page": 2,
+          "content": "6 但是 $\\begin{array} { r } { c + 2 d = 1 } \\\\ { c + 3 d = 0 } \\\\ { c + 4 d = 0 } \\end{array}$ 无解，这是因为它的右侧 $\\left[ \\begin{matrix} { 1 } \\\\ { 0 } \\\\ { 0 } \\\\ \\end{matrix} \\right]$ 不在那个平面上。"
+        },
+        {
+          "type": "text",
+          "page": 2,
+          "content": "“你无法把苹果与橙子相加”，以奇特的方式来说，向量也是一样的理由。我们有两个个别的数字 $\\nu _ { 1 }$ 与 $\\nu _ { 2 }$ ，这项配对产生二维向量ν:"
+        },
+        {
+          "type": "text",
+          "page": 2,
+          "content": "$\\pmb { v } = \\left[ \\begin{matrix} { \\nu _ { 1 } } \\\\ { \\nu _ { 2 } } \\end{matrix} \\right] \\qquad \\begin{aligned} { \\nu _ { 1 } } & { { } = \\pmb { v } } \\\\ { \\nu _ { 2 } } & { { } = \\pmb { v } } \\end{aligned}$ 的第一分量列向量ν的第二分量"
+        },
+        {
+          "type": "text",
+          "page": 2,
+          "content": "我们把ν写成一列(column)，而不是一行(row)，重点在于单一的字母v(粗斜体字)代表这项配对数字 $\\nu _ { 1 }$ 与 $\\nu _ { 2 }$ (浅色斜体字)。"
+        },
+        {
+          "type": "text",
+          "page": 2,
+          "content": "我们不是把 $\\nu _ { 1 }$ 与 $\\nu _ { 2 }$ 相加，我们是把向量相加。ν与w的第一分量与第二分量仍然分开:"
+        },
+        {
+          "type": "text",
+          "page": 2,
+          "content": "向量加法 $\\pmb { v } = \\left[ \\begin{matrix} { \\nu _ { 1 } } \\\\ { \\nu _ { 2 } } \\end{matrix} \\right]$ 与 $\\boldsymbol { w } = \\left[ \\begin{matrix} { w _ { 1 } } \\\\ { w _ { 2 } } \\end{matrix} \\right]$ 相加得到 $\\pmb { v } + \\pmb { w } = \\left[ \\begin{matrix} { \\nu _ { 1 } + w _ { 1 } } \\\\ { \\nu _ { 2 } + w _ { 2 } } \\end{matrix} \\right]$"
+        },
+        {
+          "type": "text",
+          "page": 2,
+          "content": "减法追随相同的概念: $\\pmb { \\nu } - \\pmb { w }$ 的分量是 $\\nu _ { 1 } - w _ { 1 }$ 与 $\\mathcal { V } _ { 2 } - \\mathcal { W } _ { 2 }$ O"
+        },
+        {
+          "type": "text",
+          "page": 2,
+          "content": "另一个基础运算是纯量(scalar)乘法(也称为数乘)，向量可以用2或-1或任意数c去乘。要计算2v，用2乘ν的每个分量:"
+        },
+        {
+          "type": "text",
+          "page": 2,
+          "content": "纯量乘法 $2 \\boldsymbol { v } = \\begin{bmatrix} 2 \\nu _ { 1 } \\\\ 2 \\nu _ { 2 } \\end{bmatrix} = \\boldsymbol { v } + \\boldsymbol { v } , \\quad - \\boldsymbol { v } = \\begin{bmatrix} - \\nu _ { 1 } \\\\ - \\nu _ { 2 } \\end{bmatrix} .$"
+        },
+        {
+          "type": "text",
+          "page": 2,
+          "content": "$c \\mathbf { v }$ 的分量是 $c \\nu _ { 1 }$ 与 $c \\nu _ { 2 }$ ，数字c称为“纯量”。"
+        },
+        {
+          "type": "text",
+          "page": 2,
+          "content": "注意-ν与ν的总和(sum)是零向量，以粗体0表示，与一般的数字0不相同，向量0的分量是0与0。请原谅我一直在反复谈论向量与分量的差别，线性代数就是建立在 $\\pmb { v } + \\pmb { w }$ 与 $c \\nu$ 与 $d \\boldsymbol { w }$ 的运算—-向量加法与纯量乘法。"
+        },
+        {
+          "type": "text",
+          "page": 3,
+          "content": "我们现在结合向量加法与纯量乘法产生ν与w的“线性组合”。用c乘ν以及d乘w，然后相加得到 $c { \\pmb v } + d { \\pmb w }$"
+        },
+        {
+          "type": "formula",
+          "page": 3,
+          "latex": "c v \\parallel d w \\parallel  总和是  \\quad  线性组合  c v \\parallel d w 。"
+        },
+        {
+          "type": "text",
+          "page": 3,
+          "content": "四种特殊的线性组合是:和，差，零，纯量乘积 $c { \\pmb v } ;$"
+        },
+        {
+          "type": "formula",
+          "page": 3,
+          "latex": "1v + 1w =  向量的和,如图1.1a"
+        },
+        {
+          "type": "formula",
+          "page": 3,
+          "latex": "1v - 1w =  向量的差,如图1.1b"
+        },
+        {
+          "type": "formula",
+          "page": 3,
+          "latex": "0v + 0w =  零向量"
+        },
+        {
+          "type": "formula",
+          "page": 3,
+          "latex": "c v + 0 w = 沿着 v 方向的向量 c v"
+        },
+        {
+          "type": "text",
+          "page": 3,
+          "content": "零向量永远是可能的组合(它的系数为零)，每次我们看到向量的“空间”都包含零向量。从大局来看，取得ν与w所有的线性组合就是线性代数的工作。"
+        },
+        {
+          "type": "text",
+          "page": 3,
+          "content": "图形让你看到向量，对代数来说，我们只需要向量的分量(例如4与2)。向量ν由箭头表示，箭头往右横跨 $\\nu _ { 1 } = 4$ 个单位，再往上走 $\\nu _ { 2 } = 2$ 个单位，终点的 $x , y$坐标等于4,2。这个点是向量的另外一种表示法——-我们有三种方式来描述v:"
+        },
+        {
+          "type": "text",
+          "page": 3,
+          "content": "向量ν表示法 两个数字 由(0, 0)出发的箭头 平面上的点"
+        },
+        {
+          "type": "text",
+          "page": 3,
+          "content": "我们用数字做加法，我们用箭头视觉化 $\\pmb { v } + \\pmb { w }$"
+        },
+        {
+          "type": "text",
+          "page": 3,
+          "content": "向量加法(头到尾)，ν的终点就是w的起点"
+        },
+        {
+          "type": "image",
+          "page": 3,
+          "path": "source/images/2ad7fc211ab3_37bacbe873b9837a.jpg",
+          "caption": ""
+        },
+        {
+          "type": "formula",
+          "page": 3,
+          "latex": "v + w = \\begin{bmatrix} 4 \\\\ 2 \\end{bmatrix} + \\begin{bmatrix} -1 \\\\ 2 \\end{bmatrix} = \\begin{bmatrix} 3 \\\\ 4 \\end{bmatrix}"
+        },
+        {
+          "type": "image",
+          "page": 3,
+          "path": "source/images/2ad7fc211ab3_5b21b19d134d99c2.jpg",
+          "caption": ""
+        },
+        {
+          "type": "formula",
+          "page": 3,
+          "latex": "v - w = \\left[ \\begin{matrix} { 4 } \\\\ { 2 } \\\\ \\end{matrix} \\right] - \\left[ \\begin{matrix} { - 1 } \\\\ { \\phantom { - } 2 } \\\\ \\end{matrix} \\right] = \\left[ \\begin{matrix} { 5 } \\\\ { 0 } \\\\ \\end{matrix} \\right]"
+        },
+        {
+          "type": "text",
+          "page": 3,
+          "content": "图 1.1:向量加法 $\\boldsymbol{v} + \\boldsymbol{w} = (3, 4)$ 产生平行四边形的对角线，w的反向是-w，右侧的线性组合是 $v - w = (5, 0)$ C"
+        },
+        {
+          "type": "text",
+          "page": 3,
+          "content": "我们先沿着ν再沿着w前进，或者我们沿着 $\\pmb { v } \\pmb { + } \\pmb { w }$ 走对角捷径；我们也可以先沿着w再沿着ν。换言之， $w + \\pmb { v }$ 与 $\\pmb { v } + \\pmb { w }$ 的答案相同。沿着平行四边形(本例题是矩形)存在不同的前进方向。"
+        },
+        {
+          "type": "text",
+          "page": 4,
+          "content": "具有两个分量的向量对应到xy平面上的一个点，ν的分量就是点的坐标: $x = \\nu _ { 1 }$ 与$y = v _ { 2 }$ 。向量从(0,0)出发，箭头在点 $( \\nu _ { 1 } , \\nu _ { 2 } )$ 结束。我们现在允许向量有三个分量$( \\nu _ { 1 } , \\nu _ { 2 } , \\nu _ { 3 } )$"
+        },
+        {
+          "type": "text",
+          "page": 4,
+          "content": "xy 平面换成三维的 $x y z$ 空间，以下是一些典型向量(依然是列向量，只是有3个分量):"
+        },
+        {
+          "type": "formula",
+          "page": 4,
+          "latex": "\\boldsymbol{v} = \\begin{bmatrix} 1 \\\\ 1 \\\\ -1 \\end{bmatrix} \\quad  与  \\quad \\boldsymbol{w} = \\begin{bmatrix} 2 \\\\ 3 \\\\ 4 \\end{bmatrix} \\quad  与  \\quad \\boldsymbol{v} + \\boldsymbol{w} = \\begin{bmatrix} 3 \\\\ 4 \\\\ 3 \\end{bmatrix}"
+        },
+        {
+          "type": "text",
+          "page": 4,
+          "content": "向量ν对应到三维空间的一个箭头，通常箭头由原点出发，原点是xyz轴的交点，坐标为(0,0,0)，箭头终点的坐标是 $\\nu _ { 1 } ,   \\nu _ { 2 } ,   \\nu _ { 3 }$ 。列向量，原点出发的箭头与箭头的终点，这三种表示法之间有着完美的适配。"
+        },
+        {
+          "type": "text",
+          "page": 4,
+          "content": "平面向量 $\\mathbf { \\Phi } ( x , y )$ 与3维空间的 $\\left| ( x , y , 0 ) \\right.$ 不相同！"
+        },
+        {
+          "type": "image",
+          "page": 4,
+          "path": "source/images/2ad7fc211ab3_cd7e101952a10141.jpg",
+          "caption": ""
+        },
+        {
+          "type": "image",
+          "page": 4,
+          "path": "source/images/2ad7fc211ab3_e0efd558ec8542a3.jpg",
+          "caption": ""
+        },
+        {
+          "type": "text",
+          "page": 4,
+          "content": "图 1.2:向量 $\\left[ \\begin{matrix} { x } \\\\ { y } \\\\ \\end{matrix} \\right]$ 与 $\\left[ \\begin{matrix} { x } \\\\ { y } \\\\ { z } \\\\ \\end{matrix} \\right]$ 对应点 $(x,y)  与  (x,y,z)$"
+        },
+        {
+          "type": "text",
+          "page": 4,
+          "content": "从此以后 $\\boldsymbol{v} = \\begin{bmatrix} 1 \\\\ 1 \\\\ -1 \\end{bmatrix}$ 也可以写成 $\\pmb { v } = ( 1 , 1 , - 1 )$"
+        },
+        {
+          "type": "text",
+          "page": 4,
+          "content": "写成行形式(在括号中)的理由是为了节省空间，但是 $\\boldsymbol{v} = (1, 1, -1)$ 不是行向量！实际上还是列向量，只是暂时横躺而已。行向量[11 -1]是绝对不同的，虽然它有相同的三个分量。1×3的行向量是3×1的列向量ν的“转置”(transpose)。"
+        },
+        {
+          "type": "text",
+          "page": 5,
+          "content": "三维空间中， $\\pmb { v } \\pmb { + } \\pmb { w }$ 仍然是每次计算一个分量，向量总和的分量是 $\\nu _ { 1 } + w _ { 1 }$ 与$\\nu _ { 2 } + w _ { 2 }$ 与 $\\nu _ { 3 } + w _ { 3 }$ ，你现在了解如何在4或5或n维空间中相加向量。当w从ν的终点出发，第三边是 $\\pmb { v } + \\pmb { w }$ ，平行四边形的另一个环绕方向是 ${ \\pmb w } + { \\pmb v } _ { \\circ }$ 问题:这四边是否在同一平面？答案:是。向量总和 $\\boldsymbol { v } + \\boldsymbol { w } - \\boldsymbol { v } - \\boldsymbol { w }$ 走完一圈产生向量。"
+        },
+        {
+          "type": "text",
+          "page": 5,
+          "content": "三维空间中典型的三个向量的线性组合是 $\\boldsymbol{u}+4 \\boldsymbol{v}-2 \\boldsymbol{w}$"
+        },
+        {
+          "type": "text",
+          "page": 5,
+          "content": "分别用1,4,-2 乘再相加的线性组合"
+        },
+        {
+          "type": "formula",
+          "page": 5,
+          "latex": "\\begin{bmatrix} 1 \\\\ 0 \\\\ 3 \\end{bmatrix} + 4 \\begin{bmatrix} 1 \\\\ 2 \\\\ 1 \\end{bmatrix} - 2 \\begin{bmatrix} 2 \\\\ 3 \\\\ -1 \\end{bmatrix} = \\begin{bmatrix} 1 \\\\ 2 \\\\ 9 \\end{bmatrix}"
+        },
+        {
+          "type": "text",
+          "page": 5,
+          "content": "重要问题"
+        },
+        {
+          "type": "text",
+          "page": 5,
+          "content": "一个向量u，唯一的线性组合是倍数 $\\mathcal { C } \\pmb { u } _ { \\circ }$ 对于两个向量，线性组合是 $c { \\pmb u } + d { \\pmb v } \\circ$ 对于三个向量，线性组合是 $c \\boldsymbol{u} + d \\boldsymbol{v} + e \\boldsymbol{w}$ 。你可以由一个组合跨一大步到所有的组合吗？允许每个c与d与e，假设 $u , v , w$ 是三维空间中的向量:"
+        },
+        {
+          "type": "text",
+          "page": 5,
+          "content": "1. 所有 cu的组合，图形是什么？"
+        },
+        {
+          "type": "text",
+          "page": 5,
+          "content": "2. 所有 $c { \\pmb u } + d { \\pmb v }$ 的组合，图形是什么？"
+        },
+        {
+          "type": "text",
+          "page": 5,
+          "content": "3. 所有 $c \\boldsymbol{u} + d \\boldsymbol{v} + e \\boldsymbol{w}$ 的组合，图形是什么？"
+        },
+        {
+          "type": "text",
+          "page": 5,
+          "content": "上述的答案与特定向量u,ν,w有关，如果他们都是零向量(非常极端案例)，所有的线性组合都是零。如果他们是典型的非零向量(随机选定分量)，这里有三种答案，这是我们主题的关键:"
+        },
+        {
+          "type": "text",
+          "page": 5,
+          "content": "1. 所有 cu 的组合形成一条通过(0, 0, 0)的直线。"
+        },
+        {
+          "type": "text",
+          "page": 5,
+          "content": "2. 所有 $c { \\pmb u } + d { \\pmb v }$ 的组合形成一个通过(0,0,0)的平面。"
+        },
+        {
+          "type": "text",
+          "page": 5,
+          "content": "3. 所有 $c \\boldsymbol{u} + d \\boldsymbol{v} + e \\boldsymbol{w}$ 的组合形成三维空间。"
+        },
+        {
+          "type": "text",
+          "page": 5,
+          "content": "因为c可以是0，零向量(0,0,0)会在直线上；当c与d都是0，零向量会在平面上。向量cu形成的直线是无限长(正向与反向)，我特别要求你去思考全部 $c { \\pmb u } + d { \\pmb v }$形成的平面(三维空间中两个向量的组合)。"
+        },
+        {
+          "type": "text",
+          "page": 5,
+          "content": "一条直线上的所有 cu加到另一条直线上的所有dν会形成图1.3的平面。"
+        },
+        {
+          "type": "text",
+          "page": 5,
+          "content": "当我们引入第三向量w时，ew的倍数得到第三条直线。假设第三条直线不在u与ν形成的平面上，则ew与 $c { \\pmb u } + d { \\pmb v }$ 的组合可以形成整个三维空间。"
+        },
+        {
+          "type": "text",
+          "page": 5,
+          "content": "这是典型的状况！线，平面，然后空间，但是还有其他可能性存在。当w恰好等于 $c { \\pmb u } + d { \\pmb v }$ ，第三向量w落在前两个向量形成的平面上，u,v, w的组合无法离开uv平面，我们没有得到整个三维空间。请思考问题1的特殊例子。"
+        },
+        {
+          "type": "image",
+          "page": 6,
+          "path": "source/images/2ad7fc211ab3_18ee564dfaccff30.jpg",
+          "caption": ""
+        },
+        {
+          "type": "image",
+          "page": 6,
+          "path": "source/images/2ad7fc211ab3_ccfbf242374b685a.jpg",
+          "caption": "图 1.3:(a)穿过μ的直线。(b) 包含穿过u与ν直线的平面"
+        }
+      ]
+    },
+    {
+      "title": "主要观念复习",
+      "level": 2,
+      "blocks": [
+        {
+          "type": "text",
+          "page": 6,
+          "content": "1. 二维空间的向量ν具有两个分量 $\\nu _ { 1 }$ 与 $\\nu _ { 2 }   ,$"
+        },
+        {
+          "type": "text",
+          "page": 6,
+          "content": "2. $\\boldsymbol{v}+\\boldsymbol{w}=\\left(v_{1}+w_{1}, v_{2}+w_{2}\\right)$ 与 $c v = ( c v _ { 1 } , c v _ { 2 } )$ ，每次计算一个分量。"
+        },
+        {
+          "type": "text",
+          "page": 6,
+          "content": "3. 三个向量 $u , v , w$ 的线性组合是 $c \\boldsymbol{u} + d \\boldsymbol{v} + e \\boldsymbol{w}$ C"
+        },
+        {
+          "type": "text",
+          "page": 6,
+          "content": "4. 选取所有u或是u，ν或是u，v，w的线性组合，在三维空间中，这些组合典型的形成一条直线或是一个平面或是整个空间 $\\mathbf { R } ^ { 3 }$"
+        }
+      ]
+    },
+    {
+      "title": "已解范例",
+      "level": 2,
+      "blocks": [
+        {
+          "type": "text",
+          "page": 6,
+          "content": "1.1A $\\pmb { v }   =   ( 1 ,   1 ,   0 )$ 与w =(0, 1, 1)的线性组合会形成 $\\mathbf { R } ^ { 3 }$ 的一个平面，请描述这个平面，并且找出一个不是ν与w的线性组合的向量--不在该平面上。"
+        },
+        {
+          "type": "text",
+          "page": 6,
+          "content": "解 ν与w形成的平面包含所有组合 $c { \\pmb v } + d { \\pmb w }$ ，平面上的向量允许任意的 $c$ 与 $d _ { \\circ }$图1.3的平面形成两条线之间的区域。"
+        },
+        {
+          "type": "formula",
+          "page": 6,
+          "latex": "组合  $c { \\pmb v } + d { \\pmb w } = c { \\left[ \\begin{matrix} { 1 } \\\\ { 1 } \\\\ { 0 } \\end{matrix} \\right] } + d { \\left[ \\begin{matrix} { 0 } \\\\ { 1 } \\\\ { 1 } \\end{matrix} \\right] } = { \\left[ \\begin{matrix} { c } \\\\ { c + d } \\\\ { d } \\end{matrix} \\right] }$  形成一个平面。"
+        },
+        {
+          "type": "text",
+          "page": 6,
+          "content": "这个平面的四个向量是(0,0,0)与(2,3,1)与(5,7,2)与 $( \\pi , 2 \\pi , \\pi )$ ，第二分量 $c + d$ 永远是第一与第三分量的总和。大部分的向量，例如(1,2,3)就不在这个平面上，因为 $2 \\neq 1 + 3$ O"
+        },
+        {
+          "type": "text",
+          "page": 6,
+          "content": "通过(0,0,0)平面的另一种描述方法是知道 $\\pmb { n } = ( 1 , - 1 , 1 )$ 与平面垂直，段落1.2测试点积来确认 $9 0 ^ { \\circ }$ 角: ${ \\pmb v } \\cdot { \\pmb n } = 0$ 与 $\\boldsymbol { w } \\cdot \\boldsymbol { n } = 0$ 。垂直向量具有 $\\left[  零  \\right]$ 点积。"
+        },
+        {
+          "type": "text",
+          "page": 7,
+          "content": "1.1B $\\pmb { v }   =   ( 1 , 0 )$ 与 $\\pmb { w } = ( 0 , 1 )$ ，描述所有 $c \\boldsymbol { \\nu }$ 的点，当(1) 所有的数值 $c  。 (2)$ 非负数值 $c \\geq 0$ 。将 $c \\boldsymbol { \\nu }$ 加上所有 $d w$ ，描述所有的 $c { \\pmb v } + d { \\pmb w }$"
+        }
+      ]
+    },
+    {
+      "title": "解",
+      "level": 2,
+      "blocks": [
+        {
+          "type": "text",
+          "page": 7,
+          "content": "(1)当 $c$ 是任意数时，向量 $c { \\pmb v } = ( c , 0 )$ 是沿着x轴(ν的方向)的等距点，他们包含(-2, $0 ) , ( - 1 , 0 ) , ( 0 , 0 ) , ( 1 , 0 ) , ( 2 , 0 )$"
+        },
+        {
+          "type": "text",
+          "page": 7,
+          "content": "(2) 当 $c \\geq 0$ ，向量 $c \\boldsymbol { \\nu }$ 形成一条半线，就是正x轴。这条半线从(0,0)开始，此时 $c$ $= 0 .$ 。它包含了点 $(100,0)  与  (\\pi,0)$ ，但不包含 $( - 1 0 0 , 0 )$ o"
+        },
+        {
+          "type": "text",
+          "page": 7,
+          "content": "(1')加上所有的向量 $d \\boldsymbol { w } = ( 0 , d )$ ，会在这些等距点 $c \\nu$ 上放置一条铅直(vertical)线，我们得到无限多来自(全部数值 $c ,$ ，任意数值 $d )$ 的平行线。"
+        },
+        {
+          "type": "text",
+          "page": 7,
+          "content": "(2') 加上所有的向量 $d { \\pmb w } = ( 0 ,   d )$ ，会在半线上的每一个 $c \\boldsymbol { \\nu }$ 放置一条铅直线，现在我们有一个半平面， $x y$ 平面的右半部分有任意的 $x \\geq 0$ 与任意的 $y$ o"
+        },
+        {
+          "type": "text",
+          "page": 7,
+          "content": "1.1C 求出 $c$ 与 $d$ 的两个方程式，使得线性组合 $c { \\pmb v } + d { \\pmb w }$ 等于 $b$"
+        },
+        {
+          "type": "formula",
+          "page": 7,
+          "latex": "\\boldsymbol{v} = \\begin{bmatrix} 2 \\\\ -1 \\end{bmatrix}, \\quad \\boldsymbol{w} = \\begin{bmatrix} -1 \\\\ 2 \\end{bmatrix}, \\quad \\boldsymbol{b} = \\begin{bmatrix} 1 \\\\ 0 \\end{bmatrix}"
+        },
+        {
+          "type": "text",
+          "page": 7,
+          "content": "解 在应用数学中，很多问题都有两个部分:"
+        },
+        {
+          "type": "text",
+          "page": 7,
+          "content": "1. 建模(modeling)部分:利用一些方程式来表示问题。"
+        },
+        {
+          "type": "text",
+          "page": 7,
+          "content": "2. 计算部分:利用快速又正确的演绎法求解方程组。"
+        },
+        {
+          "type": "text",
+          "page": 7,
+          "content": "在此我们只讨论第一部分(方程组)，第二章会介绍第二部分(求解)。我们的范例适配一个线性代数的基础模型:"
+        },
+        {
+          "type": "formula",
+          "page": 7,
+          "latex": "求  $n$  个数值  $c _ { 1 } , . . . , c _ { n }$  使得  $\\mathbf { \\nabla } c _ { 1 } \\pmb { v } _ { 1 } + \\ldots + c _ { n } \\pmb { v } _ { n } = \\pmb { b }$"
+        },
+        {
+          "type": "text",
+          "page": 7,
+          "content": "当 $n = 2$ 我们可以找到关于 $c ^ { \\flat } \\mathbf { S }$ 的公式，第二章介绍的“消元法”适用于远超过 $n =$ 1000的系统。当n大于10亿时，参考第11章。此处 $n = 2$"
+        },
+        {
+          "type": "text",
+          "page": 7,
+          "content": "向量方程式 $c \\boldsymbol{v} + d \\boldsymbol{w} = \\boldsymbol{b} \\quad c \\begin{bmatrix} 2 \\\\ -1 \\end{bmatrix} + d \\begin{bmatrix} -1 \\\\ 2 \\end{bmatrix} = \\begin{bmatrix} 1 \\\\ 0 \\end{bmatrix}$"
+        },
+        {
+          "type": "text",
+          "page": 7,
+          "content": "$c$ 与 $d$ 所需要的方程组来自个别的两个分量:"
+        },
+        {
+          "type": "text",
+          "page": 7,
+          "content": "两个一般方程式"
+        },
+        {
+          "type": "formula",
+          "page": 7,
+          "latex": "\\begin{array} { r } { 2 c - d = 1 } \\\\ { - c + 2 d = 0 } \\end{array}"
+        },
+        {
+          "type": "text",
+          "page": 7,
+          "content": "每个方程式产生一条直线，两条直线相交于解 $c = 2 / 3 , d = 1 / 3$ 。也可以把这个问题视为矩阵方程式，这就是我们想要往下介绍的:"
+        },
+        {
+          "type": "formula",
+          "page": 7,
+          "latex": "2 \\times 2    矩阵  \\quad \\begin{bmatrix} 2 & -1 \\\\ -1 & 2 \\end{bmatrix} \\begin{bmatrix} c \\\\ d \\end{bmatrix} = \\begin{bmatrix} 1 \\\\ 0 \\end{bmatrix}"
+        }
+      ]
+    },
+    {
+      "title": "问题集1.1",
+      "level": 2,
+      "blocks": [
+        {
+          "type": "text",
+          "page": 8,
+          "content": "问题1-9有关向量加法与线性组合。"
+        },
+        {
+          "type": "text",
+          "page": 8,
+          "content": "1 描述下列所有的线性组合的几何意义(线，面，或是整个 $\\cdot \\mathbf { R } ^ { 3 } )$"
+        },
+        {
+          "type": "text",
+          "page": 8,
+          "content": "(a)"
+        },
+        {
+          "type": "formula",
+          "page": 8,
+          "latex": "\\begin{bmatrix} 1 \\\\ 2 \\\\ 3 \\end{bmatrix}  与  \\begin{bmatrix} 3 \\\\ 6 \\\\ 9 \\end{bmatrix}"
+        },
+        {
+          "type": "text",
+          "page": 8,
+          "content": "(b)"
+        },
+        {
+          "type": "formula",
+          "page": 8,
+          "latex": "\\begin{bmatrix} 1 \\\\ 0 \\\\ 0 \\end{bmatrix}  与  \\begin{bmatrix} 0 \\\\ 2 \\\\ 3 \\end{bmatrix}"
+        },
+        {
+          "type": "text",
+          "page": 8,
+          "content": "(c)"
+        },
+        {
+          "type": "formula",
+          "page": 8,
+          "latex": "\\begin{bmatrix} 2 \\\\ 0 \\\\ 0 \\end{bmatrix}  与  \\begin{bmatrix} 0 \\\\ 2 \\\\ 2 \\end{bmatrix}  与  \\begin{bmatrix} 2 \\\\ 2 \\\\ 3 \\end{bmatrix}"
+        },
+        {
+          "type": "text",
+          "page": 8,
+          "content": "2 在 xy 平面上画出 $\\pmb { v } = \\left[ \\begin{matrix} { 4 } \\\\ { 1 } \\end{matrix} \\right]$ 与 $\\boldsymbol{w} = \\begin{bmatrix} -2 \\\\ \\quad 2 \\end{bmatrix}$ 以及 $\\pmb { v } + \\pmb { w }$ 与 $\\pmb { v } - \\pmb { w }$"
+        },
+        {
+          "type": "text",
+          "page": 8,
+          "content": "3若 $\\pmb { v } + \\pmb { w } = \\left[ \\begin{matrix} { 5 } \\\\ { 1 } \\end{matrix} \\right]$ 与 $\\pmb { v } - \\pmb { w } = \\left[ \\begin{matrix} { 1 } \\\\ { 5 } \\end{matrix} \\right]$ ，计算并画出向量ν与 $\\pmb { w } ,$ 0"
+        },
+        {
+          "type": "text",
+          "page": 8,
+          "content": "4 从 $\\pmb { v } = \\left[ \\begin{matrix} { 2 } \\\\ { 1 } \\end{matrix} \\right]$ 与 $\\pmb { w } = \\left[ \\begin{matrix} { 1 } \\\\ { 2 } \\end{matrix} \\right]$ ，计算 $3 \\pmb { \\nu } + \\pmb { \\psi }$ 与 $c { \\pmb v } + d { \\pmb w }$ 的分量。"
+        },
+        {
+          "type": "text",
+          "page": 8,
+          "content": "5 计算 $\\pmb { u } + \\pmb { v } + \\pmb { w }$ 以及 $2\\boldsymbol{u} + 2\\boldsymbol{v} + \\boldsymbol{w}$ 。你如何知道 $\\pmb { u } , \\quad \\pmb { v } , \\quad \\pmb { w }$ 在同一个平面上？"
+        },
+        {
+          "type": "text",
+          "page": 8,
+          "content": "因为 $\\pmb { w } = c \\pmb { u } + d \\pmb { v }$这些直线在同一平面求 $c$ 与 $d$"
+        },
+        {
+          "type": "formula",
+          "page": 8,
+          "latex": "\\boldsymbol{u} = \\begin{bmatrix} 1 \\\\ 2 \\\\ 3 \\end{bmatrix}, \\quad \\boldsymbol{v} = \\begin{bmatrix} -3 \\\\ 1 \\\\ -2 \\end{bmatrix}, \\quad \\boldsymbol{w} = \\begin{bmatrix} 2 \\\\ -3 \\\\ -1 \\end{bmatrix}"
+        },
+        {
+          "type": "text",
+          "page": 8,
+          "content": "6 $\\pmb { v } = ( 1 , - 2 , 1 )$ 与 $\\boldsymbol{w} = (0,   1,   -1)$ 的每个组合的分量总和是 。求c与 $d$ 使得$c \\boldsymbol{u} + d \\boldsymbol{w} = (3, 3, -6)$ 。为什么不可能是(3,3,6)?"
+        },
+        {
+          "type": "text",
+          "page": 8,
+          "content": "7在 $x y$ 平面上标示出九个线性组合的点:"
+        },
+        {
+          "type": "formula",
+          "page": 8,
+          "latex": "c \\begin{bmatrix} 2 \\\\ 1 \\end{bmatrix} + d \\begin{bmatrix} 0 \\\\ 1 \\end{bmatrix}, \\quad  其中  \\; c = 0, 1, 2 \\;  与  \\; d = 0, 1, 2."
+        },
+        {
+          "type": "text",
+          "page": 8,
+          "content": "8 图1.1 的平行四边形的对角线是 $\\pmb { v } \\pmb { + } \\pmb { w }$ ，另一个对角线为何？这两个对角线向量的总和是多少？画出向量的总和。"
+        },
+        {
+          "type": "text",
+          "page": 8,
+          "content": "9 如果平行四边形的三个角点是(1,1),(4,2)与(1,3)，则三个可能的第四点为何?画出其中两个点。"
+        },
+        {
+          "type": "text",
+          "page": 8,
+          "content": "问题10-14有关图1.4的立方体与时钟的特殊向量。"
+        },
+        {
+          "type": "text",
+          "page": 8,
+          "content": "10 立方体上的哪个点是 $i + j ?$ 哪个点是向量 $\\pmb { i }   =   ( 1 ,   0 ,   0 )$ 与 $\\pmb { j }   =   ( 0 ,   1 ,   0 )$ 与 $\\pmb { k }   =   ( 0 ,   0 ,$ 1)的总和？描述立方体上所有的点 $( x , y , z )$ C"
+        },
+        {
+          "type": "text",
+          "page": 8,
+          "content": "11 单位立方体的四个角点是 $( 0 , 0 , 0 ) , ( 1 , 0 , 0 ) , ( 0 , 1 , 0 ) , ( 0 , 0 , 1 )$ ，其他四个角点为何？求出立方体的中心点坐标。六个面的中心点坐标是 。立方体有几个边?"
+        },
+        {
+          "type": "text",
+          "page": 8,
+          "content": "12 复习问题。在 $x y z$ 空间中， $\\pmb { i } = ( 1 , 0 , 0 )$ 与 $\\boldsymbol{i} + \\boldsymbol{j} = (1,1,0)$ 的所有线性组合形成的平面为何?"
+        },
+        {
+          "type": "image",
+          "page": 9,
+          "path": "source/images/2ad7fc211ab3_d118b2942330f1e6.jpg",
+          "caption": "图 1.4: $i , j ,$ k构成的单位立方体与12个时钟向量"
+        },
+        {
+          "type": "text",
+          "page": 9,
+          "content": "13 (a)考虑12个由中心点指向时钟 $1 { : } 0 0 , 2 { : } 0 0 , . . . , 1 2 { : } 0 0$ 的向量，其总和V为何？"
+        },
+        {
+          "type": "text",
+          "page": 9,
+          "content": "(b) 如果把2:00的向量移走，为什么其余11个时钟向量的总和指向 $8 { : } 0 0 ?$"
+        },
+        {
+          "type": "text",
+          "page": 9,
+          "content": "(c) 在 2:00 的向量 $v = ( \\cos \\theta , \\sin \\theta )$ ，求出x与y的分量。"
+        },
+        {
+          "type": "text",
+          "page": 9,
+          "content": "14 假设 12 个向量是由底部的 6:00 出发而不是由中心的(0, 0)出发，指向 12:00的向量变成两倍的(0,2)，则全部12个新的时钟向量总和为何?"
+        },
+        {
+          "type": "text",
+          "page": 9,
+          "content": "问题15-19深入讨论ν与w的线性组合(图1.5a)。"
+        },
+        {
+          "type": "text",
+          "page": 9,
+          "content": "15 图 1.5a 显示 $\\pmb { v } / 2 + \\pmb { w } / 2$ ，请标示点 $3 \\nu / 4 + \\psi / 4$ 与 $v / 4 + w / 4$ 与 ${ \\pmb v } + { \\pmb w } .$ O"
+        },
+        {
+          "type": "text",
+          "page": 9,
+          "content": "16 标示点 $( - v + 2 w$ 以及当 $c + d = 1$ 时所有可能的 $c { \\pmb v } + d { \\pmb w } .$ 。当 $c + d = 1$ 时，画出所有组合的直线。"
+        },
+        {
+          "type": "text",
+          "page": 9,
+          "content": "17 标示点 $v / 3 + w / 3$ 与 $2 v / 3 + 2 w / 3$ 0 $c { \\pmb v } \\pmb { + } c { \\pmb w }$ 会形成哪条直线?"
+        },
+        {
+          "type": "text",
+          "page": 9,
+          "content": "18 限制 $0 \\leq c \\leq 1$ 且 $0 \\leq d \\leq 1$ ，画出 $c { \\pmb v } + d { \\pmb w }$ 所有的组合形成的区域。"
+        },
+        {
+          "type": "text",
+          "page": 9,
+          "content": "19 只限制 $c \\geq 0$ 且 $d \\geq 0$ ，画出 $c { \\pmb v } + d { \\pmb w }$ 所有的组合形成的“锥形(cone)”。"
+        },
+        {
+          "type": "image",
+          "page": 9,
+          "path": "source/images/2ad7fc211ab3_d30a440f762734e6.jpg",
+          "caption": "图1.5:问题15-19的平面"
+        },
+        {
+          "type": "image",
+          "page": 9,
+          "path": "source/images/2ad7fc211ab3_653f87216b93f2ab.jpg",
+          "caption": "问题20-25的三维空间"
+        },
+        {
+          "type": "text",
+          "page": 10,
+          "content": "问题20-25 处理三维空间向量 $u , v , w \\circ$ (见图1.5b)。"
+        },
+        {
+          "type": "text",
+          "page": 10,
+          "content": "20 标示图 1.5 中 $\\pmb { u } / 3 + \\pmb { v } / 3 + \\pmb { w } / 3$ 以及 $\\pmb { u } / 2 + \\pmb { w } / 2$ 的位置。挑战问题: $c ,   d ,   e$ 在什么限制条件下， $c \\boldsymbol{u} + d \\boldsymbol{v} + e \\boldsymbol{w}$ 会形成图上的虚线三角形？要想留在三角形内，一个要求是 $c \\geq 0 ,   d \\geq 0 ,   e \\geq 0$ C"
+        },
+        {
+          "type": "text",
+          "page": 10,
+          "content": "21 虚线三角形的三个边是 $\\mathcal { v } - \\mathcal { u } , \\mathcal { w } - \\mathcal { v } , \\mathcal { u } - \\mathcal { w } ,$ 他们的总和是 。画出环绕平面三角形的“头至尾”的加法: $(3,1)+(-1,1)+(-2,-2)$ o"
+        },
+        {
+          "type": "text",
+          "page": 10,
+          "content": "22当 $c \\geq 0 ,   d \\geq 0 ,   e \\geq 0$ 且 $c + d + e \\leq 1$ ，画出 $c \\boldsymbol{u} + d \\boldsymbol{v} + e \\boldsymbol{w}$ 覆盖的金字塔(pyramid)区域。确认 $( \\boldsymbol { u } + \\boldsymbol { v } + \\boldsymbol { w } ) / 2$ 是否在金字塔之内？"
+        },
+        {
+          "type": "text",
+          "page": 10,
+          "content": "23 如果考虑 $u , v , w$ 所有的线性组合，有没有向量无法由 $c \\boldsymbol{u} + d \\boldsymbol{v} + e \\boldsymbol{w}$ 得到？如果 $u , v , w$ 全部位于 ，会有不同的答案。"
+        },
+        {
+          "type": "text",
+          "page": 10,
+          "content": "24 哪些向量是u与ν的线性组合，同时也是ν与w的线性组合？"
+        },
+        {
+          "type": "text",
+          "page": 10,
+          "content": "25 画出向量 u, ν, w，使得他们的组合 $c \\boldsymbol{u} + d \\boldsymbol{v} + e \\boldsymbol{w}$ 只形成一条直线。求出向量$u , v , w$ 使得组合 $c \\boldsymbol{u} + d \\boldsymbol{v} + e \\boldsymbol{w}$ 只形成一个平面。"
+        },
+        {
+          "type": "text",
+          "page": 10,
+          "content": "26 什么样的组合 $c \\left[ \\begin{matrix} { 1 } \\\\ { 2 } \\\\ \\end{matrix} \\right]   +   d \\left[ \\begin{matrix} { 3 } \\\\ { 1 } \\\\ \\end{matrix} \\right]$ 得到 $\\begin{bmatrix} 14 \\\\ 8 \\end{bmatrix};$ 将方程组表示成线性组合的系数c与d的两个方程式。"
+        }
+      ]
+    },
+    {
+      "title": "挑战问题",
+      "level": 2,
+      "blocks": [
+        {
+          "type": "text",
+          "page": 10,
+          "content": "27 在4维空间的立方体会有几个角点？有几个3 维的面？有几个边？一个典型的角点在(0,0,1,0)，一个典型的边会走到(0,1,0,0)。"
+        },
+        {
+          "type": "text",
+          "page": 10,
+          "content": "28 求出向量ν与w，使得 $\\boldsymbol{v} + \\boldsymbol{w} = (4, 5, 6)$ 且 $v - w = (2, 5, 8)$ 。这是一个有\\_个未知数的方程组？要有相同数量的方程式才能求出这些数值。"
+        },
+        {
+          "type": "text",
+          "page": 10,
+          "content": "29 三个向量 $\\boldsymbol{u} = (1,3), \\boldsymbol{v} = (2,7), \\boldsymbol{w} = (1,5)$ ，找出两种不同的线性组合得到 $\\pmb { b } = ( 0 ,$ 1)。稍微变动一下题目:如果我随意选出三个平面上的向量 $\\boldsymbol { u } , \\boldsymbol { v } , \\boldsymbol { w } ,$ 是不是永远存在两种不同的线性组合可以得到 $\\pmb { b } = ( 0 ,   1 ) ?$"
+        },
+        {
+          "type": "text",
+          "page": 10,
+          "content": "30 ${ \\pmb v }   =   ( a ,   b )$ 与 $\\pmb { w } = ( c ,   d )$ 的线性组合可以得到一个平面，除非 。找出四个4维空间的向量 $u , v , w , z$ 使得他们的线性组合 $c \\boldsymbol{u} + d \\boldsymbol{v} + e \\boldsymbol{w} + f \\boldsymbol{z}$ 产生4维空间的所有向量 $( b _ { 1 } , b _ { 2 } , b _ { 3 } , b _ { 4 } )$"
+        },
+        {
+          "type": "text",
+          "page": 10,
+          "content": "31 写下 $c , d , e$ 的方程组，使得 $c \\boldsymbol{u} + d \\boldsymbol{v} + e \\boldsymbol{w} = \\boldsymbol{b}$ 。你可以找出满足b的 $c , d , e$ 吗?"
+        },
+        {
+          "type": "formula",
+          "page": 10,
+          "latex": "\\pmb { u } = \\begin{bmatrix} 2 \\\\ - 1 \\\\ 0 \\end{bmatrix} \\qquad \\pmb { v } = \\begin{bmatrix} - 1 \\\\ 2 \\\\ - 1 \\end{bmatrix} \\qquad \\pmb { w } = \\begin{bmatrix} 0 \\\\ - 1 \\\\ 2 \\end{bmatrix} \\qquad \\pmb { b } = \\begin{bmatrix} 1 \\\\ 0 \\\\ 0 \\end{bmatrix}"
+        }
+      ]
+    },
+    {
+      "title": "1.2 长度与点积",
+      "level": 2,
+      "blocks": [
+        {
+          "type": "text",
+          "page": 11,
+          "content": "1. $\\pmb { v } = \\left[ \\begin{matrix} { 1 } \\\\ { 2 } \\end{matrix} \\right]$ 与 $\\boldsymbol { w } = \\left[ \\begin{matrix} { 4 } \\\\ { 5 } \\end{matrix} \\right]$ 的“点积”是 $v \\cdot w = (1)(4) + (2)(5) = 4 + 10 = 14$"
+        },
+        {
+          "type": "text",
+          "page": 11,
+          "content": "2. $\\pmb { v } \\cdot \\pmb { w }$ 是零，所以 $\\pmb { v } = \\left[ \\begin{matrix} { 1 } \\\\ { 3 } \\\\ { 2 } \\end{matrix} \\right] .$ 与 $\\boldsymbol{w} = \\begin{bmatrix} 4 \\\\ -4 \\\\ 4 \\end{bmatrix}$ 垂直， $(1)(4)+(3)(-4)+(2)(4)=0$ 3"
+        },
+        {
+          "type": "text",
+          "page": 11,
+          "content": "3. $\\boldsymbol{v} = \\begin{bmatrix} 1 \\\\ 3 \\\\ 2 \\end{bmatrix}$ 的长度平方是 $v \\cdot v = 1 + 9 + 4 = 14$ ，长度是 ${ \\Big \\| } \\; { \\pmb v } \\; { \\Big \\| } = { \\sqrt { 1 4 } } .$"
+        },
+        {
+          "type": "text",
+          "page": 11,
+          "content": "4. $\\boldsymbol{u} = \\frac{\\boldsymbol{v}}{\\left \\| \\boldsymbol{v} \\right \\|} = \\frac{\\boldsymbol{v}}{\\sqrt{14}} = \\frac{1}{\\sqrt{14}} \\begin{bmatrix} 1 \\\\ 3 \\\\ 2 \\end{bmatrix}$ 有长度| $\\pmb { u } \\parallel = 1$ ，检验 $\\frac{1}{14} + \\frac{9}{14} + \\frac{4}{14} = 1$ C"
+        },
+        {
+          "type": "text",
+          "page": 11,
+          "content": "5. ν与w之间的角度θ有 $\\cos \\theta = \\frac{\\boldsymbol{v} \\cdot \\boldsymbol{w}}{\\left \\| \\boldsymbol{v} \\right \\| \\left \\| \\boldsymbol{w} \\right \\|}$"
+        },
+        {
+          "type": "text",
+          "page": 11,
+          "content": "6. $\\left[ \\begin{matrix} { 1 } \\\\ { 0 } \\\\ \\end{matrix} \\right]$ 与 $\\left[ \\begin{matrix} { 1 } \\\\ { 1 } \\\\ \\end{matrix} \\right]$ 之间的角度有 $\\cos \\theta = \\frac{1}{(1)(\\sqrt{2})}$ ，则角度 $\\theta   =   4 5 ^ { \\circ }$"
+        },
+        {
+          "type": "text",
+          "page": 11,
+          "content": "7. 所有的角都有 $\\left| \\cos   \\theta \\right| \\leq 1$ ，所以所有的向量都有 $\\boxed { | \\; { \\pmb v } \\cdot { \\pmb w } \\; | \\leq \\| \\; { \\pmb v } \\; \\| \\; \\| \\; { \\pmb w } \\; \\| \\; \\mathrm { ~  ~ } }$"
+        },
+        {
+          "type": "text",
+          "page": 11,
+          "content": "第一个段落回避了向量乘法的问题，我们现在定义ν与w的点积(dot product)。这种乘法包含了个别的乘积 $\\nu _ { 1 } w _ { 1 }$ 与 $\\nu _ { 2 } w _ { 2 }$ ，但是没有停在这里，这两个数字相加产生一个数字 $\\pmb { \\nu } \\cdot \\pmb { W } _ { \\circ }$"
+        },
+        {
+          "type": "text",
+          "page": 11,
+          "content": "这是几何的段落(向量的长度与两向量之间夹角的余弦)。"
+        },
+        {
+          "type": "text",
+          "page": 11,
+          "content": "两个向量 $\\boldsymbol { v } = ( v _ { 1 } , v _ { 2 } )$ 与 $\\boldsymbol { w } = ( w _ { 1 } , w _ { 2 } )$ 的点积或内积是数字 $\\pmb { \\nu } \\cdot \\pmb { w } ;$"
+        },
+        {
+          "type": "formula",
+          "page": 11,
+          "latex": "\\boldsymbol { v } \\cdot \\boldsymbol { w } = v _ { 1 } w _ { 1 } + v _ { 2 } w _ { 2 }\\tag{1}"
+        },
+        {
+          "type": "text",
+          "page": 11,
+          "content": "范例1 向量ν=(4,2)与 $w = ( - 1 , 2 )$ 有零点积:"
+        },
+        {
+          "type": "text",
+          "page": 11,
+          "content": "点积为零，垂直向量"
+        },
+        {
+          "type": "formula",
+          "page": 11,
+          "latex": "\\begin{bmatrix} 4 \\\\ 2 \\end{bmatrix} \\cdot \\begin{bmatrix} -1 \\\\ 2 \\end{bmatrix} = -4 + 4 = 0"
+        },
+        {
+          "type": "text",
+          "page": 11,
+          "content": "数学里面的0一直是特殊的数字。对于点积，它表示这两个向量垂直，夹角$9 0 ^ { \\circ }$ 。当我们在图1.1中作图，我们看到了矩形(不只是任意平行四边形)。垂直向量最明显的例子是沿着x轴的 $\\pmb { i }   =   ( 1 , 0 )$ 与沿着y轴的 $\\pmb { j }   =   ( 0 ,   1 )$ ，再一次点积是 $i \\cdot j$ $= 0 + 0 = 0$ ，这些向量i与j形成直角。"
+        },
+        {
+          "type": "text",
+          "page": 12,
+          "content": "向量 $\\pmb { v }   =   ( 1 , 2 )$ 与 $\\pmb { w } = ( 3 ,   1 )$ 的点积是5，很快的 $\\pmb { v } \\cdot \\pmb { w }$ 就会显示ν与 $\\pmb w$ 之间的夹角(不是90°)。请验证 $\\pmb { w } \\cdot \\pmb { v }$ 也是5。"
+        },
+        {
+          "type": "text",
+          "page": 12,
+          "content": "点积 $\\nu \\cdot w$ 与 $w \\cdot v$ 相等，无关ν与w的顺序。"
+        },
+        {
+          "type": "text",
+          "page": 12,
+          "content": "范例2 放一个重量4的东西在点 x =-1(零的左边)，放一个重量2的东西在点 x $= 2 ($ 零的右边)，x轴会在中心点取得平衡(好像跷跷板)，重量取得平衡是因为点积$(4)(-1)+(2)(2)=0$"
+        },
+        {
+          "type": "text",
+          "page": 12,
+          "content": "这个例子是典型的科学工程，重量的向量是 $( w _ { 1 } ,   w _ { 2 } )   =   ( 4 ,   2 )$ ，距离中心点的距离向量是 $(v_{1},v_{2}) = (-1,2)$ 。重量乘距离 $\\nu _ { 1 } w _ { 1 }$ 与 $\\nu _ { 2 } w _ { 2 }$ 得到“矩(moments)”，跷跷板的平衡方程式是 $v _ { 1 } w _ { 1 } + v _ { 2 } w _ { 2 } = 0$"
+        },
+        {
+          "type": "text",
+          "page": 12,
+          "content": "范例3 点积在经济与商业都会用到，比如我们要买卖3个商品，他们的单价分别是 $\\left( p _ { 1 } , p _ { 2 } , p _ { 3 } \\right)$ --这是“价格向量”；我们买或卖的数量为 $( q _ { 1 } , q _ { 2 } , q _ { 3 } )$ ，卖的时候取正号，买的时候取负号。单价 $p _ { 1 }$ 的商品卖出 $q _ { 1 }$ 个得到 $p _ { 1 } q _ { 1 }$ ，全部收入(数量 $q$ 乘价格 $p )$ 就是在三维空间的点积 ${ \\pmb q } \\cdot { \\pmb p } \\colon$"
+        },
+        {
+          "type": "formula",
+          "page": 12,
+          "latex": "(q_{1},q_{2},q_{3}) \\cdot (p_{1},p_{2},p_{3}) = q_{1}p_{1} + q_{2}p_{2} + q_{3}p_{3}"
+        },
+        {
+          "type": "text",
+          "page": 12,
+          "content": "零点积表示账目平衡。如果 $\\pmb { q } \\cdot \\pmb { p } = 0$ ，全部销售额等于全部买进额，p垂直q(在三维空间)。一家超市有几千种货品，货物的维度会非常高。"
+        },
+        {
+          "type": "text",
+          "page": 12,
+          "content": "小注释:电子表格在管理中非常重要，可以计算线性组合与点积，在屏幕上看到的是个矩阵。"
+        },
+        {
+          "type": "text",
+          "page": 12,
+          "content": "重点对于ν与 $\\pmb w$ ，每个 $\\nu _ { i }$ 乘 $w _ { i } ,$ ，则 $\\pmb { v } \\cdot \\pmb { w } = v _ { 1 } w _ { 1 } + \\ldots + v _ { n } w _ { n }$"
+        },
+        {
+          "type": "text",
+          "page": 12,
+          "content": "长度与单位向量"
+        },
+        {
+          "type": "text",
+          "page": 12,
+          "content": "有个重要的案例就是向量自己与自己的点积，此时 ${ \\pmb v } = { \\pmb w }   .$ 。当向量 $\\pmb { v } = ( 1 , 2 , 3 )$ ，自己与自己的点积为 ${ \\pmb v } \\cdot { \\pmb v } = | | { \\pmb v } | | ^ { 2 } = 1 4$ •"
+        },
+        {
+          "type": "text",
+          "page": 12,
+          "content": "点积ν·ν是长度的平方 $\\left\\| \\; \\pmb{v} \\; \\right\\|^2 = \\left[ \\begin{matrix} 1 \\\\ 2 \\\\ 3 \\end{matrix} \\right] \\cdot \\left[ \\begin{matrix} 1 \\\\ 2 \\\\ 3 \\end{matrix} \\right] = 1 + 4 + 9 = 14 。$"
+        },
+        {
+          "type": "text",
+          "page": 12,
+          "content": "现在向量之间的角度不是 $9 0 ^ { \\circ }$ 而是 $0 ^ { \\circ } , \\textbf { \\em v }$ 与自己不垂直所以点积不是0。点积 $\\pmb { v } \\cdot \\pmb { v }$给出ν的长度平方。"
+        },
+        {
+          "type": "text",
+          "page": 12,
+          "content": "定义 向量ν的长度 $\\| \\textbf { v } \\|$ 等于 $\\pmb { v } \\cdot \\pmb { v }$ 的平方根:"
+        },
+        {
+          "type": "formula",
+          "page": 12,
+          "latex": "长度  = \\| \\boldsymbol{v} \\| = \\sqrt{\\boldsymbol{v} \\cdot \\boldsymbol{v}} = ( {v_1}^2 + {v_2}^2 + \\ldots + {v_n}^2 )^{1/2}"
+        },
+        {
+          "type": "text",
+          "page": 13,
+          "content": "在二维的长度是 $\\sqrt { { \\nu _ { 1 } } ^ { 2 } + { \\nu _ { 2 } } ^ { 2 } }$ ，在三维的长度是 $\\sqrt { { \\nu _ { 1 } } ^ { 2 } + { \\nu _ { 2 } } ^ { 2 } + { \\nu _ { 3 } } ^ { 2 } }$ ，这样的计算得到 $\\mathbf { v } =$ (1,2,3)的长度是 $\\| { \\pmb v } \\| = { \\sqrt { 1 4 } } .$"
+        },
+        {
+          "type": "text",
+          "page": 13,
+          "content": "此处| $\\pmb { v } \\parallel = \\sqrt { \\pmb { v } \\cdot \\pmb { v } }$ 是代表向量的箭头的一般长度。如果分量是1与2，箭头就是图1.6所示直角三角形的第三边，毕氏定理 $a ^ { 2 } + b ^ { 2 }   =   c ^ { 2 }$ 得到三边的关系是 $1 ^ { 2 } + 2 ^ { 2 }$ $= \\| \\pmb { \\nu } \\| ^ { 2 }$ 0"
+        },
+        {
+          "type": "text",
+          "page": 13,
+          "content": "对于ν=(1,2,3)的长度来说，我们使用直角三角形的公式两次。位于基底的向量(1,2,0)的长度是 $\\sqrt { 5 }$ ，基底向量与直線向上的向量(0,0,3)垂直，所以盒子的对角线长度| $v \\parallel = \\sqrt{5 + 9} = \\sqrt{14}$"
+        },
+        {
+          "type": "text",
+          "page": 13,
+          "content": "四维向量的长度等于 $\\sqrt { v _ { 1 } ^ { 2 } + v _ { 2 } ^ { 2 } + v _ { 3 } ^ { 2 } + v _ { 4 } ^ { 2 } }$ ，于是向量(1，1,1，1)的长度是$\\sqrt{1^{2}+1^{2}+1^{2}+1^{2}}=2$ ，这是一个四维空间的单位立方体的对角线长度。n维空间立方体的对角长度是 $\\sqrt { n }$"
+        },
+        {
+          "type": "image",
+          "page": 13,
+          "path": "source/images/2ad7fc211ab3_ee65c702cb49d4ea.jpg",
+          "caption": ""
+        },
+        {
+          "type": "image",
+          "page": 13,
+          "path": "source/images/2ad7fc211ab3_41aff945dc2603ea.jpg",
+          "caption": "图1.6:二维与三维向量的长度 $\\sqrt { \\pmb { v } \\cdot \\pmb { v } }$"
+        },
+        {
+          "type": "text",
+          "page": 13,
+          "content": "单位这个词通常用来表示某种测量值等于1，单位价格是指一个物品的价格，单位立方体的边长为1，单位圆的半径为1。现在讨论“单位向量”的意义。"
+        },
+        {
+          "type": "text",
+          "page": 13,
+          "content": "定义 单位向量μ是长度为1的向量， $\\pmb { u } \\cdot \\pmb { u } = \\pmb { 1 }$"
+        },
+        {
+          "type": "text",
+          "page": 13,
+          "content": "举例来说四维的单位向量是 $\\pmb { u } = ( 1 / 2 ,   1 / 2 ,   1 / 2 ,   1 / 2 )$ ，则 $\\pmb { u } \\cdot \\pmb { u } = 1 / 4 + 1 / 4 + 1 / 4 +$ $1 / 4 = 1$ 。向量 $\\pmb { v }   =   ( 1 , 1 , 1 , 1 )$ ，除以本身的长度 $\\pmb { \\nu } \\parallel = 2$ 得到单位向量。"
+        },
+        {
+          "type": "text",
+          "page": 13,
+          "content": "范例4 沿着x轴与y轴的标准单位向量写成i与j，在 xy平面中，单位向量与 x轴形成夹角 θ，这个单位向量就是(cosθ, sinθ)。"
+        },
+        {
+          "type": "formula",
+          "page": 13,
+          "latex": "\\boldsymbol{i} = \\begin{bmatrix} 1 \\\\ 0 \\end{bmatrix}, \\quad \\boldsymbol{j} = \\begin{bmatrix} 0 \\\\ 1 \\end{bmatrix}, \\quad \\boldsymbol{u} = \\begin{bmatrix} \\cos \\theta \\\\ \\sin \\theta \\end{bmatrix}"
+        },
+        {
+          "type": "text",
+          "page": 13,
+          "content": "当 $\\theta   = 0$ ，水平向量u就是 $i ;$ 当 $\\theta   =   9 0 ^ { \\circ } ($ (或 π/2弧度(radian))，垂直向量就是 $j _ { \\circ }$ 因为 $\\cos ^{2}\\theta +\\sin ^{2}\\theta =1$ ，在任何角度下分量 cosθ与 $\\sin \\theta$ 得到 $\\pmb { u } \\cdot \\pmb { u } = 1$ 。这些向量往外"
+        },
+        {
+          "type": "text",
+          "page": 14,
+          "content": "伸展得到图1.7的单位圆，单位圆上角度为θ的点坐标是 $\\cos \\theta$ 与 $\\sin \\theta _ { \\circ }$"
+        },
+        {
+          "type": "text",
+          "page": 14,
+          "content": "由于(2,2,1)的长度是3，向量(2/3,2/3,1/3)长度是1，检验得到 $\\pmb { u } \\cdot \\pmb { u } = 4 / 9 + 4 / 9$ $+ 1 / 9 = 1$ 。任何非零向量ν除以本身的长度 $| | \\pmb { v } | |$ 就是单位向量。"
+        },
+        {
+          "type": "text",
+          "page": 14,
+          "content": "单位向量 $\\pmb { u } = \\pmb { v } / \\parallel \\pmb { v } \\parallel$ 是在ν方向的单位向量。"
+        },
+        {
+          "type": "image",
+          "page": 14,
+          "path": "source/images/2ad7fc211ab3_15867ff76fccae2f.jpg",
+          "caption": ""
+        },
+        {
+          "type": "image",
+          "page": 14,
+          "path": "source/images/2ad7fc211ab3_f9acc3e5f6b21a72.jpg",
+          "caption": ""
+        },
+        {
+          "type": "text",
+          "page": 14,
+          "content": "图 1.7:坐标向量 i 与 j。位于 $4 5 ^ { \\circ } ($ (左图)的单位向量u是 $\\pmb { v } = ( 1 ,   1 )$ 除以本身长度||ı $= { \\sqrt { 2 } } .$ 。单位向量 $\\boldsymbol{u} = (\\cos \\theta, \\sin \\theta)$ 的角度是θ。"
+        },
+        {
+          "type": "text",
+          "page": 14,
+          "content": "两个向量之间的夹角"
+        },
+        {
+          "type": "text",
+          "page": 14,
+          "content": "我们说垂直向量有 $\\pmb { v } \\cdot \\pmb { w } = 0$ ，当角度是 $9 0 ^ { \\circ }$ 时点积为0。为了说明，我们将角度与点积进行关联，展示如何利用 $\\pmb { v } \\cdot \\pmb { w }$ 求出两个非零向量ν与w的夹角。"
+        },
+        {
+          "type": "text",
+          "page": 14,
+          "content": "直角 当ν与w垂直，点积 ${ \\boldsymbol { v } } \\cdot { \\boldsymbol { w } } = { \\boldsymbol { 0 } } ,$"
+        },
+        {
+          "type": "text",
+          "page": 14,
+          "content": "证明当ν与w垂直，他们形成直角的两个边，第三边为 $\\pmb { \\nu } - \\pmb { w }$ (斜边如图1.8)。毕氏定理说明直角三角形的边有 $a ^ { 2 } + b ^ { 2 } = c ^ { 2 }$"
+        },
+        {
+          "type": "text",
+          "page": 14,
+          "content": "垂直向量"
+        },
+        {
+          "type": "formula",
+          "page": 14,
+          "latex": "\\left| \\left| \\; { \\boldsymbol { \\nu } } \\; \\right| \\right| ^ { 2 } + \\left| \\left| \\; { \\boldsymbol { w } } \\; \\right| \\right| ^ { 2 } = \\left| \\left| \\; { \\boldsymbol { \\nu } } \\; - { \\boldsymbol { w } } \\; \\right| \\right| ^ { 2 }\\tag{2}"
+        },
+        {
+          "type": "text",
+          "page": 14,
+          "content": "以二维的方式写出上述长度的公式，方程式是:"
+        },
+        {
+          "type": "formula",
+          "page": 14,
+          "latex": "( { v _ { 1 } } ^ { 2 } + { v _ { 2 } } ^ { 2 } ) + ( { w _ { 1 } } ^ { 2 } + { w _ { 2 } } ^ { 2 } )   = ( { v _ { 1 } } - { w _ { 1 } } ) ^ { 2 } + ( { v _ { 2 } } - { w _ { 2 } } ) ^ { 2 }\\tag{3}"
+        },
+        {
+          "type": "text",
+          "page": 14,
+          "content": "右侧从 ${ v _ { 1 } } ^ { 2 } \\mathrm { ~ - ~ } 2 { v _ { 1 } } { w _ { 1 } } \\mathrm { ~ + ~ } { w _ { 1 } } ^ { 2 }$ 开始，两侧都有 ${ \\nu _ { 1 } } ^ { 2 }$ 与 ${ w _ { 1 } } ^ { 2 }$ 可以对消，剩 $下 -2\\nu_{1}w_{1}$ 。同理${ \\nu _ { 2 } } ^ { 2 }$ 与 $${ w _ { 2 } } ^ { 2 }$  可$ 以对消，剩 $下 -2v_{2}w_{2}$ 。(如果是三维向量，还会有- $2 \\nu _ { 3 } w _ { 3 } )$ 。现在两边同除-2 得到 ${ \\pmb v } \\cdot { \\pmb w } = 0   .$ 【原文写成 $\\boldsymbol { \\mathscr { v } } - \\boldsymbol { \\mathscr { w } } = 0$ 是错误】"
+        },
+        {
+          "type": "formula",
+          "page": 14,
+          "latex": "-2v_{1}w_{1}-2v_{2}w_{2} 得到 v_{1}w_{1}+v_{2}w_{2}=0\\tag{4}"
+        },
+        {
+          "type": "text",
+          "page": 14,
+          "content": "结论 直角產生 ${ \\pmb v } \\cdot { \\pmb w } = 0$ 。当角度 $\\theta   = 9 0 ^ { \\circ }$ ，点积为0，此时 $\\cos \\theta = 0$ 。因为 $\\mathbf { 0 } \\cdot \\pmb { w }$永远为0，所以零向量0与所有向量w垂直。"
+        },
+        {
+          "type": "text",
+          "page": 15,
+          "content": "现在假设ν·w不是零，可以为正也可以为负，ν·w的正负号可以立即知道是小于还是大于直角。当ν·w为正，角度小于 $9 0 ^ { \\circ }$ ；当ν·w为负，角度大于 $9 0 ^ { \\circ }$ 0图1.8的右侧展示典型向量 $\\pmb { v } = ( 3 , 1 )$ ，它与 $\\pmb { w } = ( 1 , 3 )$ 的夹角小于 $9 0 ^ { \\circ }$ ，这是因为ν $\\cdot w = 6$ 是正数。"
+        },
+        {
+          "type": "image",
+          "page": 15,
+          "path": "source/images/2ad7fc211ab3_176d337780d82d73.jpg",
+          "caption": "图1.8:垂直向量有 $\\pmb { v } \\cdot \\pmb { w } = 0$ ，则 $\\| \\boldsymbol { v } \\| ^ { 2 } + \\| \\boldsymbol { w } \\| ^ { 2 } = \\| \\boldsymbol { v } - \\boldsymbol { w } \\| ^ { 2 }$"
+        },
+        {
+          "type": "text",
+          "page": 15,
+          "content": "边界线是向量与ν垂直的位置，(1,-3)位于正负之间的分界线，所以 $( 1 , - 3 )$ 与(3,1)垂直，点积为零。"
+        },
+        {
+          "type": "text",
+          "page": 15,
+          "content": "点积可以算出真正的角度 $\\theta _ { \\circ }$ 对于两个单位向量u与U来说，u·U的符号可以决定 $\\theta   \\le   9 0 ^ { \\circ }$ 或是 $\\theta   > 9 0 ^ { \\circ }$ 。除此之外，点积u·U的值就是 $$\\mathbf { c o s } ~ \\theta \\mathbf { \\circ }$$ 对于 n 维空间而言，前面的观念也是正确的。"
+        },
+        {
+          "type": "text",
+          "page": 15,
+          "content": "两个单位向量 u与 U的夹角为 θ，则 $\\boldsymbol{u} \\cdot \\boldsymbol{U} = \\cos \\theta$ ，当然 $| \\pmb { u } \\cdot \\pmb { U } | \\leq 1$ 。"
+        },
+        {
+          "type": "text",
+          "page": 15,
+          "content": "记得cosθ不会大于1，也不会小于-1，单位向量之间的点积会落在-1与1之间，u·U的值就是 $\\mathbf { c o s } \\theta _ { 0 }$"
+        },
+        {
+          "type": "text",
+          "page": 15,
+          "content": "图 1.9 清楚显示 $\\boldsymbol{u} = (\\cos \\theta, \\sin \\theta)$ 与 $\\pmb { i }   =   ( 1 , 0 )$ ，点积 $\\boldsymbol { u } \\cdot \\boldsymbol { i } = \\cos \\theta ,$ 这是两个向量夹角的余弦。"
+        },
+        {
+          "type": "text",
+          "page": 15,
+          "content": "旋转任何角度α之后，他们仍然是单位向量。向量 $\\pmb { i }   =   ( 1 , 0 )$ 旋转至 $( \\cos \\alpha , \\sin \\alpha )$向量 u 旋转至(cosβ, sinβ)，其中 $\\beta = \\alpha + \\theta$ 他们的点积是 cosα cosβ + sinα sinβ，由三角定理得到 $\\cos(\\beta - \\alpha) = \\cos\\theta$"
+        },
+        {
+          "type": "image",
+          "page": 15,
+          "path": "source/images/2ad7fc211ab3_b85770bc85888a01.jpg",
+          "caption": "图1.19:单位向量: $\\pmb { u } \\cdot \\pmb { U }$ 等于 θ(夹角)的余弦"
+        },
+        {
+          "type": "text",
+          "page": 16,
+          "content": "如果ν与w不是单位向量会怎么样？除以个别的长度得到 $\\boldsymbol{u} = \\boldsymbol{v} / \\| \\boldsymbol{v} \\|, \\boldsymbol{U} = \\boldsymbol{w} / \\| \\boldsymbol{w} \\|$则单位向量的点积得到 $\\cos \\theta \\circ$"
+        },
+        {
+          "type": "formula",
+          "page": 16,
+          "latex": "余弦公式  \\quad  若  \\boldsymbol{v}  与  \\boldsymbol{w}  是非零向量 ,  则  \\quad \\frac{\\boldsymbol{v} \\cdot \\boldsymbol{w}}{\\left\\| \\boldsymbol{v} \\right\\| \\left\\| \\boldsymbol{w} \\right\\|} = \\cos \\theta\\tag{5}"
+        },
+        {
+          "type": "text",
+          "page": 16,
+          "content": "无论什么角度， $\\pmb { u } = \\pmb { v } / | | \\pmb { v } | |$ 与 $U = \\mathbf{w} / \\| \\mathbf{w} \\|$ 的点积不会超过1，这就是“苏瓦兹不等式 $\\mathbf { \\nabla } : | \\pmb { v } \\cdot \\pmb { w } | \\leq | | \\pmb { v } | | | \\pmb { w } | |$ --更准确的说法是柯西-苏瓦兹-布尼亚克斯基不等式，分别在法国、德国、俄罗斯发表(也许有其他地方，这是数学上最重要的不等式)。由于|cosθ不会超过1，余弦公式得到两个伟大的不等式:"
+        },
+        {
+          "type": "text",
+          "page": 16,
+          "content": "苏瓦兹不等式三角不等式"
+        },
+        {
+          "type": "formula",
+          "page": 16,
+          "latex": "\\begin{cases}\\boldsymbol{v} \\cdot \\boldsymbol{w} \\Big| \\leq \\Big\\| \\boldsymbol{v} \\Big\\| \\Big\\| \\boldsymbol{w} \\Big\\| \\\\\\boldsymbol{v} + \\boldsymbol{w} \\Big\\| \\leq \\Big\\| \\boldsymbol{v} \\Big\\| + \\Big\\| \\boldsymbol{w} \\Big\\|\\end{cases}"
+        },
+        {
+          "type": "text",
+          "page": 16,
+          "content": "范例 5 对于 $\\pmb { v } = \\left[ \\begin{matrix} { 2 } \\\\ { 1 } \\end{matrix} \\right]$ 与 $\\pmb { w } = \\left[ \\begin{matrix} { 1 } \\\\ { 2 } \\end{matrix} \\right]$ 求 $\\cos \\theta ,$ 并且验证两个不等式。"
+        },
+        {
+          "type": "text",
+          "page": 16,
+          "content": "解点积 ${ \\pmb v } \\cdot { \\pmb w } = 4$ ，两者的长度都是 $\\sqrt { 5 }$ ,余弦是 $4 / 5$"
+        },
+        {
+          "type": "formula",
+          "page": 16,
+          "latex": "\\cos \\theta = \\frac{\\boldsymbol{v} \\cdot \\boldsymbol{w}}{\\left \\| \\boldsymbol{v} \\right \\| \\left \\| \\boldsymbol{w} \\right \\|} = \\frac{4}{\\sqrt{5} \\sqrt{5}} = \\frac{4}{5}"
+        },
+        {
+          "type": "text",
+          "page": 16,
+          "content": "苏瓦兹不等式得到 $\\pmb { v } \\cdot \\pmb { w } = 4$ 小于 $\\| \\boldsymbol{v} \\| \\| \\boldsymbol{w} \\| = 5$ 。使用三角不等式，第三边长是 $\\| \\pmb { v } + \\pmb { w } \\|$会小于第一边长加第二边长。针对 $v + w = (3, 3)$ ，三个边长是 $\\sqrt { 1 8 } < \\sqrt { 5 } + \\sqrt { 5 }$ ，两边平方得到 $1 8 \\leq 2 0$ C"
+        },
+        {
+          "type": "text",
+          "page": 16,
+          "content": "范例6 ${ \\pmb v }   =   ( a ,   b )$ 与 $\\pmb { w } = ( b , a )$ 的点积是2ab，两者的长度都是 $\\sqrt { a ^ { 2 }   +   b ^ { 2 } }$ ，苏瓦兹不等式 ${ \\pmb v } \\cdot { \\pmb w } \\leq \\| { \\pmb v } \\| \\| { \\pmb w } \\|$ 得到 $2ab \\le a^{2} + b^{2}$ O"
+        },
+        {
+          "type": "text",
+          "page": 16,
+          "content": "如果写成 $x = a ^ { 2 }$ 与 $y = b ^ { 2 }$ ，会得到更著名的结果。“几何平均值” $\\sqrt { x y }$ 不大于“算术(arithmetic)平均值 $= (x+y)/2$"
+        },
+        {
+          "type": "text",
+          "page": 16,
+          "content": "几何平均值 ≤ 算术平均值 $a b \\leq { \\frac { a ^ { 2 } + b ^ { 2 } } { 2 } }$ 变成 ${ \\sqrt { x y } } \\leq { \\frac { x + y } { 2 } }$"
+        },
+        {
+          "type": "text",
+          "page": 16,
+          "content": "范例5的 $a = 2$ 与 $b = 1$ ，所以 $x = 4$ 与 $y = 1$ ，几何平均值 ${ \\sqrt { x y } }   =   2$ 小于算术平均值 $( 1 + 4 ) / 2 = 2 . 5$ o"
+        },
+        {
+          "type": "text",
+          "page": 16,
+          "content": "计算上的注解"
+        },
+        {
+          "type": "text",
+          "page": 16,
+          "content": "MATLAB,Python, Julia可以直接进行整个向量的计算，不用透过向量的分量。当$\\pmb { v } , \\pmb { w }$ 定义完成后就可以直接得到 $\\pmb { v } + \\pmb { w } _ { \\circ }$ 以行的方式输入 ${ \\pmb v } , { \\pmb w } ,$ ，利用符号prime'可以转置成列向量。 $2 \\pmb { v } + 3 \\pmb { w }$ 写成 $2^{*} \\boldsymbol{v} + 3^{*} \\boldsymbol{w}$ 。除非结尾输入半分号符号“;”，否则结果会马上显示出来。"
+        },
+        {
+          "type": "formula",
+          "page": 17,
+          "latex": "\\mathrm{MATLAB} \\quad \\boldsymbol{v}=[2 \\quad 3 \\quad 4]^{\\prime}; \\quad \\boldsymbol{w}=[1 \\quad 1 \\quad 1]^{\\prime}; \\quad \\boldsymbol{u}=2 \\quad \\boldsymbol{v}+3 \\quad \\boldsymbol{w}"
+        },
+        {
+          "type": "text",
+          "page": 17,
+          "content": "点积ν·w是行向量乘列向量(使用\\*而不是·)。"
+        },
+        {
+          "type": "formula",
+          "page": 17,
+          "latex": "点积通常写成  $\\begin{bmatrix} 1 & 2 \\end{bmatrix} \\begin{bmatrix} 3 \\\\ 4 \\end{bmatrix}$  或  $\\pmb { v } ^ { \\imath \\star } \\pmb { w }$  而不是  $\\begin{bmatrix} 1 \\\\ 2 \\end{bmatrix} \\cdot \\begin{bmatrix} 3 \\\\ 4 \\end{bmatrix}  。  $"
+        },
+        {
+          "type": "text",
+          "page": 17,
+          "content": "在 MATLAB 中，ν的长度写成 norm(v)，也就是 $\\mathbf { s q r t } ( \\boldsymbol { v } ^ { \\mathrm { , ~ * ~ } } \\boldsymbol { v } )$ ，然后利用点积 $v ^ { * } w$求出余弦，再求出对应此余弦的角(单位是弧度 radian)。"
+        },
+        {
+          "type": "formula",
+          "page": 17,
+          "latex": "\\frac{ cosine = v * w/( norm (v) *  norm (w))}{ angle  =  acos ( cosine )}"
+        },
+        {
+          "type": "text",
+          "page": 17,
+          "content": "M-档案可以建立新的函数 $\\mathbf { c o s i n e } ( v , w )$ 。Python 与 Julia 都是开放源(open source)。"
+        }
+      ]
+    },
+    {
+      "title": "主要观念的复习",
+      "level": 2,
+      "blocks": [
+        {
+          "type": "text",
+          "page": 17,
+          "content": "1. 点积ν·w的计算:所有的 $\\nu _ { i } w _ { i }$ 先乘好再全部相加。"
+        },
+        {
+          "type": "text",
+          "page": 17,
+          "content": "2. 长度 $| | \\pmb { v } | |$ 是ν·ν的平方根， $\\pmb { u } = \\pmb { v } / \\parallel \\pmb { v } \\parallel$ 是单位向量，长度等于1。"
+        },
+        {
+          "type": "text",
+          "page": 17,
+          "content": "3. 当ν与w垂直，点积 ${ \\pmb v } \\cdot { \\pmb w } = 0$"
+        },
+        {
+          "type": "text",
+          "page": 17,
+          "content": "4. θ(任意两个非零向量ν与w的夹角)的余弦不超过1:"
+        },
+        {
+          "type": "text",
+          "page": 17,
+          "content": "余弦 $\\cos \\theta = \\frac{ \\boldsymbol{v} \\cdot \\boldsymbol{w} }{\\left \\| \\boldsymbol{v} \\right \\| \\left \\| \\boldsymbol{w} \\right \\| }$ 苏瓦兹不等式|ν|≤|"
+        }
+      ]
+    },
+    {
+      "title": "已解范例",
+      "level": 2,
+      "blocks": [
+        {
+          "type": "text",
+          "page": 17,
+          "content": "1.2A 向量 $\\pmb { v } = ( 3 , 4 )$ 与 $w = ( 4 , 3 )$ ，针对ν·w验证苏瓦兹不等式，以及针对 $\\| \\pmb { v } + \\pmb { w } \\|$验证三角不等式。求出ν与w之间角度的 $\\cos \\theta _ { \\circ }$ 什么样的ν与w得到等式 $| \\pmb { v } \\cdot \\pmb { w } |$ $= \\left\\| \\pmb { \\nu } \\right\\| \\left\\| \\pmb { \\psi } \\right\\|$ 与 $\\| \\boldsymbol{v} + \\boldsymbol{w} \\| = \\| \\boldsymbol{v} \\| + \\| \\boldsymbol{w} \\|$"
+        },
+        {
+          "type": "text",
+          "page": 17,
+          "content": "解 点积是 $v \\cdot w = (3)(4) + (4)(3) = 24$ ，ν的长度 $\\| \\boldsymbol{v} \\| = \\sqrt{9 + 16} = 5$ $\\| \\pmb { w } \\|$ 也是5。总和 $\\boldsymbol{v} + \\boldsymbol{w} = (7, 7)$ 的长度是 $7 \\sqrt { 2 } \\leq 1 0$"
+        },
+        {
+          "type": "text",
+          "page": 17,
+          "content": "苏瓦兹不等式 |ν·w|≤||ν|||w||得到24<25"
+        },
+        {
+          "type": "text",
+          "page": 17,
+          "content": "三角不等式 ||ν + w|| ≤ ||υ|| + ||w||得到 7√2 < 5 + 5"
+        },
+        {
+          "type": "text",
+          "page": 17,
+          "content": "角度的余弦 cos θ= 24/25，这是 $\\pmb { v } = ( 3 , 4 )$ 到 $\\pmb { w } = ( 4 , 3 )$ 的夹角"
+        },
+        {
+          "type": "text",
+          "page": 17,
+          "content": "等式:一个向量是另一个向量的倍数，如同 $\\pmb { \\mathscr { w } } = c \\pmb { \\mathscr { v } } ,$ ，角度是 $0 ^ { \\circ } )$ 或是 $1 8 0 ^ { \\circ }$ 。在此情形下， $\\left| \\cos   \\theta \\right| = 1$ 且 $| \\boldsymbol { v } \\cdot \\boldsymbol { w } | = | | \\boldsymbol { v } | | | | \\boldsymbol { w } | |$ 。如果角度是 $0 ^ { \\circ }$ ，比如说 $\\pmb { w } = 2 \\pmb { \\nu }$ ，则 $\\| \\boldsymbol{v} + \\boldsymbol{w} \\| =$ $\\| \\pmb { v } \\| + \\| \\pmb { w } \\|$ (两侧都是 $3 \\lVert \\pmb { \\nu } \\rVert )$ ，三边是 $\\pmb { v } , 2 \\pmb { v } , 3 \\pmb { v }$ 的三角形是扁平的!"
+        },
+        {
+          "type": "text",
+          "page": 18,
+          "content": "1.2B 求出在 $\\pmb { v } = ( 3 ,   4 )$ 方向的单位向量 $\\pmb { u } _ { \\circ }$ 求出垂直于u的单位向量U，U有多少种可能性?"
+        },
+        {
+          "type": "text",
+          "page": 18,
+          "content": "解 将ν除以本身的长度 $\\| \\pmb { \\nu } \\| = 5$ 得到单位向量u，选择垂直向量 $V   =   ( - 4 , 3 )$ ，这是因为 $(3)(-4)+(4)(3)=0$ 。将V除以长度 $\\parallel V \\parallel$ 得到与μ垂直的单位向量:"
+        },
+        {
+          "type": "formula",
+          "page": 18,
+          "latex": "\\boldsymbol{u}=\\frac{\\boldsymbol{v}}{\\|\\boldsymbol{v}\\|}=\\left(\\frac{3}{5}, \\frac{4}{5}\\right) \\quad \\boldsymbol{U}=\\frac{\\boldsymbol{V}}{\\|\\boldsymbol{V}\\|}=\\left(\\frac{-4}{5}, \\frac{3}{5}\\right) \\quad \\boldsymbol{u} \\cdot \\boldsymbol{U}=0"
+        },
+        {
+          "type": "text",
+          "page": 18,
+          "content": "另外还有一个垂直单位向量是- $\\boldsymbol{U} = (4/5, -3/5)$"
+        },
+        {
+          "type": "text",
+          "page": 18,
+          "content": "1.2C 给定两个向量 $\\boldsymbol{r} = (2, -1)$ 与 $s = ( - 1 , 2 )$ ，求出向量 $\\pmb { x } = ( c , d )$ 使得内积 $\\boldsymbol { x } \\cdot \\boldsymbol { r } = 1$以及 $\\pmb { x } \\cdot \\pmb { s } = 0$"
+        },
+        {
+          "type": "text",
+          "page": 18,
+          "content": "解 两个点积得到c与d的线性方程组，现在 $x = ( c , d )$"
+        },
+        {
+          "type": "formula",
+          "page": 18,
+          "latex": "\\begin{aligned}\\boldsymbol{x} \\cdot \\boldsymbol{r} &= 1 \\quad & 则  \\quad 2c - d &= 1 \\quad & 已解范例  1.1\\mathbf{C} \\\\\\boldsymbol{x} \\cdot \\boldsymbol{s} &= 0 \\quad & 则  \\quad -c + 2d &= 0 \\quad & 的相同方程组 \\end{aligned}"
+        },
+        {
+          "type": "text",
+          "page": 18,
+          "content": "关于 n维空间的 $\\pmb { x } = ( x _ { 1 } , x _ { 2 } , \\ldots , x _ { n } )$ 的 n个方程式的注解"
+        },
+        {
+          "type": "text",
+          "page": 18,
+          "content": "段落 1.1 从列 $\\nu _ { j }$ 开始，目标是建立 $x_{1} \\boldsymbol{v}_{1} + x_{2} \\boldsymbol{v}_{2} + \\cdots + x_{n} \\boldsymbol{v}_{n} = \\boldsymbol{b}$ 。本段落从行 $r _ { i }$ 开始，现在的目标是找到 x使得 $\\pmb { x } \\cdot \\pmb { r } _ { i }   =   \\pmb { b } _ { i }$ C"
+        },
+        {
+          "type": "text",
+          "page": 18,
+          "content": "很快的 $\\pmb { v } ^ { \\flat } \\mathbf { S }$ 就是矩阵A的列， $r ^ { \\flat } \\mathbf { s }$ 就是A的行，(唯一的)问题就是求解 $A { \\pmb x }   =   { \\pmb b }$"
+        }
+      ]
+    },
+    {
+      "title": "问题集1.2",
+      "level": 2,
+      "blocks": [
+        {
+          "type": "text",
+          "page": 18,
+          "content": "1 计算点积 $\\boldsymbol { u } \\cdot \\boldsymbol { v } , \\quad \\boldsymbol { u } \\cdot \\boldsymbol { w } , \\quad \\boldsymbol { u } \\cdot ( \\boldsymbol { v } + \\boldsymbol { w } )$ 以及 ${ \\pmb w } \\cdot { \\pmb v } \\colon$"
+        },
+        {
+          "type": "formula",
+          "page": 18,
+          "latex": "\\boldsymbol{u} = \\begin{bmatrix} - . 6 \\\\ . 8 \\end{bmatrix} \\quad \\boldsymbol{v} = \\begin{bmatrix} 4 \\\\ 3 \\end{bmatrix} \\quad \\boldsymbol{w} = \\begin{bmatrix} 1 \\\\ 2 \\end{bmatrix}"
+        },
+        {
+          "type": "text",
+          "page": 18,
+          "content": "2 计算问题1的向量长度 $\\| \\boldsymbol{u} \\|  与  \\| \\boldsymbol{v} \\|  与  \\| \\boldsymbol{w} \\|$ ，验证苏瓦兹不等式 $| { \\pmb u } \\cdot { \\pmb v } | \\leq | | { \\pmb u } | |   | | { \\pmb v } |$ 以及$| { \\pmb v } \\cdot { \\pmb w } | \\leq | | { \\pmb v } | | | | { \\pmb w } | |$"
+        },
+        {
+          "type": "text",
+          "page": 18,
+          "content": "3 求出问题1在ν与w方向的单位向量，求出夹角的余弦。选择向量 $a ,   b ,   c$ 使得这些向量与w的夹角分别是 $0 ^ { \\circ } , \\quad 9 0 ^ { \\circ } , \\quad 1 8 0 ^ { \\circ }$ C"
+        },
+        {
+          "type": "text",
+          "page": 18,
+          "content": "4 对于任意单位向量ν与 w，求出点积(实际数字)"
+        },
+        {
+          "type": "text",
+          "page": 18,
+          "content": "(a) ν与-ν (b) $\\pmb { v } + \\pmb { w }$ 与ν-w (c) ν−2w 与 $\\pmb { v } + 2 \\pmb { w }$"
+        },
+        {
+          "type": "text",
+          "page": 18,
+          "content": "5 分别求出在向量 $\\pmb { v } = ( 1 , 3 )$ 与 $\\boldsymbol{w} = (2, 1, 2)$ 方向的单位向量 $\\pmb { u } _ { 1 }$ 与 $u _ { 2 }$ 。再分别求出垂直 $\\pmb { u } _ { 1 }$ 与 $\\pmb { u } _ { 2 }$ 的单位向量 $U _ { 1 }$ 与 $U _ { 2 }$ o"
+        },
+        {
+          "type": "text",
+          "page": 19,
+          "content": "6 (a) 描述与向量 $\\pmb { v } = ( 2 , - 1 )$ 垂直的每个向量 $\\boldsymbol { w } = ( w _ { 1 } , w _ { 2 } )$"
+        },
+        {
+          "type": "text",
+          "page": 19,
+          "content": "(b) 所有与向量 $\\boldsymbol { V }   =   ( 1 , 1 , 1 )$ 垂直的向量落在三维空间的一个 O"
+        },
+        {
+          "type": "text",
+          "page": 19,
+          "content": "(c) 同时与向量(1,1,1)与(1,2,3)垂直的向量落在一个"
+        },
+        {
+          "type": "text",
+          "page": 19,
+          "content": "7 求出两个向量之间夹角θ(来自它的余弦)"
+        },
+        {
+          "type": "formula",
+          "page": 19,
+          "latex": "( \\mathbf{a} ) \\quad \\boldsymbol{v} = \\begin{bmatrix} 1 \\\\ \\sqrt{3} \\end{bmatrix} \\quad \\boldsymbol{w} = \\begin{bmatrix} 1 \\\\ 0 \\end{bmatrix}"
+        },
+        {
+          "type": "formula",
+          "page": 19,
+          "latex": "\\boldsymbol{w} = \\begin{bmatrix} 2 \\\\ 2 \\\\ -1 \\end{bmatrix} \\quad \\boldsymbol{w} = \\begin{bmatrix} 2 \\\\ -1 \\\\ 2 \\end{bmatrix}"
+        },
+        {
+          "type": "text",
+          "page": 19,
+          "content": "(0) = ="
+        },
+        {
+          "type": "formula",
+          "page": 19,
+          "latex": "( \\mathrm { d } ) \\quad \\boldsymbol { v } = \\begin{bmatrix} 3 \\\\ 1 \\end{bmatrix} \\quad \\boldsymbol { w } = \\begin{bmatrix} - 1 \\\\ - 2 \\end{bmatrix}"
+        },
+        {
+          "type": "text",
+          "page": 19,
+          "content": "8 是非题(如果正确，举出理由；如果错误，举出反例):"
+        },
+        {
+          "type": "text",
+          "page": 19,
+          "content": "(a) 如果 $\\pmb { u }   =   ( 1 ,   1 ,   1 )$ 垂直ν也垂直w，则ν平行 $\\pmb { w } _ { \\circ }$ 0"
+        },
+        {
+          "type": "text",
+          "page": 19,
+          "content": "(b) 如果u垂直ν也垂直w，则u垂直 ${ \\pmb v } + 2 { \\pmb w } .$"
+        },
+        {
+          "type": "text",
+          "page": 19,
+          "content": "(c) 如果u与ν是互相垂直的单位向量，则 $\\| \\boldsymbol{u} - \\boldsymbol{v} \\| = \\sqrt{2} ? Yes$"
+        },
+        {
+          "type": "text",
+          "page": 19,
+          "content": "9 从(0, 0)出发到 $(v_1,   v_2)  与  (w_1,   w_2)$ 的斜率分别是 $\\nu _ { 2 } / \\nu _ { 1 }$ 与 $w _ { 2 } / w _ { 1 }$ ，假设斜率的乘积$\\nu _ { 2 } w _ { 2 } / \\nu _ { 1 } w _ { 1 }$ 是-1，证明 $\\boldsymbol { v } \\cdot \\boldsymbol { w } = 0$ 且两个向量垂直。(直线 $y = 4 x$ 与直线 $y = - x / 4$垂直。)"
+        },
+        {
+          "type": "text",
+          "page": 19,
+          "content": "10 分别画出从(0,0)出发到点 $\\pmb { v } = ( 1 ,   2 )$ 与点 $w = (-2,   1)$ 的箭头，求出两个斜率的乘积。答案会是 $\\pmb { v } \\cdot \\pmb { w } = 0$ 的信号，而且两个箭头 C"
+        },
+        {
+          "type": "text",
+          "page": 19,
+          "content": "11 若 $\\pmb { v } \\cdot \\pmb { w }$ 为负数，两者的夹角可以得到什么结论？画出一个三维向量v(箭头)然后说明如何找到所有的 $\\pmb { w } ^ { \\flat } \\mathbf { S }$ 使得 $\\pmb { v } \\cdot \\pmb { w } \\leq 0$ C"
+        },
+        {
+          "type": "text",
+          "page": 19,
+          "content": "12 若 $\\pmb { v } = ( 1 ,   1 )$ 与 $\\pmb { w } = ( 1 ,   5 )$ ，求出c使得 $\\pmb { w } - c \\pmb { \\nu }$ 垂直于ν。若ν与w是任意的非零向量，找出c的公式。"
+        },
+        {
+          "type": "text",
+          "page": 19,
+          "content": "13 互相垂直的非零向量ν与w都与(1,0,1)垂直，求出ν与 $\\pmb { w } _ { \\circ }$"
+        },
+        {
+          "type": "text",
+          "page": 19,
+          "content": "14 彼此垂直的非零向量 u,ν与 w，他们都与(1, 1,1, 1)垂直，求出 u,ν与 $\\pmb { w } _ { \\circ }$"
+        },
+        {
+          "type": "text",
+          "page": 19,
+          "content": "15 $x = 2$ 与 $y = 8$ 的几何平均值是 $\\sqrt { x y }   =   4$ ，算术平均值会稍大: $( x + y ) / 2 =$ O这是来自范例6中有关 $v = ( \\sqrt{2} , \\sqrt{8} )$ 与 $w = ( \\sqrt{8} , \\sqrt{2} )$ 的苏瓦兹不等式，求ν与w的 $\\cos \\theta$ C"
+        },
+        {
+          "type": "text",
+          "page": 19,
+          "content": "16 9维空间中的向量 $\\pmb { v } = ( 1 ,   1 ,   . . . ,   1 )$ 的长度为何？求ν方向的单位向量u，再求一个单位向量w垂直 $\\pmb { \\nu } _ { \\circ }$"
+        },
+        {
+          "type": "text",
+          "page": 19,
+          "content": "17 向量 $[ ( 1 ,   0 , - 1 )$ 与坐标轴单位向量 $i , j , k$ 的夹角分别是 $\\alpha , \\beta , \\theta ,$ 求出三个角的余弦值。验证公式 $\\cos ^{2}\\alpha +\\cos ^{2}\\beta +\\cos ^{2}\\theta =1$ o"
+        },
+        {
+          "type": "text",
+          "page": 20,
+          "content": "问题18-28有关长度以及三角形的角的重要事实。"
+        },
+        {
+          "type": "text",
+          "page": 20,
+          "content": "18 $\\pmb { v }   =   ( 4 , 2 )$ 与 $w = ( - 1 , 2 )$ 组成的平行四边形是个矩形，验证毕氏定理 $a ^ { 2 } + b ^ { 2 } = c ^ { 2 }$只有在直角三角形成立: (ν的长度)²+ (w 的长度)² = (ν + w 的长度)²"
+        },
+        {
+          "type": "text",
+          "page": 20,
+          "content": "19（点积的规则）下列方程式简单又好用:"
+        },
+        {
+          "type": "text",
+          "page": 20,
+          "content": "(1) ${ \\pmb v } \\cdot { \\pmb w } = { \\pmb w } \\cdot { \\pmb v }$ (2) $\\boldsymbol{u} \\cdot (\\boldsymbol{v} + \\boldsymbol{w}) = \\boldsymbol{u} \\cdot \\boldsymbol{v} + \\boldsymbol{u} \\cdot \\boldsymbol{w}$ (3) $(c \\boldsymbol{v}) \\cdot \\boldsymbol{w} = c(\\boldsymbol{v} \\cdot \\boldsymbol{w})$"
+        },
+        {
+          "type": "text",
+          "page": 20,
+          "content": "利用(2)，当 $\\pmb { u } = \\pmb { v } + \\pmb { w } ,$ 证明 $\\| \\boldsymbol{v} + \\boldsymbol{w} \\|^2 = \\boldsymbol{v} \\cdot \\boldsymbol{v} + 2\\boldsymbol{v} \\cdot \\boldsymbol{w} + \\boldsymbol{w} \\cdot \\boldsymbol{w}$"
+        },
+        {
+          "type": "text",
+          "page": 20,
+          "content": "20 余弦法则来自: $( { \\pmb v } - { \\pmb w } ) \\cdot ( { \\pmb v } - { \\pmb w } ) = { \\pmb v } \\cdot { \\pmb v } - 2 { \\pmb v } \\cdot { \\pmb w } + { \\pmb w } \\cdot { \\pmb w }$"
+        },
+        {
+          "type": "text",
+          "page": 20,
+          "content": "余弦法则 $\\| \\boldsymbol{v} - \\boldsymbol{w} \\|^2 = \\| \\boldsymbol{v} \\|^2 - 2 \\| \\boldsymbol{v} \\| \\| \\boldsymbol{w} \\| \\cos \\theta + \\| \\boldsymbol{w} \\|^2$"
+        },
+        {
+          "type": "text",
+          "page": 20,
+          "content": "画出三边为 $v , w , v - w$ 的三角形，哪一个角是θ？"
+        },
+        {
+          "type": "text",
+          "page": 20,
+          "content": "21 三角不等式说明:(ν + w 的长度) ≤ (ν的长度) + (w 的长度)，"
+        },
+        {
+          "type": "text",
+          "page": 20,
+          "content": "问题 19指出 $\\| \\boldsymbol{v} + \\boldsymbol{w} \\|^2 = \\| \\boldsymbol{v} \\|^2 + 2 \\boldsymbol{v} \\cdot \\boldsymbol{w} + \\| \\boldsymbol{w} \\|^2$ ，将 $\\pmb { v } \\cdot \\pmb { w }$ 变大成为 $\\| { \\pmb v } \\| \\; \\| { \\pmb w } \\|$ ，证明"
+        },
+        {
+          "type": "text",
+          "page": 20,
+          "content": "||边3||不能超过||边1||+||边2||。"
+        },
+        {
+          "type": "text",
+          "page": 20,
+          "content": "三角不等式 $\\| \\boldsymbol{v} + \\boldsymbol{w} \\|^2 \\leq (\\| \\boldsymbol{v} \\| + \\| \\boldsymbol{w} \\|)^2$ 或者 $\\| \\boldsymbol{v} + \\boldsymbol{w} \\| \\leq \\| \\boldsymbol{v} \\| + \\| \\boldsymbol{w} \\|$"
+        },
+        {
+          "type": "image",
+          "page": 20,
+          "path": "source/images/2ad7fc211ab3_b7e18bbc996c84e7.jpg",
+          "caption": ""
+        },
+        {
+          "type": "text",
+          "page": 20,
+          "content": "22 苏瓦兹不等式 $| { \\pmb v } \\cdot { \\pmb w } | \\leq | | { \\pmb v } | |   | | { \\pmb w } | |$ ，从代数的角度(不从三角学)来看:"
+        },
+        {
+          "type": "text",
+          "page": 20,
+          "content": "(a) 两侧同乘本身得到 ${ ( { \\nu _ { 1 } } { w _ { 1 } } + { \\nu _ { 2 } } { w _ { 2 } } ) } ^ { 2 }   \\le   { ( { \\nu _ { 1 } } ^ { 2 } + { \\nu _ { 2 } } ^ { 2 } ) } \\; { ( { w _ { 1 } } ^ { 2 } + { w _ { 2 } } ^ { 2 } ) }$"
+        },
+        {
+          "type": "text",
+          "page": 20,
+          "content": "(b) 证明上式左右两侧的差(difference)为 $\\left( \\nu _ { 1 } w _ { 2 } - \\nu _ { 2 } w _ { 1 } \\right) ^ { 2 }$"
+        },
+        {
+          "type": "text",
+          "page": 20,
+          "content": "因为平方不能为负--所以不等式成立。"
+        },
+        {
+          "type": "text",
+          "page": 20,
+          "content": "23 图形显示 $\\cos \\alpha = v_{1} / \\| \\boldsymbol{v} \\|$ $\\sin \\alpha = v_{2} / \\| \\boldsymbol{v} \\|$ ，同理 $\\cos \\beta =$ , sin $\\beta   =$ o角度 $\\theta   =   \\beta   -   \\alpha ,$ 代入三角公式 $\\cos \\beta \\cos \\alpha + \\sin \\beta \\sin \\alpha = \\cos(\\beta - \\alpha)$ ，可以得到$\\cos \\theta = \\boldsymbol{v} \\cdot \\boldsymbol{w} / \\| \\boldsymbol{v} \\| \\| \\boldsymbol{w} \\|.$"
+        },
+        {
+          "type": "text",
+          "page": 21,
+          "content": "24 对于单位向量 $( u _ { 1 } , u _ { 2 } )$ 与 $( U _ { 1 } , U _ { 2 } )$ ，利用一个式子证明 $| \\pmb { u } \\cdot \\pmb { U } | \\leq 1$"
+        },
+        {
+          "type": "formula",
+          "page": 21,
+          "latex": "\\left| \\boldsymbol { u } \\cdot \\boldsymbol { v } \\right| \\leq \\left| u _ { 1 } \\right| \\left| U _ { 1 } \\right| + \\left| u _ { 2 } \\right| \\left| U _ { 2 } \\right| \\leq \\frac { { u _ { 1 } } ^ { 2 } + { U _ { 1 } } ^ { 2 } } { 2 } + \\frac { { u _ { 2 } } ^ { 2 } + { U _ { 2 } } ^ { 2 } } { 2 } = 1"
+        },
+        {
+          "type": "text",
+          "page": 21,
+          "content": "将 $( u _ { 1 } , u _ { 2 } ) = ( 0 . 6 , 0 . 8 )$ $(U_{1},U_{2}) = (0.8,0.6)$ 放在整条直线上，求 $\\cos \\theta _ { \\circ }$"
+        },
+        {
+          "type": "text",
+          "page": 21,
+          "content": "25 为什么一开始就说|cosθ|不会大于1?"
+        },
+        {
+          "type": "text",
+          "page": 21,
+          "content": "26（推荐）画出一个平行四边形。"
+        },
+        {
+          "type": "text",
+          "page": 21,
+          "content": "27 平行四边形的两个边是ν与w，证明两条对角线的平方和会等于四个边的平方和: $\\| \\boldsymbol{v} + \\boldsymbol{w} \\|^2 + \\| \\boldsymbol{v} - \\boldsymbol{w} \\|^2 = 2 \\| \\boldsymbol{v} \\|^2 + 2 \\| \\boldsymbol{w} \\|^2$ C"
+        },
+        {
+          "type": "text",
+          "page": 21,
+          "content": "28若 $\\nu = ( 1 ,   2 )$ ，在xy平面画出使得 $v \\cdot w = x + 2y = 5$ 的所有向量 $\\pmb { w } = ( x , y )$ ，为什么答案会是一条直线？最短的w为何？"
+        },
+        {
+          "type": "text",
+          "page": 21,
+          "content": "29 (推荐)若 $\\| \\boldsymbol{v} \\| = 5, \\| \\boldsymbol{w} \\| = 3$ ，则 $\\| \\pmb { v } - \\pmb { w } \\|$ 的最小值与最大值为何 $? \\textbf { \\em v } \\cdot \\boldsymbol { \\textbf { \\em w } }$ 的最小值与最大值为何？"
+        }
+      ]
+    },
+    {
+      "title": "挑战问题",
+      "level": 2,
+      "blocks": [
+        {
+          "type": "text",
+          "page": 21,
+          "content": "30在xy平面会不会存在三个向量，使得 $\\boldsymbol{u} \\cdot \\boldsymbol{v} < 0, \\boldsymbol{v} \\cdot \\boldsymbol{w} < 0, \\boldsymbol{u} \\cdot \\boldsymbol{w} < 0 ?$ 我不知道在xyz平面有多少这样的向量，使得所有的点积是负数。(在平面绝对不存在4个向量有这样的性质。)"
+        },
+        {
+          "type": "text",
+          "page": 21,
+          "content": "31 任意选取数值使得 $x + y + z = 0$ ，求出向量 $\\pmb { v } = ( x , y , z )$ 与 $\\pmb { w } = ( z , x , y )$ 的夹角。挑战问题:说明为什么 $\\boldsymbol { v } \\cdot \\boldsymbol { w } / \\| \\boldsymbol { v } \\| \\| \\boldsymbol { w } \\|$ 永远是-1/2。"
+        },
+        {
+          "type": "text",
+          "page": 21,
+          "content": "32 你如何证明 $\\sqrt[3]{xyz} \\leq \\frac{x + y + z}{3}$ (几何平均值 ≤ 算术平均值)?"
+        },
+        {
+          "type": "text",
+          "page": 21,
+          "content": "33 从向量 $\\left( \\pm \\frac{1}{2}, \\pm \\frac{1}{2}, \\pm \\frac{1}{2}, \\pm \\frac{1}{2} \\right)$ 中，利用正负号选取4个互相垂直的单位向量。"
+        },
+        {
+          "type": "text",
+          "page": 21,
+          "content": "34 利用 MATLAB 的 $v = \\mathrm{rand}(3, 1)$ 指令，制造一个随机的单位向量 $\\boldsymbol { u } = \\boldsymbol { v } / | | \\boldsymbol { v } | |$利用 $V = \\mathrm{randn}(3, 30)$ 指令，制造30个以上的单位向量 $U _ { j } \\circ$ 点积 $| \\pmb { u } \\cdot \\pmb { U } _ { j } |$ 的平均大小是多少？在微积分中，平均值是 $\\int_{0}^{\\pi} \\left| \\cos \\theta \\right| d\\theta / \\pi = \\frac{2}{\\pi}$"
+        }
+      ]
+    },
+    {
+      "title": "1.3 矩阵",
+      "level": 2,
+      "blocks": [
+        {
+          "type": "text",
+          "page": 22,
+          "content": "1 $\\boldsymbol{A} = \\begin{bmatrix} 1 & 2 \\\\ 3 & 4 \\\\ 5 & 6 \\end{bmatrix}$ 是 $3 \\times 2$ 矩阵: $m = 3$ 行与 n=2列。"
+        },
+        {
+          "type": "text",
+          "page": 22,
+          "content": "2 $A\\boldsymbol{x} = \\begin{bmatrix} 1 & 2 \\\\ 3 & 4 \\\\ 5 & 6 \\end{bmatrix} \\begin{bmatrix} x_{1} \\\\ x_{2} \\end{bmatrix}$ 是列的组合， $A\\boldsymbol{x} = x_{1}\\begin{bmatrix} 1 \\\\ 3 \\\\ 5 \\end{bmatrix} + x_{2}\\begin{bmatrix} 2 \\\\ 4 \\\\ 6 \\end{bmatrix} \\circ$"
+        },
+        {
+          "type": "text",
+          "page": 22,
+          "content": "3 Ax的 3 个分量是 A的 3 个行与向量x的点积:"
+        },
+        {
+          "type": "text",
+          "page": 22,
+          "content": "每次处理一行"
+        },
+        {
+          "type": "formula",
+          "page": 22,
+          "latex": "\\begin{bmatrix} 1 & 2 \\\\ 3 & 4 \\\\ 5 & 6 \\end{bmatrix} \\begin{bmatrix} 7 \\\\ 8 \\end{bmatrix} = \\begin{bmatrix} 1 \\cdot 7 + 2 \\cdot 8 \\\\ 3 \\cdot 7 + 4 \\cdot 8 \\\\ 5 \\cdot 7 + 6 \\cdot 8 \\end{bmatrix} = \\begin{bmatrix} 23 \\\\ 53 \\\\ 83 \\end{bmatrix}"
+        },
+        {
+          "type": "text",
+          "page": 22,
+          "content": "4 矩阵形式的方程式 $A { \\pmb x }   =   { \\pmb b }$ :使用 $\\begin{bmatrix} 2 & 5 \\\\ 3 & 7 \\end{bmatrix} \\begin{bmatrix} x_1 \\\\ x_2 \\end{bmatrix} = \\begin{bmatrix} b_1 \\\\ b_2 \\end{bmatrix}$ 取代 $\\begin{array} { r } { 2 x _ { 1 } + 5 x _ { 2 } = b _ { 1 } } \\\\ { 3 x _ { 1 } + 7 x _ { 2 } = b _ { 2 } } \\end{array}$ 5 $A { \\pmb x } = { \\pmb b }$ 的解可以写成 $\\pmb { x } = \\pmb { A } ^ { - 1 } \\pmb { b }$ ，但是有些矩阵不允许 $\\boldsymbol { A } ^ { - 1 }$ C"
+        },
+        {
+          "type": "text",
+          "page": 22,
+          "content": "本段落从三个向量 $\\pmb { u } , \\pmb { v } , \\pmb { w }$ 开始，我会使用矩阵来结合他们。"
+        },
+        {
+          "type": "text",
+          "page": 22,
+          "content": "三个向量"
+        },
+        {
+          "type": "formula",
+          "page": 22,
+          "latex": "\\boldsymbol{u} = \\begin{bmatrix} \\quad 1 \\\\ -1 \\\\ \\quad 0 \\end{bmatrix} \\quad \\boldsymbol{v} = \\begin{bmatrix} \\quad 0 \\\\ \\quad 1 \\\\ -1 \\end{bmatrix} \\quad \\boldsymbol{w} = \\begin{bmatrix} 0 \\\\ 0 \\\\ 1 \\end{bmatrix}"
+        },
+        {
+          "type": "text",
+          "page": 22,
+          "content": "在三维空间他们的线性组合是 $x_{1} \\boldsymbol{u} + x_{2} \\boldsymbol{v} + x_{3} \\boldsymbol{w}$"
+        },
+        {
+          "type": "text",
+          "page": 22,
+          "content": "向量的组合"
+        },
+        {
+          "type": "formula",
+          "page": 22,
+          "latex": "x_{1}\\begin{bmatrix} 1 \\\\ -1 \\\\ 0 \\end{bmatrix} + x_{2}\\begin{bmatrix} 0 \\\\ 1 \\\\ -1 \\end{bmatrix} + x_{3}\\begin{bmatrix} 0 \\\\ 0 \\\\ 1 \\end{bmatrix} = \\begin{bmatrix} x_{1} \\\\ x_{2} - x_{1} \\\\ x_{3} - x_{2} \\end{bmatrix}\\tag{1}"
+        },
+        {
+          "type": "text",
+          "page": 22,
+          "content": "重要事项:利用矩阵改写组合， $\\pmb { u } , \\pmb { v } , \\pmb { w }$ 变成矩阵A的列，矩阵乘向量 $( x _ { 1 } , x _ { 2 } , x _ { 3 } )$"
+        },
+        {
+          "type": "text",
+          "page": 22,
+          "content": "矩阵乘向量，列的组合"
+        },
+        {
+          "type": "formula",
+          "page": 22,
+          "latex": "A\\boldsymbol{x} = \\begin{bmatrix} 1 & 0 & 0 \\\\ -1 & 1 & 0 \\\\ 0 & -1 & 1 \\end{bmatrix} \\begin{bmatrix} x_1 \\\\ x_2 \\\\ x_3 \\end{bmatrix} = \\begin{bmatrix} x_1 \\\\ x_2 - x_1 \\\\ x_3 - x_2 \\end{bmatrix}\\tag{2}"
+        },
+        {
+          "type": "text",
+          "page": 22,
+          "content": "数值 $x _ { 1 } , x _ { 2 } , x _ { 3 }$ 是向量x的分量，矩阵A乘向量x等同于方程式(1)的三个列的组合$x_{1} \\boldsymbol{u} + x_{2} \\boldsymbol{v} + x_{3} \\boldsymbol{w}$ 0"
+        },
+        {
+          "type": "text",
+          "page": 22,
+          "content": "这不只是 $A \\pmb { x }$ 的定义，因为改写带来了重要的不同观点，刚开始是三个数字 $x _ { 1 }$ $x _ { 2 } ,   x _ { 3 }$ 是乘向量，现在是矩阵乘这些数字。矩阵A作用在向量x，输出Ax是A的"
+        },
+        {
+          "type": "text",
+          "page": 23,
+          "content": "列的组合 $b .$ o"
+        },
+        {
+          "type": "text",
+          "page": 23,
+          "content": "为了观察作用，我把 $b _ { 1 } ,   b _ { 2 } ,   b _ { 3 }$ 写成Ax的分量:"
+        },
+        {
+          "type": "formula",
+          "page": 23,
+          "latex": "\\boldsymbol{A} \\boldsymbol{x}=\\begin{bmatrix} \\begin{array}{rrr} 1 & 0 & 0 \\\\ -1 & 1 & 0 \\\\ 0 & -1 & 1 \\end{array} \\end{bmatrix} \\begin{bmatrix} x_{1} \\\\ x_{2} \\\\ x_{3} \\end{bmatrix} = \\begin{bmatrix} x_{1} \\\\ x_{2}-x_{1} \\\\ x_{3}-x_{2} \\end{bmatrix} = \\begin{bmatrix} b_{1} \\\\ b_{2} \\\\ b_{3} \\end{bmatrix} = \\boldsymbol{b}\\tag{3}"
+        },
+        {
+          "type": "text",
+          "page": 23,
+          "content": "输入是x，输出是 $\\pmb { b } = A \\pmb { x } _ { \\circ }$ 这个 A 是一个差分矩阵(difference matrix)，因为 b 包含输入x的差，最上方的差是 $x _ { 1 } - x _ { 0 } = x _ { 1 } - 0$"
+        },
+        {
+          "type": "text",
+          "page": 23,
+          "content": "这是一个展示 $\\pmb { x } = ( 1 , 4 , 9 )$ 的差的范例:平方数在x中，奇数在b中。"
+        },
+        {
+          "type": "formula",
+          "page": 23,
+          "latex": "$\\pmb { x } = \\left[ \\begin{matrix} { 1 } \\\\ { 4 } \\\\ { 9 } \\end{matrix} \\right] =$  平方数 ."
+        },
+        {
+          "type": "formula",
+          "page": 23,
+          "latex": "\\boldsymbol{A}\\boldsymbol{x} = \\begin{bmatrix} 1 - 0 \\\\ 4 - 1 \\\\ 9 - 4 \\end{bmatrix} = \\begin{bmatrix} 1 \\\\ 3 \\\\ 5 \\end{bmatrix} = \\boldsymbol{b}\\tag{4}"
+        },
+        {
+          "type": "text",
+          "page": 23,
+          "content": "这个模式可以延伸到4×4矩阵，下一个平方数是16，下一个差是 $x_{4}-x_{3}=16-9=$ 7(下个奇数)。这个矩阵同时将所有的差1,3,5,7全部计算出来。"
+        },
+        {
+          "type": "text",
+          "page": 23,
+          "content": "重要注解:每次乘一个行。你已经研读矩阵与向量的乘法Ax，也许可以换一种方式来解释，我们使用行而不使用列。一般情形是计算每一行与x的点积:"
+        },
+        {
+          "type": "text",
+          "page": 23,
+          "content": "Ax同样也是行的点积"
+        },
+        {
+          "type": "formula",
+          "page": 23,
+          "latex": "A\\boldsymbol{x} = \\begin{bmatrix} 1 & 0 & 0 \\\\ -1 & 1 & 0 \\\\ 0 & -1 & 1 \\end{bmatrix} \\begin{bmatrix} x_1 \\\\ x_2 \\\\ x_3 \\end{bmatrix} = \\begin{bmatrix} (1, 0, 0) \\cdot (x_1, x_2, x_3) \\\\ (-1, 1, 0) \\cdot (x_1, x_2, x_3) \\\\ (0, -1, 1) \\cdot (x_1, x_2, x_3) \\end{bmatrix}\\tag{5}"
+        },
+        {
+          "type": "text",
+          "page": 23,
+          "content": "这些点积与方程式(3)的结果 $x _ { 1 } , x _ { 2 } - x _ { 1 } , x _ { 3 } - x _ { 2 }$ 完全相同。新的方法是每次处理Ax的一个列，线性组合是线性代数的关键，输出Ax是A的列的线性组合。"
+        },
+        {
+          "type": "text",
+          "page": 23,
+          "content": "如果是数字，你可以用行来乘Ax；如果是文字，用列处理比较好。第二章会再重复这些矩阵乘法的规则，并且解释这些概念。"
+        },
+        {
+          "type": "text",
+          "page": 23,
+          "content": "线性方程组"
+        },
+        {
+          "type": "text",
+          "page": 23,
+          "content": "观念的改变至关重要。目前为止数字 $x _ { 1 } ,   x _ { 2 } ,   x _ { 3 }$ 是已知，右侧的b未知，我们利用A乘x得到差的向量。现在我们考虑b已知，要求解 $x ,$ 0"
+        },
+        {
+          "type": "text",
+          "page": 23,
+          "content": "老问题:计算线性组合 $x_{1} \\boldsymbol{u} + x_{2} \\boldsymbol{v} + x_{3} \\boldsymbol{w}$ 求出 b。"
+        },
+        {
+          "type": "text",
+          "page": 23,
+          "content": "新问题:什么样的 $u , v , w$ 的线性组合产生特定的 b?"
+        },
+        {
+          "type": "text",
+          "page": 23,
+          "content": "这是一个逆反问题——-找出输入x得到想要的输出 $\\pmb { b } = A \\pmb { x }$ 。你已经见过这个系统，这是 $x _ { 1 } , x _ { 2 } , x _ { 3 }$ 的线性方程组。方程式右侧是 $b _ { 1 } ,   b _ { 2 } ,   b _ { 3 }$ ，我现在要求解 $A { \\pmb x } = { \\pmb b }$ 找出$x _ { 1 } , x _ { 2 } , x _ { 3 } \\colon$"
+        },
+        {
+          "type": "formula",
+          "page": 24,
+          "latex": "方程式  $A { \\pmb x } = { \\pmb b } \\qquad \\begin{array} { r l } { x _ { 1 } } & { { } = b _ { 1 } } \\\\ { - x _ { 1 } + x _ { 2 } } & { { } = b _ { 2 } } \\\\ { - x _ { 2 } + x _ { 3 } } & { { } = b _ { 3 } } \\end{array}$  解  $\\pmb { x } = \\pmb { A } ^ { - 1 } \\pmb { b }$ $\\begin{array} { r l } & { x _ { 1 } = b _ { 1 } } \\\\ & { x _ { 2 } = b _ { 1 } + b _ { 2 } } \\\\ & { x _ { 3 } = b _ { 1 } + b _ { 2 } + b _ { 3 } } \\end{array}$\\tag{6}"
+        },
+        {
+          "type": "text",
+          "page": 24,
+          "content": "我现在立刻承认-—-大部分的线性系统都不容易求解。这个范例中，第一个方程式决定 $x _ { 1 } = b _ { 1 } ,$ ，第二个方程式产生 $x _ { 2 } = b _ { 1 } + b _ { 2 }$ 。因为A是三角矩阵，这些方程式可以有序的求出解答(顶端至底部)。"
+        },
+        {
+          "type": "text",
+          "page": 24,
+          "content": "检视两个特殊案例，右侧的 $b _ { 1 } , b _ { 2 } , b _ { 3 }$ 设成0,0,0与1,3,5:"
+        },
+        {
+          "type": "formula",
+          "page": 24,
+          "latex": "\\boldsymbol{b} = \\begin{bmatrix} 0 \\\\ 0 \\\\ 0 \\end{bmatrix}  得到  \\boldsymbol{x} = \\begin{bmatrix} 0 \\\\ 0 \\\\ 0 \\end{bmatrix}, \\quad \\boldsymbol{b} = \\begin{bmatrix} 1 \\\\ 3 \\\\ 5 \\end{bmatrix}  得到  \\boldsymbol{x} = \\begin{bmatrix} 1 \\\\ 1 + 3 \\\\ 1 + 3 + 5 \\end{bmatrix} = \\begin{bmatrix} 1 \\\\ 4 \\\\ 9 \\end{bmatrix}"
+        },
+        {
+          "type": "text",
+          "page": 24,
+          "content": "第一个解(全部是0)比看起来更重要。口头说法:如果输出 $\\pmb { b } = \\pmb { 0 }$ ，输入必须x $= \\mathbf { 0 } .$ 。对A来说，理论是成立的，但是对所有的矩阵而言却是不一定。第二个例子会说明(不同的矩阵 C)，当 $C \\neq 0$ 且 $x \\neq \\mathbf { 0 }$ 时，如何才能得到 $C { \\pmb x }   =   { \\pmb 0 }$"
+        },
+        {
+          "type": "text",
+          "page": 24,
+          "content": "这个矩阵A是可逆，从b可以反推得到x，写成 $\\pmb { x } = \\pmb { A } ^ { - 1 } \\pmb { b }$"
+        },
+        {
+          "type": "text",
+          "page": 24,
+          "content": "逆矩阵"
+        },
+        {
+          "type": "text",
+          "page": 24,
+          "content": "让我重复一次方程式(6)的解x，会出现一个总和矩阵！"
+        },
+        {
+          "type": "formula",
+          "page": 24,
+          "latex": "求解  $A { \\pmb x } = { \\pmb b } \\qquad { \\left[ \\begin{matrix} { x _ { 1 } } \\\\ { x _ { 2 } } \\\\ { x _ { 3 } } \\end{matrix} \\right] } = { \\left[ \\begin{matrix} { b _ { 1 } } \\\\ { b _ { 1 } + b _ { 2 } } \\\\ { b _ { 1 } + b _ { 2 } + b _ { 3 } } \\end{matrix} \\right] } = { \\left[ \\begin{matrix} { 1 } & { 0 } & { 0 } \\\\ { 1 } & { 1 } & { 0 } \\\\ { 1 } & { 1 } & { 1 } \\end{matrix} \\right] } { \\left[ \\begin{matrix} { b _ { 1 } } \\\\ { b _ { 2 } } \\\\ { b _ { 3 } } \\end{matrix} \\right] }$\\tag{7}"
+        },
+        {
+          "type": "text",
+          "page": 24,
+          "content": "如果 $\\pmb { x }$ 之间的差是b，那么b之间的和就是 $x _ { \\circ }$ 对于奇数 $\\pmb { b } = ( 1 , 3 , 5 )$ 与平方数 $x =$ (1,4,9)来说，这是正确的，对于所有的向量都是正确的。方程式(7)的总和矩阵就是差分矩阵A的逆矩阵 $A ^ { - 1 }$"
+        },
+        {
+          "type": "text",
+          "page": 24,
+          "content": "范例:x =(1,2,3)的差是 $\\pmb { b }   =   ( 1 ,   1 ,   1 )$ ，所以 $\\pmb { b } = A \\pmb { x }$ 且 $\\pmb { x } = \\pmb { A } ^ { - 1 } \\pmb { b }$"
+        },
+        {
+          "type": "formula",
+          "page": 24,
+          "latex": "\\boldsymbol{A}\\boldsymbol{x} = \\begin{bmatrix} & 1 & 0 & 0 \\\\ -1 & & 1 & 0 \\\\ & 0 & -1 & 1 \\end{bmatrix} \\begin{bmatrix} 1 \\\\ 2 \\\\ 3 \\end{bmatrix} = \\begin{bmatrix} 1 \\\\ 1 \\\\ 1 \\end{bmatrix} \\qquad \\boldsymbol{A}^{-1}\\boldsymbol{b} = \\begin{bmatrix} 1 & 0 & 0 \\\\ 1 & 1 & 0 \\\\ 1 & 1 & 1 \\end{bmatrix} \\begin{bmatrix} 1 \\\\ 1 \\\\ 1 \\end{bmatrix} = \\begin{bmatrix} 1 \\\\ 2 \\\\ 3 \\end{bmatrix}"
+        },
+        {
+          "type": "text",
+          "page": 24,
+          "content": "方程式(7)的解 $\\boldsymbol{x} = (x_{1}, x_{2}, x_{3})$ 告诉我们两件重要的事实:"
+        },
+        {
+          "type": "text",
+          "page": 24,
+          "content": "1. 对每一个 b，存在一个 $A { \\pmb x }   =   { \\pmb b }$ 的解。 2. 矩阵 $A ^ { - 1 }$ 得到 $\\pmb { x } = \\pmb { A } ^ { - 1 } \\pmb { b }$下一章会询问其他方程式 $A { \\pmb x }   =   { \\pmb b }$ 有没有解？如何求解？"
+        },
+        {
+          "type": "text",
+          "page": 24,
+          "content": "微积分的注解:将这些特殊矩阵与微积分产生关联，向量x变成函数 $x ( t )$ ，差分Ax变成导数 $d x / d t = b ( t )$ 。反向来说，总和 $\\boldsymbol { A } ^ { - 1 } \\boldsymbol { b }$ 变成 $b ( t )$ 的积分。差的和就如同导数的积分。"
+        },
+        {
+          "type": "text",
+          "page": 25,
+          "content": "微积分的基础定理告诉我们:积分是微分的逆反。"
+        },
+        {
+          "type": "formula",
+          "page": 25,
+          "latex": "A\\boldsymbol{x} = \\boldsymbol{b}   且   \\boldsymbol{x} = A^{-1}\\boldsymbol{b} \\quad \\frac{dx}{dt} = \\boldsymbol{b}   与   x(t) = \\int_{0}^{t} b   dt\\tag{8}"
+        },
+        {
+          "type": "text",
+          "page": 25,
+          "content": "平方数0,1,4,9的差是1,3,5, $x ( t ) = t ^ { 2 }$ 的微分是 $2 t  。$ 当 $t = 1 , 2 , 3$ 时得到偶数$b = 2 , 4 , 6$ ，这会是一个完美的类比。但是差分与微分不同，我们的矩阵A得到的不是 2t，而是 $2 t - 1$"
+        },
+        {
+          "type": "formula",
+          "page": 25,
+          "latex": "x(t)-x(t-1)=t^{2}-(t-1)^{2}=t^{2}-(t^{2}-2t+1)=2t-1\\tag{9}"
+        },
+        {
+          "type": "text",
+          "page": 25,
+          "content": "问题集会继续说明前向差分(forward difference)得到 $2 t + 1$ 。最好的选择(在微积分课程中不常见)是中心差分(centered difference)，形式是 $x ( t + 1 ) - x ( t - 1 )$ 。将$\\Delta x$ 除以距离 ∆t，其中 ∆t 是由 t − 1 到 $t + 1$ ，所以 $\\Delta t = 2$"
+        },
+        {
+          "type": "formula",
+          "page": 25,
+          "latex": "x(t) = t^{2}  的中心差分  \\quad \\frac{(t + 1)^{2} - (t - 1)^{2}}{2} = 2t \\quad ( 恰好 )\\tag{10}"
+        },
+        {
+          "type": "text",
+          "page": 25,
+          "content": "差分矩阵很伟大，中心差分是最佳，我们的第二个范例是不可逆。"
+        },
+        {
+          "type": "text",
+          "page": 25,
+          "content": "循环差分(cyclic difference)"
+        },
+        {
+          "type": "text",
+          "page": 25,
+          "content": "这个范例保持同样的 $\\pmb { u }$ 与ν，只是把w换成 $\\boldsymbol { \\mathscr { w } } ^ { * }$"
+        },
+        {
+          "type": "text",
+          "page": 25,
+          "content": "第二个范例"
+        },
+        {
+          "type": "formula",
+          "page": 25,
+          "latex": "\\boldsymbol{u} = \\begin{bmatrix} \\quad 1 \\\\ -1 \\\\ \\quad 0 \\end{bmatrix} \\quad \\boldsymbol{v} = \\begin{bmatrix} \\quad 0 \\\\ \\quad 1 \\\\ -1 \\end{bmatrix} \\quad \\boldsymbol{w}^* = \\begin{bmatrix} -1 \\\\ \\quad 0 \\\\ \\quad 1 \\end{bmatrix}"
+        },
+        {
+          "type": "text",
+          "page": 25,
+          "content": "现在 $u , v , w ^ { * }$ 的线性组合得到循环差分矩阵C:"
+        },
+        {
+          "type": "text",
+          "page": 25,
+          "content": "循环"
+        },
+        {
+          "type": "formula",
+          "page": 25,
+          "latex": "\\boldsymbol{C} \\boldsymbol{x}=\\left[\\begin{aligned}1 & \\quad 0 & -1 \\\\-1 & \\quad 1 & \\quad 0 \\\\0 & -1 & \\quad 1\\end{aligned}\\right]\\left[\\begin{aligned}x_{1} \\\\x_{2} \\\\x_{3}\\end{aligned}\\right]=\\left[\\begin{aligned}x_{1}-x_{3} \\\\x_{2}-x_{1} \\\\x_{3}-x_{2}\\end{aligned}\\right]=\\boldsymbol{b}\\tag{11}"
+        },
+        {
+          "type": "text",
+          "page": 25,
+          "content": "矩阵C不是三角形，给定b时不是那么简单求解x。事实上是不可能求得 $C { \\pmb x } = { \\pmb b }$的解，因为这三个方程式不是得到无限多解(偶尔)，就是无解(经常):"
+        },
+        {
+          "type": "text",
+          "page": 25,
+          "content": "$\\begin{bmatrix} x_{1} - x_{3} \\\\ x_{2} - x_{1} \\\\ x_{3} - x_{2} \\end{bmatrix} = \\begin{bmatrix} 0 \\\\ 0 \\\\ 0 \\end{bmatrix}$ x1 c $C { \\pmb x }   =   { \\pmb 0 }$ 有无限多x 的解是所有的向量 x2 C x3 C"
+        },
+        {
+          "type": "text",
+          "page": 25,
+          "content": "(12)"
+        },
+        {
+          "type": "text",
+          "page": 25,
+          "content": "每一个常数向量，例如 $\\pmb { x } = ( 3 ,   3 ,   3 )$ 在循环时的差都是 $0   \\mathrm { { _ { c } } }$ 未定常数c就如同求取积分时的 $\\pm C _ { \\circ }$ 循环差分使得第一分量变成 $x _ { 1 }   -   x _ { 3 }$ ，而不是从 $x _ { 0 } = 0$ 开始。"
+        },
+        {
+          "type": "text",
+          "page": 26,
+          "content": "$C { \\pmb x }   =   { \\pmb b }$ 更大的可能性是x完全无解:"
+        },
+        {
+          "type": "formula",
+          "page": 26,
+          "latex": "C { \\pmb x }   =   { \\pmb b }"
+        },
+        {
+          "type": "formula",
+          "page": 26,
+          "latex": "\\begin{bmatrix} x_{1} - x_{3} \\\\ x_{2} - x_{1} \\\\ x_{3} - x_{2} \\end{bmatrix} = \\begin{bmatrix} 1 \\\\ 3 \\\\ 5 \\end{bmatrix}"
+        },
+        {
+          "type": "formula",
+          "page": 26,
+          "latex": "\\begin{aligned}& 左侧相加等于  0, \\\\& 右侧相加等于  9, \\\\&x_{1}, x_{2}, x_{3}  无解 \\end{aligned}\\tag{13}"
+        },
+        {
+          "type": "text",
+          "page": 26,
+          "content": "从几何的观点来看，不存在 $u , v , w ^ { * }$ 的线性组合可以得到向量 $\\pmb { b } = ( 1 , 3 , 5 )$ ，这样的线性组合无法形成全部的三维空间。右侧必须有 $b _ { 1 } + b _ { 2 } + b _ { 3 } = 0$ ，才能允许 $C { \\pmb x }   =   { \\pmb b }$有一个解，这是因为左侧的 $x _ { 1 }   -   x _ { 3 } , x _ { 2 }   -   x _ { 1 } , x _ { 3 }   -   x _ { 2 }$ 相加必定为0。换言之:"
+        },
+        {
+          "type": "text",
+          "page": 26,
+          "content": "所有的线性组合 $x_{1} \\boldsymbol{u} + x_{2} \\boldsymbol{v} + x_{3} \\boldsymbol{w}^{*}$ 落在 $b _ { 1 } + b _ { 2 } + b _ { 3 } = 0$ 给定的平面。"
+        },
+        {
+          "type": "text",
+          "page": 26,
+          "content": "这个主题突然把代数与几何结合在一起，线性组合可以形成整个空间，也可以只形成一个平面。我们需要一个图形来展示u,v,w(第一个例子)与 $u , v , w ^ { * } ($ 在同一个平面)之间的重要差别:"
+        },
+        {
+          "type": "image",
+          "page": 26,
+          "path": "source/images/2ad7fc211ab3_560e7bc9d569f728.jpg",
+          "caption": "图 1.10:无关向量u, v, w；落在同一平面的相关向量 $u , v , w ^ { * }$"
+        }
+      ]
+    },
+    {
+      "title": "无关与相关",
+      "level": 2,
+      "blocks": [
+        {
+          "type": "text",
+          "page": 26,
+          "content": "图1.10 中第一个展示矩阵A的列向量，后面展示C的列向量。前两个列u与ν在两个图形中完全相同，如果我们只检视这两个向量的组合，我们得到一个二维平面，关键问题在于第三个向量是否在这个平面上。"
+        },
+        {
+          "type": "text",
+          "page": 26,
+          "content": "无关(independence) w不在u与ν的平面上。相关(dependence) w\\*在u与ν的平面上。"
+        },
+        {
+          "type": "text",
+          "page": 26,
+          "content": "重点是新向量 $\\boldsymbol { w } ^ { * }$ 是u与ν的线性组合:"
+        },
+        {
+          "type": "formula",
+          "page": 26,
+          "latex": "\\boldsymbol{u} + \\boldsymbol{v} + \\boldsymbol{w} = \\boldsymbol{0} \\qquad \\boldsymbol{w}^{\\star} = \\begin{bmatrix} -1 \\\\ 0 \\\\ 1 \\end{bmatrix} = -\\boldsymbol{u} - \\boldsymbol{v}\\tag{14}"
+        },
+        {
+          "type": "text",
+          "page": 26,
+          "content": "网址:linear.neocities.org 邮箱:876152660@qq.com"
+        },
+        {
+          "type": "text",
+          "page": 27,
+          "content": "这三个向量 $u , v , w ^ { * }$ 的分量总和都是零，所有的线性组合会有 $b _ { 1 } + b _ { 2 } + b _ { 3 } = 0$ 如同我们前面说的，把三个方程式相加)，这就是u与ν的线性组合形成平面的方程式。现在引进 $\\boldsymbol { v } ^ { * }$ ，因为 $\\boldsymbol { \\mathscr { w } } ^ { * }$ 已经在这个平面上，我们没有得到新的向量。"
+        },
+        {
+          "type": "text",
+          "page": 27,
+          "content": "原始 $\\boldsymbol{w} = (0, 0, 1)$ 不在平面上: $0 + 0 + 1 \\ne 0, \\quad u, v, w$ 的线性组合形成整个三维空间。我们知道，因为方程式(6)的解 $\\pmb { x } = \\pmb { A } ^ { - 1 } \\pmb { b }$ 给出正确的组合产生任意b。"
+        },
+        {
+          "type": "text",
+          "page": 27,
+          "content": "前面两个矩阵A与C，对应的第三个向量分别是w与 $\\boldsymbol { \\mathscr { w } } ^ { * }$ ，允许我提出两个线性代数的关键字:无关与相关。本课程的前半段会更深入探讨这些观念--如果你在前面两个例子中已经学会，我会很快乐的:"
+        },
+        {
+          "type": "text",
+          "page": 27,
+          "content": "$u , v , w$ 无关，除 $0u + 0v + 0w = 0$ 之外，没有其他线性组合得到 $\\pmb { b } = \\pmb { 0 }$ C"
+        },
+        {
+          "type": "text",
+          "page": 27,
+          "content": "$u , v , w ^ { * }$ 相关，存在诸如 $\\boldsymbol { u } + \\boldsymbol { v } + \\boldsymbol { w } ^ { * }$ \\*的其他组合得到 $\\pmb { b } = \\pmb { 0 }$ O"
+        },
+        {
+          "type": "text",
+          "page": 27,
+          "content": "你可以在三维空间作图，三个向量落在一个平面，或者不在同一个平面。第二章讨论n维空间中的n个向量，无关或相关是关键点，这些向量进入一个 $n { \\times } n$矩阵的列:"
+        },
+        {
+          "type": "text",
+          "page": 27,
+          "content": "无关列:Ax=0有一个解，A是可逆矩阵。"
+        },
+        {
+          "type": "text",
+          "page": 27,
+          "content": "相关列: $C { \\pmb x }   =   { \\pmb 0 }$ 有很多解，A是奇异矩阵。"
+        },
+        {
+          "type": "text",
+          "page": 27,
+          "content": "最终我们会讨论m维空间中的n个向量，有n个列的矩阵A现在是矩形 $( m   \\times   n )$了解 $A { \\pmb x }   =   { \\pmb b }$ 是第三章的问题。"
+        }
+      ]
+    },
+    {
+      "title": "主要观念的复习",
+      "level": 2,
+      "blocks": [
+        {
+          "type": "text",
+          "page": 27,
+          "content": "1. 矩阵乘向量:Ax= A 的列的组合。"
+        },
+        {
+          "type": "text",
+          "page": 27,
+          "content": "2. 当A 是可逆矩阵， $A { \\pmb x } = { \\pmb b }$ 的解是 $\\pmb { x } = \\pmb { A } ^ { - 1 } \\pmb { b }$"
+        },
+        {
+          "type": "text",
+          "page": 27,
+          "content": "3. 循环矩阵C没有逆矩阵，它的三个列落在同一平面，这些相关的列相加得到零向量， $C { \\pmb x } = { \\pmb 0 }$ 有很多解。"
+        },
+        {
+          "type": "text",
+          "page": 27,
+          "content": "4. 本段落是关键概念的超前理解，还没有完全说明。"
+        }
+      ]
+    },
+    {
+      "title": "已解范例",
+      "level": 2,
+      "blocks": [
+        {
+          "type": "text",
+          "page": 27,
+          "content": "1.3A 把 A 的西南角单元 $a _ { 3 1 }$ (行3，列1)改成 $a _ { 3 1 } = \\mathbf { 1 }$ :【entry翻译成单元，有别于元素 element】"
+        },
+        {
+          "type": "formula",
+          "page": 27,
+          "latex": "A { \\pmb x } = { \\pmb b }"
+        },
+        {
+          "type": "formula",
+          "page": 27,
+          "latex": "\\begin{bmatrix} 1 & 0 & 0 \\\\ -1 & 1 & 0 \\\\ 1 & -1 & 1 \\end{bmatrix} \\begin{bmatrix} x_1 \\\\ x_2 \\\\ x_3 \\end{bmatrix} = \\begin{bmatrix} x_1 \\\\ -x_1 + x_2 \\\\ x_1 - x_2 + x_3 \\end{bmatrix} = \\begin{bmatrix} b_1 \\\\ b_2 \\\\ b_3 \\end{bmatrix}"
+        },
+        {
+          "type": "text",
+          "page": 27,
+          "content": "对任意 b 求解x。从 $\\pmb { x } = \\pmb { A } ^ { - 1 } \\pmb { b }$ 看出逆矩阵 $A ^ { - 1 }$"
+        },
+        {
+          "type": "text",
+          "page": 28,
+          "content": "解 由上而下求解(线性三角形)系统 $A { \\pmb x } = { \\pmb b }$"
+        },
+        {
+          "type": "formula",
+          "page": 28,
+          "latex": "\\begin{cases} 首先    x_1 = b_1 \\\\ 然后    x_2 = b_1 + b_2 &  意思是   \\boldsymbol{x} = \\boldsymbol{A}^{-1} \\boldsymbol{b} =\\begin{bmatrix}1 & 0 & 0 \\\\1 & 1 & 0 \\\\0 & 1 & 1\\end{bmatrix}\\begin{bmatrix}b_1 \\\\b_2 \\\\b_3\\end{bmatrix}\\end{cases}"
+        },
+        {
+          "type": "text",
+          "page": 28,
+          "content": "这是很好的练习，可以看到逆矩阵的列乘 $b _ { 1 } , b _ { 2 } , b _ { 3 } \\circ \\mathcal { A } ^ { - 1 }$ 的第一列是对应 $\\pmb { b } = ( 1 , 0 ,$ 0)的解；第二列是对应 $\\pmb { b } = ( 0 ,   1 ,   0 )$ 的解； $A ^ { - 1 }$ 的第三列 x是对应 $A\\boldsymbol{x} = \\boldsymbol{b} = (0, 0, 1)$的解。"
+        },
+        {
+          "type": "text",
+          "page": 28,
+          "content": "矩阵A的三个列仍然无关，他们不在同一个平面，这三个列的线性组合，使用正确的加权 $x _ { 1 } , x _ { 2 } , x _ { 3 }$ ，可以产生任意的三维向量 $\\pmb { b } = ( b _ { 1 } , b _ { 2 } , b _ { 3 } )$ ，这些加权来自x $= \\boldsymbol { A } ^ { - 1 } \\boldsymbol { b }$"
+        },
+        {
+          "type": "text",
+          "page": 28,
+          "content": "1.3B E是一个消元(elimination)矩阵，E有一个减法， $E ^ { - 1 }$ 有一个加法。"
+        },
+        {
+          "type": "formula",
+          "page": 28,
+          "latex": "\\boldsymbol{b} = E\\boldsymbol{x} \\qquad \\begin{bmatrix} b_{1} \\\\ b_{2} \\end{bmatrix} = \\begin{bmatrix} x_{1} \\\\ x_{2} - l x_{1} \\end{bmatrix} = \\begin{bmatrix} 1 & 0 \\\\ -l & 1 \\end{bmatrix} \\begin{bmatrix} x_{1} \\\\ x_{2} \\end{bmatrix} \\qquad E = \\begin{bmatrix} 1 & 0 \\\\ -l & 1 \\end{bmatrix}"
+        },
+        {
+          "type": "text",
+          "page": 28,
+          "content": "第一个方程式是 $x _ { 1 } = b _ { 1 }$ ，第二个方程式是 $x _ { 2 } - l x _ { 1 } = b _ { 2 }$ 。因为消元矩阵存在减法，逆矩阵会把 $l b _ { 1 }$ 加到 $b _ { 2 }$"
+        },
+        {
+          "type": "formula",
+          "page": 28,
+          "latex": "\\boldsymbol{x} = E^{-1} \\boldsymbol{b} \\quad \\left[ \\begin{aligned} x_{1} \\\\ x_{2} \\end{aligned} \\right] = \\left[ \\begin{aligned} b_{1} \\\\ l b_{1} + b_{2} \\end{aligned} \\right] = \\left[ \\begin{aligned} 1 & 0 \\\\ l & 1 \\end{aligned} \\right] \\left[ \\begin{aligned} b_{1} \\\\ b_{2} \\end{aligned} \\right] \\quad E^{-1} = \\left[ \\begin{aligned} 1 & 0 \\\\ l & 1 \\end{aligned} \\right]"
+        },
+        {
+          "type": "text",
+          "page": 28,
+          "content": "1.3C 把C从循环差分变成中心差分产生 $x _ { 3 } - x _ { 1 } ;$"
+        },
+        {
+          "type": "formula",
+          "page": 28,
+          "latex": "\\boldsymbol{C}\\boldsymbol{x} = \\boldsymbol{b} \\qquad \\begin{bmatrix} \\begin{bmatrix} 0 & 1 & 0 \\\\ -1 & 0 & 1 \\\\ 0 & -1 & 0 \\end{bmatrix} \\begin{bmatrix} x_1 \\\\ x_2 \\\\ x_3 \\end{bmatrix} = \\begin{bmatrix} x_2 - 0 \\\\ x_3 - x_1 \\\\ 0 - x_2 \\end{bmatrix} = \\begin{bmatrix} b_1 \\\\ b_2 \\\\ b_3 \\end{bmatrix} \\end{bmatrix}\\tag{15}"
+        },
+        {
+          "type": "text",
+          "page": 28,
+          "content": "$C { \\pmb x }   =   { \\pmb b }$ 只有在 $b_{1} + b_{3} = x_{2} - x_{2} = 0$ 才有解，这是三维空间中向量b的一个平面。C的每一列都在这个平面上，这个矩阵没有逆矩阵，所以平面包含了这些列的全部组合(就是所有的向量Cx)。"
+        },
+        {
+          "type": "text",
+          "page": 28,
+          "content": "我将0包含进去，所以你看到C产生“中心差分”，Cx的行i是 $x _ { i + 1 }$ (中心的右)减去 $x _ { i - 1 }$ (中心的左)。以下是 $4 \\times 4$ 的例子:"
+        },
+        {
+          "type": "text",
+          "page": 28,
+          "content": "Cx = b"
+        },
+        {
+          "type": "text",
+          "page": 28,
+          "content": "中心差分"
+        },
+        {
+          "type": "formula",
+          "page": 28,
+          "latex": "\\begin{bmatrix} 0 & 1 & 0 & 0 \\\\ - 1 & 0 & 1 & 0 \\\\ 0 & - 1 & 0 & 1 \\\\ 0 & 0 & - 1 & 0 \\end{bmatrix} \\begin{bmatrix} x_{1} \\\\ x_{2} \\\\ x_{3} \\\\ x_{4} \\end{bmatrix} = \\begin{bmatrix} x_{1} - 0 \\\\ x_{3} - x_{1} \\\\ x_{4} - x_{2} \\\\ 0 - x_{3} \\end{bmatrix} = \\begin{bmatrix} b_{1} \\\\ b_{2} \\\\ b_{3} \\\\ b_{4} \\end{bmatrix}\\tag{16}"
+        },
+        {
+          "type": "text",
+          "page": 28,
+          "content": "惊讶的是这个矩阵现在是可逆！第一行与最后一行告诉你 $x _ { 2 }$ 与 $x _ { 3 }$ ，中间的行给出$x _ { 1 }$ 与 $x _ { 4 }$ 。可以继续往下写出逆矩阵 $C ^ { - 1 }$ ，但是 $5 { \\times } 5$ 矩阵又变成奇异(不可逆)..."
+        }
+      ]
+    },
+    {
+      "title": "问题集1.3",
+      "level": 2,
+      "blocks": [
+        {
+          "type": "text",
+          "page": 29,
+          "content": "1 求线性组合 $3s_{1} + 4s_{2} + 5s_{3} = \\boldsymbol{b}$ ，然后将b写成矩阵-向量的乘积 Sx，其中3,4,5在x里面。再计算三个点积:(S的行)·x:"
+        },
+        {
+          "type": "formula",
+          "page": 29,
+          "latex": "\\begin{aligned}\\boldsymbol{s}_{1} &= \\begin{bmatrix} 1 \\\\ 1 \\\\ 1 \\end{bmatrix} \\quad \\boldsymbol{s}_{2} = \\begin{bmatrix} 0 \\\\ 1 \\\\ 1 \\end{bmatrix} \\quad \\boldsymbol{s}_{3} = \\begin{bmatrix} 0 \\\\ 0 \\\\ 1 \\end{bmatrix} \\quad  进入    S    的列 \\end{aligned}"
+        },
+        {
+          "type": "text",
+          "page": 29,
+          "content": "2 求解 $\\begin{array} { r } { \\mathcal { S } \\pmb { y } = \\pmb { b } , } \\end{array}$ ，其中 S的列是问题1的 $s _ { 1 } , s _ { 2 } , s _ { 3 } \\colon$"
+        },
+        {
+          "type": "formula",
+          "page": 29,
+          "latex": "\\begin{bmatrix} \\begin{bmatrix} 1 & 0 & 0 \\\\ 1 & 1 & 0 \\\\ 1 & 1 & 1 \\end{bmatrix} \\begin{bmatrix} y_{1} \\\\ y_{2} \\\\ y_{3} \\end{bmatrix} = \\begin{bmatrix} 1 \\\\ 1 \\\\ 1 \\end{bmatrix} \\begin{array}{c}  以及  \\\\ \\end{bmatrix} \\begin{bmatrix} 1 & 0 & 0 \\\\ 1 & 1 & 0 \\\\ 1 & 1 & 1 \\end{bmatrix} \\begin{bmatrix} y_{1} \\\\ y_{2} \\\\ y_{3} \\end{bmatrix} = \\begin{bmatrix} 1 \\\\ 4 \\\\ 9 \\end{bmatrix} \\end{array}"
+        },
+        {
+          "type": "text",
+          "page": 29,
+          "content": "S是一个总和矩阵。前五个奇数的总和是 C"
+        },
+        {
+          "type": "text",
+          "page": 29,
+          "content": "3 求解以下三个方程式，使用 $c _ { 1 } , c _ { 2 } , c _ { 3 }$ 表示 $y _ { 1 } , y _ { 2 } , y _ { 3 } ;$"
+        },
+        {
+          "type": "formula",
+          "page": 29,
+          "latex": "\\begin{aligned}\\mathit{S}\\boldsymbol{y} &= \\boldsymbol{c} \\quad & \\begin{bmatrix} 1 & 0 & 0 \\\\ 1 & 1 & 0 \\\\ 1 & 1 & 1 \\end{bmatrix} \\begin{bmatrix} y_{1} \\\\ y_{2} \\\\ y_{3} \\end{bmatrix} &= \\begin{bmatrix} c_{1} \\\\ c_{2} \\\\ c_{3} \\end{bmatrix}\\end{aligned}"
+        },
+        {
+          "type": "text",
+          "page": 29,
+          "content": "将y写成矩阵 $\\boldsymbol { \\mathcal { A } = } \\boldsymbol { \\mathcal { S } } ^ { - 1 }$ 乘向量c，请问S的列是无关或是相关？"
+        },
+        {
+          "type": "text",
+          "page": 29,
+          "content": "4当 $x _ { 1 } = 1$ 时，什么样的组合 $x_{1} \\boldsymbol{w}_{1} + x_{2} \\boldsymbol{w}_{2} + x_{3} \\boldsymbol{w}_{3}$ 可以得到零向量:"
+        },
+        {
+          "type": "formula",
+          "page": 29,
+          "latex": "\\begin{aligned}\\boldsymbol{w}_{1} &= \\begin{bmatrix} 1 \\\\ 2 \\\\ 3 \\end{bmatrix} \\quad \\boldsymbol{w}_{2} = \\begin{bmatrix} 4 \\\\ 5 \\\\ 6 \\end{bmatrix} \\quad \\boldsymbol{w}_{3} = \\begin{bmatrix} 7 \\\\ 8 \\\\ 9 \\end{bmatrix}\\end{aligned}"
+        },
+        {
+          "type": "text",
+          "page": 29,
+          "content": "这些向量是无关或是相关？这三个向量落在一个 上。这三个列向量构成的矩阵W是不可逆。"
+        },
+        {
+          "type": "text",
+          "page": 29,
+          "content": "5 矩阵 W的行产生三个向量(我把他们写成列向量):"
+        },
+        {
+          "type": "formula",
+          "page": 29,
+          "latex": "\\begin{aligned}\\boldsymbol{r}_{1} &= \\begin{bmatrix} 1 \\\\ 4 \\\\ 7 \\end{bmatrix} &\\boldsymbol{r}_{2} &= \\begin{bmatrix} 2 \\\\ 5 \\\\ 8 \\end{bmatrix} &\\boldsymbol{r}_{3} &= \\begin{bmatrix} 3 \\\\ 6 \\\\ 9 \\end{bmatrix}\\end{aligned}"
+        },
+        {
+          "type": "text",
+          "page": 29,
+          "content": "线性代数说这些向量必须落在同一平面，必定存在许多组合 $y_{1} \\boldsymbol{r}_{1} + y_{2} \\boldsymbol{r}_{2} + y_{3} \\boldsymbol{r}_{3} =$ 0，求出两组的 $y ^ { \\flat } \\mathbf { s }$ C"
+        },
+        {
+          "type": "text",
+          "page": 29,
+          "content": "6 什么样的c会得到相关的列，使得列的一个组合等于零。"
+        },
+        {
+          "type": "formula",
+          "page": 29,
+          "latex": "\\begin{bmatrix} 1 & 1 & 0 \\\\ 3 & 2 & 1 \\\\ 7 & 4 & c \\end{bmatrix} \\quad \\begin{bmatrix} 1 & 0 & c \\\\ 1 & 1 & 0 \\\\ 0 & 1 & 1 \\end{bmatrix} \\quad \\begin{bmatrix} c & c & c \\\\ 2 & 1 & 5 \\\\ 3 & 3 & 6 \\end{bmatrix}"
+        },
+        {
+          "type": "text",
+          "page": 29,
+          "content": "当 $c \\neq 0$ ，可能永远无关吗？"
+        },
+        {
+          "type": "text",
+          "page": 30,
+          "content": "7 如果列组合得到 $A { \\pmb x } = { \\pmb 0 }$ ，则每一行都有 $\\pmb { r } \\cdot \\pmb { x } = 0 ;$"
+        },
+        {
+          "type": "formula",
+          "page": 30,
+          "latex": "\\begin{bmatrix} \\boldsymbol{a}_{1} & \\boldsymbol{a}_{2} & \\boldsymbol{a}_{3} \\\\ \\end{bmatrix} \\begin{bmatrix} \\boldsymbol{x}_{1} \\\\ \\boldsymbol{x}_{2} \\\\ \\boldsymbol{x}_{3} \\end{bmatrix} = \\begin{bmatrix} 0 \\\\ 0 \\\\ 0 \\end{bmatrix} \\quad  以行来看  \\quad \\begin{bmatrix} \\boldsymbol{r}_{1} \\cdot \\boldsymbol{x} \\\\ \\boldsymbol{r}_{2} \\cdot \\boldsymbol{x} \\\\ \\boldsymbol{r}_{3} \\cdot \\boldsymbol{x} \\end{bmatrix} = \\begin{bmatrix} 0 \\\\ 0 \\\\ 0 \\end{bmatrix}"
+        },
+        {
+          "type": "text",
+          "page": 30,
+          "content": "这三个行也落在同一平面，为什么这个平面与x垂直？"
+        },
+        {
+          "type": "text",
+          "page": 30,
+          "content": "8 现在讨论 4×4 的差分方程式 $A { \\pmb x }   =   { \\pmb b }$ ，求出四个分量 $x _ { 1 } , x _ { 2 } , x _ { 3 } , x _ { 4 }$ ，再将解写成x $\\mathbf { \\nabla } = \\mathbf { \\mathit { A } } ^ { - 1 } \\mathbf { \\mathit { b } }$ ，求出逆矩阵:"
+        },
+        {
+          "type": "formula",
+          "page": 30,
+          "latex": "\\boldsymbol{A} \\boldsymbol{x}=\\left[\\begin{aligned}\\begin{bmatrix}1 & 0 & 0 & 0 \\\\-1 & 1 & 0 & 0 \\\\0 & -1 & 1 & 0 \\\\0 & 0 & -1 & 1\\end{bmatrix}\\begin{bmatrix}x_{1} \\\\x_{2} \\\\x_{3} \\\\x_{4}\\end{bmatrix}=\\begin{bmatrix}b_{1} \\\\b_{2} \\\\b_{3} \\\\b_{4}\\end{bmatrix}=\\boldsymbol{b}\\end{aligned}\\right."
+        },
+        {
+          "type": "text",
+          "page": 30,
+          "content": "9 4×4 的循环差分矩阵 C 为何？它在每一行与每一列都会有1 与-1。求出所有的解 $\\boldsymbol{x} = (x_{1}, x_{2}, x_{3}, x_{4})$ 使得 $C { \\pmb x } = { \\pmb 0 }$ 。C的四个列会落在四维空间的一个三维超平面上。"
+        },
+        {
+          "type": "text",
+          "page": 30,
+          "content": "10 前向差分矩阵Δ是上三角形:"
+        },
+        {
+          "type": "formula",
+          "page": 30,
+          "latex": "\\Delta \\boldsymbol{z} = \\begin{bmatrix} - 1 & 1 & 0 \\\\ 0 & - 1 & 1 \\\\ 0 & 0 & - 1 \\end{bmatrix} \\begin{bmatrix} z_{1} \\\\ z_{2} \\\\ z_{3} \\end{bmatrix} = \\begin{bmatrix} z_{2} - z_{1} \\\\ z_{3} - z_{2} \\\\ 0 - z_{3} \\end{bmatrix} = \\begin{bmatrix} b_{1} \\\\ b_{2} \\\\ b_{3} \\end{bmatrix} = \\boldsymbol{b}"
+        },
+        {
+          "type": "text",
+          "page": 30,
+          "content": "利用 $b _ { 1 } , b _ { 2 } , b _ { 3 }$ 求 $z _ { 1 } , z _ { 2 } , z _ { 3 } , z = \\Delta ^ { - 1 } \\pmb { b }$ 的逆矩阵为何？"
+        },
+        {
+          "type": "text",
+          "page": 30,
+          "content": "11 证明前向差分 $( t + 1 ) ^ { 2 } - t ^ { 2 }$ 是 $2 t + 1 =$ 奇数。如同微积分所述， $( t + 1 ) ^ { n } - t ^ { n }$ 会从$t ^ { n }$ 的导数开始，就是"
+        },
+        {
+          "type": "text",
+          "page": 30,
+          "content": "12 已解范例的最后一行显示方程式(16)里面的4×4 中心差分矩阵是可逆，求解$C x = ( b _ { 1 } , b _ { 2 } , b _ { 3 } , b _ { 4 } )$ ，找出 $\\pmb { x } = \\pmb { C } ^ { - 1 } \\pmb { b }$ 的逆矩阵。"
+        }
+      ]
+    },
+    {
+      "title": "挑战问题",
+      "level": 2,
+      "blocks": [
+        {
+          "type": "text",
+          "page": 30,
+          "content": "13 前述说明 $5 { \\times } 5$ 中心差分矩阵不可逆。请写出5个 $C { \\pmb x }   =   { \\pmb b }$ 的方程式，求出左侧的线性组合得到零。 $b _ { 1 } , \\; b _ { 2 } , \\; b _ { 3 } , \\; b _ { 4 } , \\; b _ { 5 }$ 的何种组合必须等于零？(这5列落在5维空间的4维超平面上，难以视觉化。)"
+        },
+        {
+          "type": "text",
+          "page": 30,
+          "content": "14 若 $( a , b )$ 是 $( c , d )$ 的倍数且 $a b c d \\neq 0$ ，证明 $( a , c )$ 是 $( b , d )$ 的倍数。这个结果非常重要，这两列落在同一条直线上。你可以先用数字看看 $a ,   b ,   c ,   d$ 之间的关系。方程组会得到:"
+        },
+        {
+          "type": "text",
+          "page": 30,
+          "content": "若 $\\begin{bmatrix} a & b \\\\ c & d \\end{bmatrix}$ 有相关的行，必定有相关的列。"
+        }
+      ]
+    }
+  ]
+}

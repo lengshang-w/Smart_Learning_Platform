@@ -1,0 +1,248 @@
+线性代数的核心运算针对向量，包括向量加法 $\pmb{v} + \pmb{w}$ 和标量乘法 $c\boldsymbol{v}$、$d\boldsymbol{w}$。将这两种运算结合得到线性组合 $c\boldsymbol{v} + d\boldsymbol{w}$。例如，对于向量 $\boldsymbol{v} = \begin{bmatrix} 1 \\ 1 \end{bmatrix}$ 和 $\boldsymbol{w} = \begin{bmatrix} 2 \\ 3 \end{bmatrix}$，其线性组合为 $$ c \boldsymbol{v} + d \boldsymbol{w} = c \begin{bmatrix} 1 \\ 1 \end{bmatrix} + d \begin{bmatrix} 2 \\ 3 \end{bmatrix} = \begin{bmatrix} c + 2d \\ c + 3d \end{bmatrix} $$ 当 $c=d=1$ 时，得到向量加法的结果 $\boldsymbol{v} + \boldsymbol{w} = \begin{bmatrix} 3 \\ 4 \end{bmatrix}$；当 $c=2, d=1$ 时，得到组合 $(4, 5)$。线性组合是该主题中最重要的概念，有时需要特定的组合系数，有时则考虑所有可能的 $c$ 与 $d$ 产生的组合集合。
+来源：[{"source": "线性代数1.pdf", "title": "向量引论"}]
+
+对于一组向量，其线性组合是指将这些向量分别乘以标量系数后相加的结果。一般地，单个向量 $\pmb{u}$ 的所有线性组合形式为 $c\pmb{u}$；两个向量 $\pmb{u}, \pmb{v}$ 的组合形式为 $c\pmb{u} + d\pmb{v}$；三个向量 $\pmb{u}, \pmb{v}, \pmb{w}$ 的组合形式为 $c\pmb{u} + d\pmb{v} + e\pmb{w}$，其中 $c, d, e$ 为任意实数。例如，三维空间中三个典型向量的线性组合可表示为 $\boldsymbol{u} + 4\boldsymbol{v} - 2\boldsymbol{w}$，具体计算时将每个向量乘以其对应的系数并求和： $$ \begin{bmatrix} 1 \\ 0 \\ 3 \end{bmatrix} + 4 \begin{bmatrix} 1 \\ 2 \\ 1 \end{bmatrix} - 2 \begin{bmatrix} 2 \\ 3 \\ -1 \end{bmatrix} = \begin{bmatrix} 1 \\ 2 \\ 9 \end{bmatrix} $$
+来源：[{"source": "线性代数1.pdf", "title": "1.1 向量与线性组合"}]
+
+给定两个向量 $\pmb{v}$ 和 $\boldsymbol{w}$ 以及任意标量 $c$ 和 $d$，表达式 $c\pmb{v} + d\boldsymbol{w}$ 称为 $\pmb{v}$ 和 $\boldsymbol{w}$ 的一个线性组合。四种特殊的线性组合包括：和 ($1\pmb{v} + 1\boldsymbol{w}$)、差 ($1\pmb{v} - 1\boldsymbol{w}$)、零向量 ($0\pmb{v} + 0\boldsymbol{w}$) 以及沿 $\pmb{v}$ 方向的向量 ($c\pmb{v} + 0\boldsymbol{w}$)。由于取 $c=0, d=0$ 总是合法的，因此零向量永远是可能的线性组合，这意味着任何由线性组合生成的“空间”都必然包含零向量。
+来源：[{"source": "线性代数1.pdf", "title": "1.1 向量与线性组合"}]
+
+两个向量 $\boldsymbol{v} = (v_1, v_2, \dots, v_n)$ 与 $\boldsymbol{w} = (w_1, w_2, \dots, w_n)$ 的点积（或内积）定义为对应分量乘积之和，结果是一个标量。对于二维向量，公式为 $$ \boldsymbol{v} \cdot \boldsymbol{w} = v_1 w_1 + v_2 w_2 $$ 推广至 $n$ 维空间，点积的一般形式为：$$ \boldsymbol{v} \cdot \boldsymbol{w} = v_1 w_1 + v_2 w_2 + \ldots + v_n w_n $$ 点积满足交换律，即 $\boldsymbol{v} \cdot \boldsymbol{w} = \boldsymbol{w} \cdot \boldsymbol{v}$，其值与向量的顺序无关。例如，向量 $\boldsymbol{v}=(4,2)$ 与 $\boldsymbol{w}=(-1,2)$ 的点积为 $(4)(-1) + (2)(2) = -4 + 4 = 0$；向量 $\boldsymbol{v}=(1,2)$ 与 $\boldsymbol{w}=(3,1)$ 的点积为 $(1)(3) + (2)(1) = 5$。
+来源：[{"source": "线性代数1.pdf", "title": "1.2 长度与点积"}]
+
+在 $\mathbb{R}^3$ 中，两个非零向量 $\mathbf{v}_1, \mathbf{v}_2$ 的所有线性组合 $c_1\mathbf{v}_1 + c_2\mathbf{v}_2$ 构成的集合取决于向量的线性相关性。若两向量共线（即存在标量 $k$ 使得 $\mathbf{v}_2 = k\mathbf{v}_1$），其线性组合形成一条通过原点的直线；若两向量不共线，其线性组合形成一个通过原点的平面。对于三个向量 $\mathbf{u}, \mathbf{v}, \mathbf{w}$，若它们线性无关，则所有线性组合 $c_1\mathbf{u} + c_2\mathbf{v} + c_3\mathbf{w}$ 覆盖整个空间 $\mathbb{R}^3$；若它们线性相关且不全为零，则可能形成平面或直线。例如，向量 $\begin{bmatrix} 1 \\ 2 \\ 3 \end{bmatrix}$ 与 $\begin{bmatrix} 3 \\ 6 \\ 9 \end{bmatrix}$ 共线，组合为直线；而 $\begin{bmatrix} 1 \\ 0 \\ 0 \end{bmatrix}$ 与 $\begin{bmatrix} 0 \\ 2 \\ 3 \end{bmatrix}$ 不共线，组合为平面。
+来源：[{"source": "线性代数1.pdf", "title": "问题集1.1"}]
+
+寻找特定线性组合的系数等价于求解线性方程组。例如，给定向量 $\begin{bmatrix} 1 \\ 2 \end{bmatrix}$ 和 $\begin{bmatrix} 3 \\ 1 \end{bmatrix}$，寻找系数 $c$ 和 $d$ 使得它们的线性组合等于目标向量 $\begin{bmatrix} 14 \\ 8 \end{bmatrix}$。该问题等价于求解以下二元一次方程组：第一行对应 $1 \cdot c + 3 \cdot d = 14$，第二行对应 $2 \cdot c + 1 \cdot d = 8$。通过解此方程组可确定具体的标量系数 $c$ 和 $d$。
+来源：[{"source": "线性代数1.pdf", "title": "问题集1.1"}]
+
+单个非零向量 $c\boldsymbol{v}$ 的所有组合落在一条直线上。如果第二个向量 $\boldsymbol{w}$ 不在这条直线上（即 $\boldsymbol{v}$ 与 $\boldsymbol{w}$ 线性无关），那么它们的线性组合 $c\boldsymbol{v} + d\boldsymbol{w}$ 会覆盖整个二维平面。推广到更高维度，从4维空间的4个向量 $\boldsymbol{u}, \boldsymbol{v}, \boldsymbol{w}, \boldsymbol{z}$ 开始，它们的组合 $c\boldsymbol{u} + d\boldsymbol{v} + e\boldsymbol{w} + f\boldsymbol{z}$ 通常形成一个空间，但这并非绝对：根据向量的线性相关性，这些组合可能仅形成一个平面或一条直线。线性代数能够平顺地将这些几何直观扩展到 $n$ 维空间，即使无法在视觉上绘制高维向量，其数学结构依然成立。
+来源：[{"source": "线性代数1.pdf", "title": "向量引论"}]
+
+所有可能的线性组合 $c\pmb{v} + d\boldsymbol{w}$ 构成的集合取决于向量 $\pmb{v}$ 和 $\boldsymbol{w}$ 的性质及其所在空间的维度。在二维 $xy$ 平面中，如果 $\pmb{v}$ 和 $\boldsymbol{w}$ 不共线（线性无关），它们的线性组合可以生成整个平面，即能产生任意向量 $\begin{bmatrix} x \\ y \end{bmatrix}$。例如，$c \begin{bmatrix} 1 \\ 1 \end{bmatrix} + d \begin{bmatrix} 2 \\ 3 \end{bmatrix}$ 覆盖整个 $xy$ 平面。在三维 $xyz$ 空间中，两个不共线向量的线性组合通常形成一个通过原点的平面。例如，$c \begin{bmatrix} 1 \\ 1 \\ 1 \end{bmatrix} + d \begin{bmatrix} 2 \\ 3 \\ 4 \end{bmatrix}$ 形成 $xyz$ 空间中的一个平面。如果目标向量不在该平面上，则对应的线性方程组无解。例如，方程组 $c + 2d = 1, c + 3d = 0, c + 4d = 0$ 无解，因为右侧向量 $\begin{bmatrix} 1 \\ 0 \\ 0 \end{bmatrix}$ 不在由系数向量张成的平面上。
+来源：[{"source": "线性代数1.pdf", "title": "1.1 向量与线性组合"}]
+
+在二维空间中，向量 $\boldsymbol{v}$ 由两个分量组成，记为 $v_1$ 与 $v_2$。
+来源：[{"source": "线性代数1.pdf", "title": "主要观念复习"}]
+
+向量是由一组有序数字组成的列（column），而非行（row）。例如，二维向量 $\pmb{v}$ 由两个分量 $\nu_1$ 和 $\nu_2$ 组成，记为 $\pmb{v} = \begin{bmatrix} \nu_1 \\ \nu_2 \end{bmatrix}$。其中 $\nu_1$ 称为第一分量，$\nu_2$ 称为第二分量。在几何上，具有两个分量的向量对应于 $xy$ 平面上的一个点 $(x, y)$，其中 $x = \nu_1$ 且 $y = \nu_2$；或者表示为从原点 $(0,0)$ 出发指向该点的箭头。这种表示法同样适用于三维空间，向量 $\pmb{v} = \begin{bmatrix} \nu_1 \\ \nu_2 \\ \nu_3 \end{bmatrix}$ 对应于 $xyz$ 空间中坐标为 $(\nu_1, \nu_2, \nu_3)$ 的点或从原点出发的箭头。注意，平面向量 $(x,y)$ 与三维空间中第三分量为零的向量 $(x,y,0)$ 在代数结构上是不同的对象。为了节省排版空间，有时将列向量写成行形式如 $\pmb{v} = (1, 1, -1)$，但这本质上仍然是列向量，只是暂时横躺书写。真正的行向量 $[1 \quad 1 \quad -1]$ 是 $3 \times 1$ 列向量的转置（transpose），二者不可混淆。
+来源：[{"source": "线性代数1.pdf", "title": "1.1 向量与线性组合"}]
+
+对于二维空间中的向量 $\boldsymbol{v}=(v_1, v_2)$ 和 $\boldsymbol{w}=(w_1, w_2)$ 以及标量 $c$，其运算规则如下：向量加法定义为对应分量相加，即 $\boldsymbol{v}+\boldsymbol{w}=(v_1+w_1, v_2+w_2)$；数乘定义为每个分量乘以标量，即 $c\boldsymbol{v}=(cv_1, cv_2)$。这些运算均是对各个分量分别进行的。
+来源：[{"source": "线性代数1.pdf", "title": "主要观念复习"}]
+
+在三维直角坐标系中，标准基向量定义为 $\mathbf{i} = (1, 0, 0)$，$\mathbf{j} = (0, 1, 0)$，$\mathbf{k} = (0, 0, 1)$。任意向量 $\mathbf{v} = (x, y, z)$ 可唯一表示为这三个基向量的线性组合：$\mathbf{v} = x\mathbf{i} + y\mathbf{j} + z\mathbf{k}$。由 $\mathbf{i}, \mathbf{j}, \mathbf{k}$ 张成的单位立方体包含8个顶点，其坐标分量均为0或1。立方体的中心点坐标为各维度平均值，即 $(1/2, 1/2, 1/2)$。六个面的中心点坐标分别为 $(1/2, 1/2, 0), (1/2, 1/2, 1), (1/2, 0, 1/2), (1/2, 1, 1/2), (0, 1/2, 1/2), (1, 1/2, 1/2)$。立方体共有12条边，每条边连接两个仅在一个坐标分量上不同的顶点。
+来源：[{"source": "线性代数1.pdf", "title": "问题集1.1"}]
+
+向量的长度（也称为欧几里得范数）可以通过该向量与自身的点积来定义。向量 $\boldsymbol{v}$ 的长度 $\| \boldsymbol{v} \|$ 等于 $\boldsymbol{v} \cdot \boldsymbol{v}$ 的平方根。对于 $n$ 维向量 $\boldsymbol{v} = (v_1, v_2, \dots, v_n)$，其长度公式为：$$ \| \boldsymbol{v} \| = \sqrt{\boldsymbol{v} \cdot \boldsymbol{v}} = \sqrt{v_1^2 + v_2^2 + \ldots + v_n^2} $$ 这一公式本质上是毕氏定理（勾股定理）在高维空间的推广。例如，三维向量 $\boldsymbol{v} = (1, 2, 3)$ 的长度平方为 $\boldsymbol{v} \cdot \boldsymbol{v} = 1^2 + 2^2 + 3^2 = 14$，因此长度为 $\| \boldsymbol{v} \| = \sqrt{14}$。在二维空间中，长度为 $\sqrt{v_1^2 + v_2^2}$；在四维空间中，长度为 $\sqrt{v_1^2 + v_2^2 + v_3^2 + v_4^2}$。
+来源：[{"source": "线性代数1.pdf", "title": "1.2 长度与点积"}, {"source": "线性代数1.pdf", "title": "主要观念的复习"}]
+
+单位向量是指长度为1的向量。若 $\pmb{u}$ 为单位向量，则满足 $\pmb{u} \cdot \pmb{u} = 1$ 或 $\|\pmb{u}\| = 1$。对于任意非零向量 $\pmb{v}$，可以通过将其除以其自身的长度来得到同方向的单位向量，即 $\pmb{u} = \frac{\pmb{v}}{\|\pmb{v}\|}$。这一过程称为向量的标准化。例如，向量 $(2, 2, 1)$ 的长度为3，其对应的单位向量为 $(2/3, 2/3, 1/3)$，验证可得 $(2/3)^2 + (2/3)^2 + (1/3)^2 = 4/9 + 4/9 + 1/9 = 1$。
+来源：[{"source": "线性代数1.pdf", "title": "1.2 长度与点积"}, {"source": "线性代数1.pdf", "title": "主要观念的复习"}]
+
+两个向量 $\pmb{v}$ 与 $\pmb{w}$ 相互垂直（正交）的充要条件是它们的点积为零：$$ \pmb{v} \cdot \pmb{w} = 0 $$
+来源：[{"source": "线性代数1.pdf", "title": "主要观念的复习"}]
+
+矩阵 $\boldsymbol{A}$ 由行和列组成。若矩阵有 $m$ 行和 $n$ 列，则称为 $m \times n$ 矩阵。例如，矩阵 $\boldsymbol{A} = \begin{bmatrix} 1 & 2 \\ 3 & 4 \\ 5 & 6 \end{bmatrix}$ 是一个 $3 \times 2$ 矩阵，其中 $m=3$ 表示行数，$n=2$ 表示列数。
+来源：[{"source": "线性代数1.pdf", "title": "1.3 矩阵"}]
+
+矩阵与向量的乘积 $A\pmb{x}$ 可以理解为矩阵 $A$ 的列向量的线性组合。具体而言，若 $A$ 的列为 $\pmb{a}_1, \dots, \pmb{a}_n$，且 $\pmb{x} = (x_1, \dots, x_n)^T$，则 $A\pmb{x} = x_1\pmb{a}_1 + \dots + x_n\pmb{a}_n$。
+来源：[{"source": "线性代数1.pdf", "title": "主要观念的复习"}]
+
+在三维空间中，判断向量组是否线性无关或相关可以通过几何直观理解。若第三个向量 $\boldsymbol{w}$ 不在前两个向量 $\boldsymbol{u}$ 与 $\boldsymbol{v}$ 所张成的平面上，则称这三个向量是**无关**（independent）的；反之，若第三个向量 $\boldsymbol{w}^*$ 位于 $\boldsymbol{u}$ 与 $\boldsymbol{v}$ 所张成的平面上，即它是 $\boldsymbol{u}$ 与 $\boldsymbol{v}$ 的线性组合，则称这三个向量是**相关**（dependence）的。例如，当 $\boldsymbol{w}^* = \begin{bmatrix} -1 \\ 0 \\ 1 \end{bmatrix} = -\boldsymbol{u} - \boldsymbol{v}$ 时，满足关系式 $\boldsymbol{u} + \boldsymbol{v} + \boldsymbol{w}^* = \boldsymbol{0}$，表明它们线性相关。此时，所有由这些向量构成的线性组合 $\boldsymbol{b}$ 的分量总和均为零（$b_1 + b_2 + b_3 = 0$），这定义了该平面的方程。
+来源：[{"source": "线性代数1.pdf", "title": "无关与相关"}]
+
+向量加法定义为对应分量相加。对于两个二维向量 $\pmb{v} = \begin{bmatrix} v_1 \\ v_2 \end{bmatrix}$ 和 $\boldsymbol{w} = \begin{bmatrix} w_1 \\ w_2 \end{bmatrix}$，它们的和为 $\pmb{v} + \boldsymbol{w} = \begin{bmatrix} v_1 + w_1 \\ v_2 + w_2 \end{bmatrix}$。减法遵循相同原则：$\pmb{v} - \boldsymbol{w}$ 的分量为 $v_1 - w_1$ 和 $v_2 - w_2$。这一规则可推广至任意 $n$ 维空间，例如在三维空间中，结果向量的分量为 $v_1 + w_1$、$v_2 + w_2$ 和 $v_3 + w_3$。几何上，向量加法可以通过“头到尾”法则可视化：将向量 $\boldsymbol{w}$ 的起点置于向量 $\pmb{v}$ 的终点，则从 $\pmb{v}$ 的起点到 $\boldsymbol{w}$ 的终点的向量即为 $\pmb{v} + \boldsymbol{w}$。这也构成了平行四边形的对角线。向量加法满足交换律，即 $\pmb{v} + \boldsymbol{w} = \boldsymbol{w} + \pmb{v}$。由于向量加法满足交换律且封闭于同一平面，由 $\pmb{v}$、$\pmb{w}$、$-\pmb{v}$ 和 $-\pmb{w}$ 构成的平行四边形的四条边位于同一平面内，绕该平行四边形走一圈产生的净位移为零向量。例如，若 $\pmb{v} = \begin{bmatrix} 4 \\ 2 \end{bmatrix}$ 且 $\boldsymbol{w} = \begin{bmatrix} -1 \\ 2 \end{bmatrix}$，则 $\pmb{v} + \boldsymbol{w} = \begin{bmatrix} 3 \\ 4 \end{bmatrix}$，而 $\pmb{v} - \boldsymbol{w} = \begin{bmatrix} 5 \\ 0 \end{bmatrix}$。
+来源：[{"source": "线性代数1.pdf", "title": "1.1 向量与线性组合"}]
+
+给定两个向量 $\mathbf{v}$ 和 $\mathbf{w}$，它们的和 $\mathbf{v} + \mathbf{w}$ 与差 $\mathbf{v} - \mathbf{w}$ 分别对应以 $\mathbf{v}$ 和 $\mathbf{w}$ 为邻边的平行四边形的两条对角线。具体而言，若平行四边形的顶点为原点、$\mathbf{v}$、$\mathbf{w}$ 以及 $\mathbf{v}+\mathbf{w}$，则从原点指向 $\mathbf{v}+\mathbf{w}$ 的向量是一条对角线，而从 $\mathbf{w}$ 指向 $\mathbf{v}$（或反之）的向量 $\mathbf{v}-\mathbf{w}$ 是另一条对角线。这两条对角线向量的总和 $(\mathbf{v} + \mathbf{w}) + (\mathbf{v} - \mathbf{w}) = 2\mathbf{v}$，表明对角线之和等于其中一条邻边向量的两倍。已知 $\mathbf{v} + \mathbf{w}$ 和 $\mathbf{v} - \mathbf{w}$ 时，可通过解方程组求得原向量：$\mathbf{v} = \frac{(\mathbf{v} + \mathbf{w}) + (\mathbf{v} - \mathbf{w})}{2}$，$\mathbf{w} = \frac{(\mathbf{v} + \mathbf{w}) - (\mathbf{v} - \mathbf{w})}{2}$。
+来源：[{"source": "线性代数1.pdf", "title": "问题集1.1"}]
+
+纯量乘法（Scalar Multiplication）是指用一个实数 $c$（称为纯量）乘以向量的每个分量。对于向量 $\pmb{v} = \begin{bmatrix} v_1 \\ v_2 \end{bmatrix}$，其纯量乘积为 $c\pmb{v} = \begin{bmatrix} c v_1 \\ c v_2 \end{bmatrix}$。特别地，$2\pmb{v} = \pmb{v} + \pmb{v}$，而 $-\pmb{v}$ 的分量为 $-v_1$ 和 $-v_2$。$-\pmb{v}$ 与 $\pmb{v}$ 的和为零向量 $\mathbf{0} = \begin{bmatrix} 0 \\ 0 \end{bmatrix}$，注意零向量与标量零不同。纯量乘法改变了向量的长度（模），当 $c > 0$ 时方向不变，当 $c < 0$ 时方向相反。对于二维向量 $\pmb{v} = (1, 0)$，其标量倍数 $c \pmb{v} = (c, 0)$ 的几何轨迹取决于系数 $c$ 的取值范围。当 $c$ 取任意实数时，这些点构成沿 $x$ 轴分布的等距点集（如 $(-2,0), (-1,0), (0,0), (1,0), (2,0)$），即整条 $x$ 轴。若限制 $c \geq 0$，则向量 $c \pmb{v}$ 形成从原点 $(0,0)$ 出发指向正方向的半线（射线），包含点 $(100,0)$ 和 $(\pi,0)$，但不包含负半轴上的点如 $(-100,0)$。
+来源：[{"source": "线性代数1.pdf", "title": "1.1 向量与线性组合"}, {"source": "线性代数1.pdf", "title": "解"}]
+
+给定三个向量 $\boldsymbol{u}, \boldsymbol{v}, \boldsymbol{w}$，它们的线性组合是指形如 $c\boldsymbol{u} + d\boldsymbol{v} + e\boldsymbol{w}$ 的表达式，其中 $c, d, e$ 为标量系数。
+来源：[{"source": "线性代数1.pdf", "title": "主要观念复习"}]
+
+单位向量是指长度（模）为 1 的向量。任何非零向量 $\boldsymbol{v}$ 都可以通过除以其长度 $\| \boldsymbol{v} \|$ 来归一化为单位向量 $\boldsymbol{u}$。公式如下：$$ \boldsymbol{u} = \frac{\boldsymbol{v}}{\| \boldsymbol{v} \|} $$ 此时，$\| \boldsymbol{u} \| = 1$。例如，对于向量 $\boldsymbol{v} = \begin{bmatrix} 1 \\ 3 \\ 2 \end{bmatrix}$，其长度为 $\sqrt{14}$，对应的单位向量为 $\boldsymbol{u} = \frac{1}{\sqrt{14}} \begin{bmatrix} 1 \\ 3 \\ 2 \end{bmatrix}$。验证其长度为 1：$\| \boldsymbol{u} \|^2 = \left(\frac{1}{\sqrt{14}}\right)^2 (1^2 + 3^2 + 2^2) = \frac{1}{14} (14) = 1$。
+来源：[{"source": "线性代数1.pdf", "title": "1.2 长度与点积"}]
+
+在几何意义上，如果两个非零向量的点积为零，则这两个向量互相垂直（正交），它们之间的夹角为 $90^\circ$。数学上表示为：若 $\boldsymbol{v} \cdot \boldsymbol{w} = 0$，则 $\boldsymbol{v} \perp \boldsymbol{w}$。最典型的例子是标准基向量 $\boldsymbol{i} = (1, 0)$ 和 $\boldsymbol{j} = (0, 1)$，它们的点积 $\boldsymbol{i} \cdot \boldsymbol{j} = 1\cdot0 + 0\cdot1 = 0$，表明坐标轴方向相互垂直。此外，零点积在物理和工程中也有重要应用，如跷跷板的平衡条件：重量向量 $(w_1, w_2)$ 与距离向量 $(v_1, v_2)$ 的点积 $v_1 w_1 + v_2 w_2 = 0$ 表示力矩平衡；在经济中，价格向量 $\boldsymbol{p}$ 与数量向量 $\boldsymbol{q}$ 的点积 $\boldsymbol{q} \cdot \boldsymbol{p} = 0$ 表示总销售额等于总买入额，账目平衡。
+来源：[{"source": "线性代数1.pdf", "title": "1.2 长度与点积"}]
+
+在 MATLAB、Python 和 Julia 等计算环境中，可以直接对向量进行整体运算而无需显式处理分量。例如，定义行向量后利用转置符号 `'` 将其转换为列向量，进而执行加法或数乘运算。点积 $\boldsymbol{v} \cdot \boldsymbol{w}$ 在矩阵表示中对应于行向量乘以列向量，通常写作 $\boldsymbol{v}^{T}\boldsymbol{w}$ 或使用 `*` 运算符，而非使用点符号。向量的欧几里得长度（范数）可通过 `norm(v)` 函数获取，其底层逻辑等价于 $\sqrt{\boldsymbol{v}^{T}\boldsymbol{v}}$。基于此，两向量夹角的余弦值可计算为 `cosine = v * w / (norm(v) * norm(w))`，对应的弧度角可通过反余弦函数 `angle = acos(cosine)` 求得。
+来源：[{"source": "线性代数1.pdf", "title": "1.2 长度与点积"}]
+
+在三维空间 $\mathbb{R}^3$ 中，向量的线性组合所形成的几何结构取决于参与组合的向量数量及其线性相关性。若仅有一个非零向量 $\pmb{u}$，所有形如 $c\pmb{u}$（$c \in \mathbb{R}$）的组合形成一条通过原点 $(0,0,0)$ 的直线；若有两个线性无关向量 $\pmb{u}, \pmb{v}$，所有形如 $c\pmb{u} + d\pmb{v}$ 的组合形成一个通过原点的平面，该平面由穿过 $\pmb{u}$ 和 $\pmb{v}$ 的直线共同张成；若有三个线性无关向量 $\pmb{u}, \pmb{v}, \pmb{w}$，所有形如 $c\pmb{u} + d\pmb{v} + e\pmb{w}$ 的组合通常生成整个三维空间。特殊情况包括：若所有向量均为零向量，则组合仅为零向量；若第三个向量 $\pmb{w}$ 落在前两个向量 $\pmb{u}, \pmb{v}$ 张成的平面上（即 $\pmb{w}$ 与 $\pmb{u}, \pmb{v}$ 线性相关），则这三个向量的组合无法离开该平面，不能生成整个空间。
+来源：[{"source": "线性代数1.pdf", "title": "1.1 向量与线性组合"}, {"source": "线性代数1.pdf", "title": "主要观念复习"}]
+
+考虑二维平面上的标准基向量 $\pmb{v}=(1,0)$ 和 $\pmb{w}=(0,1)$。当系数 $c, d$ 取任意实数时，线性组合 $c\pmb{v} + d\pmb{w}$ 覆盖整个 $xy$ 平面，因为任意向量 $(x,y)$ 均可唯一表示为 $x(1,0) + y(0,1)$。具体而言，固定 $c$ 并让 $d$ 变化会在点 $c\pmb{v}$ 处生成一条垂直于 $x$ 轴的直线；让 $c$ 遍历所有实数，这些平行线填满整个平面。若限制系数范围，几何区域随之改变：例如，若限制 $c \geq 0$ 而 $d$ 为任意实数，生成的集合是右半平面（满足 $x \geq 0$）；若仅限制 $c \geq 0$，集合 $\{ c\pmb{v} \mid c \geq 0 \}$ 描述 $x$ 轴的非负半轴。
+来源：[{"source": "线性代数1.pdf", "title": "解"}, {"source": "线性代数1.pdf", "title": "已解范例"}]
+
+在 $\mathbb{R}^3$ 中，两个不共线向量 $\pmb{v}$ 与 $\pmb{w}$ 的所有线性组合 $c\pmb{v} + d\pmb{w}$（$c,d \in \mathbb{R}$）形成一个通过原点的平面。该平面可以通过其法向量 $\pmb{n}$ 来描述，其中 $\pmb{n}$ 满足 $\pmb{v} \cdot \pmb{n} = 0$ 且 $\pmb{w} \cdot \pmb{n} = 0$。例如，若 $\pmb{v} = (1, 1, 0)$ 且 $\pmb{w} = (0, 1, 1)$，则组合向量为 $\begin{bmatrix} c \\ c+d \\ d \end{bmatrix}$。该平面上任意向量 $(x, y, z)$ 的分量满足关系式 $y = x + z$。因此，任何不满足此条件的向量（如 $(1, 2, 3)$，因为 $2 \neq 1+3$）都不在该平面上。在此例中，法向量可取 $\pmb{n} = (1, -1, 1)$，因为其与 $\pmb{v}$ 和 $\pmb{w}$ 的点积均为零。
+来源：[{"source": "线性代数1.pdf", "title": "已解范例"}]
+
+线性组合的几何区域不仅取决于向量的线性无关性，还受系数约束条件的影响。对于线性无关的向量 $\mathbf{v}, \mathbf{w}$：若无限制，组合覆盖整个平面；若限制 $c+d=1$，组合形成通过点 $\mathbf{v}$ 和 $\mathbf{w}$ 的直线（仿射组合）；若进一步限制 $0 \leq c \leq 1$ 且 $0 \leq d \leq 1$，组合形成以原点、$\mathbf{v}$、$\mathbf{w}$、$\mathbf{v}+\mathbf{w}$ 为顶点的平行四边形区域；若仅限制 $c \geq 0$ 且 $d \geq 0$，组合形成由 $\mathbf{v}$ 和 $\mathbf{w}$ 张成的锥形区域。在三维空间中，对于向量 $\mathbf{u}, \mathbf{v}, \mathbf{w}$，若限制 $c,d,e \geq 0$ 且 $c+d+e \leq 1$，则组合 $c\mathbf{u} + d\mathbf{v} + e\mathbf{w}$ 形成以原点及 $\mathbf{u}, \mathbf{v}, \mathbf{w}$ 为顶点的四面体内部区域。
+来源：[{"source": "线性代数1.pdf", "title": "问题集1.1"}]
+
+应用数学问题常涉及求解线性组合方程 $c_1 \pmb{v}_1 + \dots + c_n \pmb{v}_n = \pmb{b}$，这等价于求解线性方程组或矩阵方程 $A\mathbf{x} = \pmb{b}$。以 $n=2$ 为例，给定向量 $\boldsymbol{v} = \begin{bmatrix} 2 \\ -1 \end{bmatrix}, \boldsymbol{w} = \begin{bmatrix} -1 \\ 2 \end{bmatrix}, \boldsymbol{b} = \begin{bmatrix} 1 \\ 0 \end{bmatrix}$，求 $c, d$ 使得 $c \boldsymbol{v} + d \boldsymbol{w} = \boldsymbol{b}$。该向量方程等价于分量形式的线性方程组：$$ \begin{array} { r } { 2 c - d = 1 } \\ { - c + 2 d = 0 } \end{array} $$此方程组也可表示为矩阵乘法形式 $A\mathbf{x} = \mathbf{b}$，其中系数矩阵 $A = \begin{bmatrix} 2 & -1 \\ -1 & 2 \end{bmatrix}$，未知数向量 $\mathbf{x} = \begin{bmatrix} c \\ d \end{bmatrix}$。在几何上，每个二元一次方程代表 $cd$ 平面上的一条直线，两直线的交点即为方程组的解。
+来源：[{"source": "线性代数1.pdf", "title": "解"}]
+
+从几何观点看，若目标向量 $\pmb{b}$ 无法表示为给定向量组的线性组合，则对应的线性方程组无解。例如，考虑矩阵 $C$ 对应的线性组合形式 $x_1 \boldsymbol{u} + x_2 \boldsymbol{v} + x_3 \boldsymbol{w}^{*}$，若其结果恒落在由条件 $b_1 + b_2 + b_3 = 0$ 定义的平面上（这是因为左侧分量 $x_1 - x_3$、$x_2 - x_1$ 和 $x_3 - x_2$ 之和恒为 $0$），则只有当右侧向量 $\pmb{b}$ 的分量之和满足 $b_1 + b_2 + b_3 = 0$ 时，方程 $C \pmb{x} = \pmb{b}$ 才可能有解。若 $\pmb{b} = (1, 3, 5)$，其分量和为 $9 \neq 0$，故方程无解。这一现象展示了代数与几何的结合：线性组合可能形成整个空间，也可能仅局限于一个子空间（如平面）。
+来源：[{"source": "线性代数1.pdf", "title": "1.3 矩阵"}]
+
+对于平面上均匀分布的 $n$ 个单位向量（如时钟指针方向），若这些向量关于原点对称分布（即对于每个向量 $\mathbf{v}_i$，存在 $\mathbf{v}_{j} = -\mathbf{v}_i$），则它们的矢量和为零向量 $\mathbf{0}$。例如，12个指向时钟整点方向的单位向量总和为 $\mathbf{0}$。若移除其中一个向量 $\mathbf{v}_k$，剩余 $n-1$ 个向量的总和即为 $-\mathbf{v}_k$，方向与被移除向量相反。对于二维向量 $\mathbf{v} = (\cos \theta, \sin \theta)$，其分量由角度 $\theta$ 决定。若改变参考系起点，新的向量集合不再是原向量集合的简单平移，需重新计算每个新向量的终点坐标相对于新起点的位移，进而求和。
+来源：[{"source": "线性代数1.pdf", "title": "问题集1.1"}]
+
+在平面或空间中，若一个三角形的三个顶点位置向量分别为 $\mathbf{u}, \mathbf{v}, \mathbf{w}$，则沿三角形边界“头至尾”连接的边向量分别为 $\mathbf{v}-\mathbf{u}$、$\mathbf{w}-\mathbf{v}$ 和 $\mathbf{u}-\mathbf{w}$。这三个边向量的总和恒为零向量：$(\mathbf{v}-\mathbf{u}) + (\mathbf{w}-\mathbf{v}) + (\mathbf{u}-\mathbf{w}) = \mathbf{0}$。这一性质反映了闭合多边形路径的位移为零。若三个向量 $\mathbf{u}, \mathbf{v}, \mathbf{w}$ 位于同一平面内，则它们的任意线性组合也位于该平面内；若它们线性相关（例如共面且过原点），则无法生成整个三维空间，只能生成平面或更低维的子空间。
+来源：[{"source": "线性代数1.pdf", "title": "问题集1.1"}]
+
+线性方程组 $3\boldsymbol{s}_{1} + 4\boldsymbol{s}_{2} + 5\boldsymbol{s}_{3} = \boldsymbol{b}$ 可以表示为矩阵-向量的乘积 $S\boldsymbol{x}$。其中，$\boldsymbol{s}_{1}, \boldsymbol{s}_{2}, \boldsymbol{s}_{3}$ 是矩阵 $S$ 的列向量，系数 $3, 4, 5$ 构成向量 $\boldsymbol{x}$。具体地，若 $\boldsymbol{s}_{1} = \begin{bmatrix} 1 \\ 1 \\ 1 \end{bmatrix}$，$\boldsymbol{s}_{2} = \begin{bmatrix} 0 \\ 1 \\ 1 \end{bmatrix}$，$\boldsymbol{s}_{3} = \begin{bmatrix} 0 \\ 0 \\ 1 \end{bmatrix}$，则矩阵 $S = \begin{bmatrix} 1 & 0 & 0 \\ 1 & 1 & 0 \\ 1 & 1 & 1 \end{bmatrix}$，且 $\boldsymbol{x} = \begin{bmatrix} 3 \\ 4 \\ 5 \end{bmatrix}$。此时 $\boldsymbol{b}$ 的第 $i$ 个分量等于 $S$ 的第 $i$ 行与 $\boldsymbol{x}$ 的点积。
+来源：[{"source": "线性代数1.pdf", "title": "问题集1.3"}]
+
+对于线性方程组 $A \pmb{x} = \pmb{b}$，若系数矩阵 $A$ 为下三角矩阵（例如 $A = \begin{bmatrix} 1 & 0 & 0 \\ -1 & 1 & 0 \\ 1 & -1 & 1 \end{bmatrix}$），可以通过“由上而下”的前向代入法求解。具体步骤为：首先由第一行得 $x_1 = b_1$；然后由第二行得 $-x_1 + x_2 = b_2$，即 $x_2 = b_1 + b_2$；最后由第三行得 $x_1 - x_2 + x_3 = b_3$，从而解出 $x_3$。该过程等价于计算 $\pmb{x} = A^{-1} \pmb{b}$，其中逆矩阵 $A^{-1} = \begin{bmatrix} 1 & 0 & 0 \\ 1 & 1 & 0 \\ 0 & 1 & 1 \end{bmatrix}$。逆矩阵的每一列分别对应基向量 $\pmb{b}=(1,0,0)^T, (0,1,0)^T, (0,0,1)^T$ 时的解。由于 $A$ 的三个列向量线性无关，它们的线性组合可以生成任意三维向量 $\pmb{b}$。
+来源：[{"source": "线性代数1.pdf", "title": "已解范例"}]
+
+三角不等式指出，对于任意向量 $\boldsymbol{v}$ 和 $\boldsymbol{w}$，其和向量的长度不超过各向量长度之和，即 $\|\boldsymbol{v} + \boldsymbol{w}\| \leq \|\boldsymbol{v}\| + \|\boldsymbol{w}\|$。这一结论可以从点积展开式和苏瓦兹不等式推导得出。首先，由点积性质可知 $\|\boldsymbol{v} + \boldsymbol{w}\|^2 = \|\boldsymbol{v}\|^2 + 2\boldsymbol{v} \cdot \boldsymbol{w} + \|\boldsymbol{w}\|^2$。根据苏瓦兹不等式 $|\boldsymbol{v} \cdot \boldsymbol{w}| \leq \|\boldsymbol{v}\| \|\boldsymbol{w}\|$，可得 $\boldsymbol{v} \cdot \boldsymbol{w} \leq |\boldsymbol{v} \cdot \boldsymbol{w}| \leq \|\boldsymbol{v}\| \|\boldsymbol{w}\|$。将此不等式代入长度平方的表达式中，有：$$ \|\boldsymbol{v} + \boldsymbol{w}\|^2 \leq \|\boldsymbol{v}\|^2 + 2\|\boldsymbol{v}\|\|\boldsymbol{w}\| + \|\boldsymbol{w}\|^2 = (\|\boldsymbol{v}\| + \|\boldsymbol{w}\|)^2 $$ 对两边取平方根（因长度为非负数），即证得三角不等式：$$ \|\boldsymbol{v} + \boldsymbol{w}\| \leq \|\boldsymbol{v}\| + \|\boldsymbol{w}\| $$
+来源：[{"source": "线性代数1.pdf", "title": "问题集1.2"}]
+
+对于由差分矩阵 $A$ 构成的线性系统 $A\boldsymbol{x} = \boldsymbol{b}$，若 $A$ 为下三角矩阵（或上三角），可以通过有序的回代法求解。例如，当 $A$ 对应前向差分时，第一个方程直接给出 $x_1 = b_1$，第二个方程给出 $x_2 = b_1 + b_2$，依此类推得到 $x_3 = b_1 + b_2 + b_3$。这种结构使得从输出向量 $\boldsymbol{b}$ 反推输入向量 $\boldsymbol{x}$ 成为可能，即存在逆矩阵 $A^{-1}$ 使得 $\boldsymbol{x} = A^{-1}\boldsymbol{b}$。在此例中，$A^{-1}$ 表现为总和矩阵：$$ A^{-1} = \begin{bmatrix} 1 & 0 & 0 \\ 1 & 1 & 0 \\ 1 & 1 & 1 \end{bmatrix} $$ 这意味着如果 $\boldsymbol{x}$ 之间的差是 $\boldsymbol{b}$，那么 $\boldsymbol{b}$ 的累积和就是 $\boldsymbol{x}$。该性质对任意向量均成立，表明可逆矩阵对应的线性系统对每一个 $\boldsymbol{b}$ 都存在唯一解。
+来源：[{"source": "线性代数1.pdf", "title": "1.3 矩阵"}]
+
+将 $n$ 个 $n$ 维向量作为列构成一个 $n \times n$ 方阵 $A$。若这些列向量线性无关，则齐次方程 $A\boldsymbol{x} = \boldsymbol{0}$ 只有唯一解 $\boldsymbol{x} = \boldsymbol{0}$，此时矩阵 $A$ 是**可逆**的（非奇异）。这意味着对于任意向量 $\boldsymbol{b}$，方程 $A\boldsymbol{x} = \boldsymbol{b}$ 都有唯一解 $\boldsymbol{x} = A^{-1}\boldsymbol{b}$，即列向量的线性组合能生成整个 $\mathbb{R}^n$ 空间。若列向量线性相关，则 $C\boldsymbol{x} = \boldsymbol{0}$ 有无穷多解（非零解），此时矩阵 $C$ 是**奇异**的（不可逆），其列向量无法张成整个空间，只能张成一个低维子空间（如平面或直线）。
+来源：[{"source": "线性代数1.pdf", "title": "无关与相关"}]
+
+设 $\pmb{u}$ 和 $\pmb{U}$ 是两个单位向量，它们之间的夹角为 $\theta$。则这两个单位向量的点积等于夹角的余弦值，即 $\pmb{u} \cdot \pmb{U} = \cos \theta$。由于余弦函数的值域为 $[-1, 1]$，因此单位向量点积的绝对值不超过1，即 $|\pmb{u} \cdot \pmb{U}| \leq 1$。这一性质在 $n$ 维空间中同样成立。例如，在二维空间中，单位向量 $\pmb{u} = (\cos \theta, \sin \theta)$ 与标准基向量 $\boldsymbol{i} = (1, 0)$ 的点积为 $\cos \theta \cdot 1 + \sin \theta \cdot 0 = \cos \theta$，直观地展示了点积作为投影长度的几何意义。
+来源：[{"source": "线性代数1.pdf", "title": "1.2 长度与点积"}]
+
+两个非零向量 $\boldsymbol{v}$ 与 $\boldsymbol{w}$ 之间的夹角 $\theta$ 可以通过它们的点积和长度来计算，这一关系称为余弦公式：$$ \cos \theta = \frac{\boldsymbol{v} \cdot \boldsymbol{w}}{\| \boldsymbol{v} \| \| \boldsymbol{w} \|} $$由此可得 $\theta = \arccos \left( \frac{\boldsymbol{v} \cdot \boldsymbol{w}}{\| \boldsymbol{v} \| \| \boldsymbol{w} \|} \right)$。若 $\boldsymbol{v}$ 与 $\boldsymbol{w}$ 不是单位向量，可通过归一化得到单位向量 $\boldsymbol{u} = \boldsymbol{v} / \| \boldsymbol{v} \|$ 和 $\boldsymbol{U} = \boldsymbol{w} / \| \boldsymbol{w} \|$，此时单位向量的点积即为夹角的余弦。根据点积的符号可判断夹角性质：当 $\boldsymbol{v} \cdot \boldsymbol{w} > 0$ 时，夹角为锐角；当 $\boldsymbol{v} \cdot \boldsymbol{w} < 0$ 时，夹角为钝角；当 $\boldsymbol{v} \cdot \boldsymbol{w} = 0$ 时，夹角为直角。例如，向量 $\begin{bmatrix} 1 \\ 0 \end{bmatrix}$ 与 $\begin{bmatrix} 1 \\ 1 \end{bmatrix}$ 的夹角余弦值为 $\cos \theta = \frac{1 \cdot 1 + 0 \cdot 1}{1 \cdot \sqrt{2}} = \frac{1}{\sqrt{2}}$，故角度 $\theta = 45^\circ$。
+来源：[{"source": "线性代数1.pdf", "title": "1.2 长度与点积"}]
+
+利用三角函数定义和余弦差角公式可以推导向量夹角的余弦表达式。设二维向量 $\boldsymbol{v}$ 与 $x$ 轴夹角为 $\alpha$，向量 $\boldsymbol{w}$ 与 $x$ 轴夹角为 $\beta$，则两向量夹角 $\theta = \beta - \alpha$。根据单位向量的分量定义：$$\cos \alpha = \frac{v_1}{\| \boldsymbol{v} \|}, \quad \sin \alpha = \frac{v_2}{\| \boldsymbol{v} \|}$$ $$\cos \beta = \frac{w_1}{\| \boldsymbol{w} \|}, \quad \sin \beta = \frac{w_2}{\| \boldsymbol{w} \|}$$代入三角恒等式 $\cos(\beta - \alpha) = \cos \beta \cos \alpha + \sin \beta \sin \alpha$，可得：$$\cos \theta = \frac{w_1 v_1 + w_2 v_2}{\| \boldsymbol{v} \| \| \boldsymbol{w} \|} = \frac{\boldsymbol{v} \cdot \boldsymbol{w}}{\| \boldsymbol{v} \| \| \boldsymbol{w} \|}$$此推导过程表明 $|\cos \theta| \leq 1$，这也反向印证了柯西-施瓦茨不等式。
+来源：[{"source": "线性代数1.pdf", "title": "问题集1.2"}]
+
+对于任意两个非零向量 $\boldsymbol{v}$ 与 $\boldsymbol{w}$，由于余弦函数的值域限制，其夹角余弦值的绝对值不超过 1，即 $\left| \frac{\boldsymbol{v} \cdot \boldsymbol{w}}{\| \boldsymbol{v} \| \| \boldsymbol{w} \|} \right| \leq 1$。这导出了柯西-施瓦茨不等式（Cauchy-Schwarz inequality）：$$ |\boldsymbol{v} \cdot \boldsymbol{w}| \leq \| \boldsymbol{v} \| \| \boldsymbol{w} \| $$该不等式建立了向量点积与其模长乘积之间的大小关系。
+来源：[{"source": "线性代数1.pdf", "title": "主要观念的复习"}]
+
+对于满足 $x + y + z = 0$ 的实数 $x, y, z$，定义向量 $\boldsymbol{v} = ( x , y , z )$ 和 $\boldsymbol{w} = ( z , x , y )$。这两个向量的夹角余弦值是一个常数，具体表现为归一化点积 $\frac { \boldsymbol { v } \cdot \boldsymbol { w } } { \| \boldsymbol { v } \| \| \boldsymbol { w } \|}$ 永远等于 $-1/2$。这意味着无论 $x,y,z$ 如何选取（只要和为零），向量 $\boldsymbol{v}$ 与 $\boldsymbol{w}$ 之间的夹角始终固定。
+来源：[{"source": "线性代数1.pdf", "title": "挑战问题"}]
+
+矩阵 $A$ 乘以向量 $\boldsymbol{x}$ ($A\boldsymbol{x}$) 可以从两个等价的角度理解。第一种是**列的组合**：结果向量 $A\boldsymbol{x}$ 是矩阵 $A$ 的列向量的线性组合，系数为向量 $\boldsymbol{x}$ 的分量。例如，若 $A = \begin{bmatrix} 1 & 2 \\ 3 & 4 \\ 5 & 6 \end{bmatrix}$ 且 $\boldsymbol{x} = \begin{bmatrix} x_{1} \\ x_{2} \end{bmatrix}$，则 $A\boldsymbol{x} = x_{1}\begin{bmatrix} 1 \\ 3 \\ 5 \end{bmatrix} + x_{2}\begin{bmatrix} 2 \\ 4 \\ 6 \end{bmatrix}$。第二种是**行的点积**：结果向量 $A\boldsymbol{x}$ 的第 $i$ 个分量等于矩阵 $A$ 的第 $i$ 行与向量 $\boldsymbol{x}$ 的点积。例如，$\begin{bmatrix} 1 & 2 \\ 3 & 4 \\ 5 & 6 \end{bmatrix} \begin{bmatrix} 7 \\ 8 \end{bmatrix} = \begin{bmatrix} 1 \cdot 7 + 2 \cdot 8 \\ 3 \cdot 7 + 4 \cdot 8 \\ 5 \cdot 7 + 6 \cdot 8 \end{bmatrix} = \begin{bmatrix} 23 \\ 53 \\ 83 \end{bmatrix}$。
+来源：[{"source": "线性代数1.pdf", "title": "1.3 矩阵"}]
+
+若方程 $A\boldsymbol{x} = \boldsymbol{0}$ 成立，从行的角度看，这意味着矩阵 $A$ 的每一行向量 $\boldsymbol{r}_i$ 都与解向量 $\boldsymbol{x}$ 正交，即 $\boldsymbol{r}_i \cdot \boldsymbol{x} = 0$。如果矩阵的行向量线性相关（如 $\boldsymbol{r}_{1} = \begin{bmatrix} 1 \\ 4 \\ 7 \end{bmatrix}$，$\boldsymbol{r}_{2} = \begin{bmatrix} 2 \\ 5 \\ 8 \end{bmatrix}$，$\boldsymbol{r}_{3} = \begin{bmatrix} 3 \\ 6 \\ 9 \end{bmatrix}$），它们落在同一平面内。该平面垂直于所有满足 $A\boldsymbol{x}=\boldsymbol{0}$ 的非零向量 $\boldsymbol{x}$。
+来源：[{"source": "线性代数1.pdf", "title": "问题集1.3"}]
+
+两个非零向量 $\boldsymbol{v}$ 与 $\boldsymbol{w}$ 垂直（正交）的充要条件是它们的点积为零，即 $\boldsymbol{v} \cdot \boldsymbol{w} = 0$。这一结论可以通过毕氏定理证明：若 $\boldsymbol{v}$ 与 $\boldsymbol{w}$ 构成直角三角形的两条直角边，则斜边为 $\boldsymbol{v} - \boldsymbol{w}$。根据毕氏定理有 $\|\boldsymbol{v}\|^2 + \|\boldsymbol{w}\|^2 = \|\boldsymbol{v} - \boldsymbol{w}\|^2$。展开右侧得 $(v_1-w_1)^2 + \dots + (v_n-w_n)^2 = (v_1^2 + \dots + v_n^2) + (w_1^2 + \dots + w_n^2) - 2(v_1w_1 + \dots + v_nw_n)$。消去相同项后得到 $-2(\boldsymbol{v} \cdot \boldsymbol{w}) = 0$，从而推出 $\boldsymbol{v} \cdot \boldsymbol{w} = 0$。此外，零向量 $\mathbf{0}$ 与任何向量 $\boldsymbol{w}$ 的点积均为0，因此规定零向量与所有向量垂直。
+来源：[{"source": "线性代数1.pdf", "title": "1.2 长度与点积"}]
+
+柯西-施瓦茨不等式（Cauchy-Schwarz Inequality，亦称苏瓦兹不等式）指出，对于任意两个向量 $\boldsymbol{v}$ 和 $\boldsymbol{w}$，其点积的绝对值不超过它们长度的乘积：$$ |\boldsymbol{v} \cdot \boldsymbol{w}| \leq \| \boldsymbol{v} \| \| \boldsymbol{w} \| $$该不等式可由余弦公式及三角函数性质 $|\cos \theta| \leq 1$ 推导得出。等号成立当且仅当向量 $\boldsymbol{v}$ 与 $\boldsymbol{w}$ 平行（共线），即其中一个向量是另一个向量的标量倍数（$\boldsymbol{w} = c\boldsymbol{v}$），此时夹角 $\theta$ 为 $0^\circ$ 或 $180^\circ$，故 $|\cos \theta| = 1$。
+来源：[{"source": "线性代数1.pdf", "title": "1.2 长度与点积"}, {"source": "线性代数1.pdf", "title": "已解范例"}]
+
+在二维实数空间中，设 $\boldsymbol{v} = (v_1, v_2)$，$\boldsymbol{w} = (w_1, w_2)$，可通过代数方法证明柯西-施瓦茨不等式。将不等式两侧平方得到等价形式：$$(v_1 w_1 + v_2 w_2)^2 \leq (v_1^2 + v_2^2)(w_1^2 + w_2^2)$$计算右侧与左侧之差可得拉格朗日恒等式：$$(v_1^2 + v_2^2)(w_1^2 + w_2^2) - (v_1 w_1 + v_2 w_2)^2 = (v_1 w_2 - v_2 w_1)^2$$由于任何实数的平方非负，即 $(v_1 w_2 - v_2 w_1)^2 \geq 0$，因此原不等式成立。当且仅当 $v_1 w_2 = v_2 w_1$（即两向量共线）时取等号。
+来源：[{"source": "线性代数1.pdf", "title": "问题集1.2"}]
+
+三角不等式（Triangle Inequality）指出，两个向量之和的长度不大于它们各自长度之和：$$ \| \boldsymbol{v} + \boldsymbol{w} \| \leq \| \boldsymbol{v} \| + \| \boldsymbol{w} \| $$该不等式反映了范数的次可加性。等号成立当且仅当两个向量同向（夹角为 $0^\circ$，例如 $\boldsymbol{w} = c\boldsymbol{v}$ 且 $c > 0$）。在此情形下，由向量 $\boldsymbol{v}, \boldsymbol{w}, \boldsymbol{v}+\boldsymbol{w}$ 构成的“三角形”退化为一条线段（扁平三角形）。
+来源：[{"source": "线性代数1.pdf", "title": "1.2 长度与点积"}, {"source": "线性代数1.pdf", "title": "已解范例"}]
+
+柯西-施瓦茨不等式的一个著名特例是几何平均值不大于算术平均值。考虑二维向量 $\boldsymbol{v} = (a, b)$ 与 $\boldsymbol{w} = (b, a)$，它们的点积为 $2ab$，长度均为 $\sqrt{a^2 + b^2}$。根据苏瓦兹不等式 $\boldsymbol{v} \cdot \boldsymbol{w} \leq \| \boldsymbol{v} \| \| \boldsymbol{w} \|$，可得 $2ab \leq a^2 + b^2$。若令 $x = a^2$ 与 $y = b^2$，则该不等式转化为：$$ \sqrt{xy} \leq \frac{x + y}{2} $$即“几何平均值” $\sqrt{xy}$ 不大于“算术平均值” $(x+y)/2$。当且仅当 $x=y$（即 $a=b$ 或 $a=-b$ 等特定条件使向量平行时）取等号。
+来源：[{"source": "线性代数1.pdf", "title": "1.2 长度与点积"}]
+
+对于非负实数 $x, y, z$，其几何平均值小于或等于算术平均值，即满足不等式：$$ \sqrt[3]{xyz} \leq \frac{x + y + z}{3} $$该不等式是均值不等式的一种形式，表明一组数的乘积的立方根不会超过它们的和除以元素个数。
+来源：[{"source": "线性代数1.pdf", "title": "挑战问题"}]
+
+以向量 $\boldsymbol{v} = (3, 4)$ 与 $\boldsymbol{w} = (4, 3)$ 为例验证上述不等式。首先计算点积 $\boldsymbol{v} \cdot \boldsymbol{w} = (3)(4) + (4)(3) = 24$，向量长度分别为 $\|\boldsymbol{v}\| = \sqrt{9 + 16} = 5$ 和 $\|\boldsymbol{w}\| = 5$。两向量之和为 $\boldsymbol{v} + \boldsymbol{w} = (7, 7)$，其长度为 $\|\boldsymbol{v} + \boldsymbol{w}\| = \sqrt{7^2 + 7^2} = 7\sqrt{2}$。 **苏瓦兹不等式验证**：$|\boldsymbol{v} \cdot \boldsymbol{w}| = 24 < 5 \times 5 = 25$，不等式成立。向量夹角的余弦值为 $\cos \theta = \frac{\boldsymbol{v} \cdot \boldsymbol{w}}{\|\boldsymbol{v}\| \|\boldsymbol{w}\|} = \frac{24}{25}$。 **三角不等式验证**：$\|\boldsymbol{v} + \boldsymbol{w}\| = 7\sqrt{2} \approx 9.9 < 5 + 5 = 10$，不等式成立。
+来源：[{"source": "线性代数1.pdf", "title": "已解范例"}]
+
+线性方程组可以紧凑地写成矩阵形式 $A \boldsymbol{x} = \boldsymbol{b}$。例如，方程组 $\begin{array} { r } { 2 x _ { 1 } + 5 x _ { 2 } = b _ { 1 } } \\ { 3 x _ { 1 } + 7 x _ { 2 } = b _ { 2 } } \end{array}$ 可以表示为 $\begin{bmatrix} 2 & 5 \\ 3 & 7 \end{bmatrix} \begin{bmatrix} x_1 \\ x_2 \end{bmatrix} = \begin{bmatrix} b_1 \\ b_2 \end{bmatrix}$。如果矩阵 $A$ 是可逆方阵，解可以写成 $\boldsymbol { x } = \boldsymbol { A } ^ { - 1 } \boldsymbol { b }$；但并非所有矩阵都允许存在逆矩阵 $\boldsymbol { A } ^ { - 1 }$（如非方阵或奇异矩阵）。
+来源：[{"source": "线性代数1.pdf", "title": "1.3 矩阵"}]
+
+考虑向量 $\boldsymbol{w}_{1} = \begin{bmatrix} 1 \\ 2 \\ 3 \end{bmatrix}$，$\boldsymbol{w}_{2} = \begin{bmatrix} 4 \\ 5 \\ 6 \end{bmatrix}$，$\boldsymbol{w}_{3} = \begin{bmatrix} 7 \\ 8 \\ 9 \end{bmatrix}$。存在非零组合使得 $x_{1}\boldsymbol{w}_{1} + x_{2}\boldsymbol{w}_{2} + x_{3}\boldsymbol{w}_{3} = \boldsymbol{0}$（例如 $1\cdot\boldsymbol{w}_1 - 2\cdot\boldsymbol{w}_2 + 1\cdot\boldsymbol{w}_3 = \boldsymbol{0}$），这表明这三个向量是线性相关的。由这些向量作为列构成的矩阵 $W$ 是不可逆的。几何上，线性相关的三个三维向量落在同一个二维平面上。
+来源：[{"source": "线性代数1.pdf", "title": "问题集1.3"}]
+
+若二维向量 $(a, b)$ 是 $(c, d)$ 的倍数且 $abcd \neq 0$，则向量 $(a, c)$ 也是 $(b, d)$ 的倍数。这一结论推广至矩阵理论：对于方阵 $\begin{bmatrix} a & b \\ c & d \end{bmatrix}$，如果其行向量线性相关，则其列向量也必然线性相关。这表明在方阵中，行秩等于列秩，行的线性依赖关系与列的线性依赖关系是等价的。
+来源：[{"source": "线性代数1.pdf", "title": "挑战问题"}]
+
+在 $n$ 维空间中，向量 $\pmb{v} = (v_1, v_2, \dots, v_n)$ 的长度（或范数）定义为 $\|\pmb{v}\| = \sqrt{v_1^2 + v_2^2 + \dots + v_n^2}$。例如，四维向量 $(1, 1, 1, 1)$ 的长度为 $\sqrt{1^2+1^2+1^2+1^2}=2$，这对应于边长为1的四维单位立方体的主对角线长度。一般地，$n$ 维单位立方体的对角线长度为 $\sqrt{n}$。该公式是二维和三维毕氏定理在更高维度的推广。
+来源：[{"source": "线性代数1.pdf", "title": "1.2 长度与点积"}]
+
+在三维空间中，若生成一个随机的单位向量 $\boldsymbol { u }$ 和多个独立的随机单位向量 $U _ { j }$，则点积绝对值 $| \pmb { u } \cdot \pmb { U } _ { j } |$ 的平均大小趋近于 $\frac{2}{\pi}$。这一结果可以通过微积分计算得到，即对角度 $\theta$ 从 $0$ 到 $\pi$ 的 $| \cos \theta |$ 进行积分并除以 $\pi$：$$ \int_{0}^{\pi} \left| \cos \theta \right| d\theta / \pi = \frac{2}{\pi} $$ 这反映了在高维或随机分布下，两个随机方向向量夹角的统计特性。
+来源：[{"source": "线性代数1.pdf", "title": "挑战问题"}]
+
+若以向量 $\boldsymbol{v}$ 和 $\boldsymbol{w}$ 为邻边构成一个平行四边形，则该平行四边形两条对角线的长度平方和等于四条边的长度平方和。这一性质被称为平行四边形法则或极化恒等式的一种形式。数学表达为：$$\| \boldsymbol{v} + \boldsymbol{w} \|^2 + \| \boldsymbol{v} - \boldsymbol{w} \|^2 = 2 \| \boldsymbol{v} \|^2 + 2 \| \boldsymbol{w} \|^2$$ 其中 $\boldsymbol{v} + \boldsymbol{w}$ 和 $\boldsymbol{v} - \boldsymbol{w}$ 分别代表两条对角线对应的向量。该等式可以通过直接展开左边的范数平方并合并同类项来证明。
+来源：[{"source": "线性代数1.pdf", "title": "问题集1.2"}]
+
+给定向量 $\pmb{v} = (3, 4)$，求其方向的单位向量 $\pmb{u}$ 以及垂直于 $\pmb{u}$ 的单位向量 $\pmb{U}$。1. **求单位向量 $\pmb{u}$**：将向量除以其长度。已知 $\|\pmb{v}\| = 5$，则 $$\pmb{u} = \frac{\pmb{v}}{\|\pmb{v}\|} = \left(\frac{3}{5}, \frac{4}{5}\right)$$ 2. **求垂直向量**：寻找一个向量 $\pmb{V}$ 使得 $\pmb{u} \cdot \pmb{V} = 0$。选择 $\pmb{V} = (-4, 3)$，验证点积：$(3)(-4) + (4)(3) = -12 + 12 = 0$，故垂直。3. **求垂直单位向量 $\pmb{U}$**：将 $\pmb{V}$ 归一化。由于 $\|\pmb{V}\| = \sqrt{(-4)^2 + 3^2} = 5$，则 $$\pmb{U} = \frac{\pmb{V}}{\|\pmb{V}\|} = \left(\frac{-4}{5}, \frac{3}{5}\right)$$ 验证正交性：$\pmb{u} \cdot \pmb{U} = \frac{3}{5}(\frac{-4}{5}) + \frac{4}{5}(\frac{3}{5}) = 0$。在二维平面中，给定一个非零向量，存在两个方向相反的单位向量与其垂直。除了上述 $\pmb{U}$ 外，另一个垂直单位向量为 $-\pmb{U} = (\frac{4}{5}, -\frac{3}{5})$。
+来源：[{"source": "线性代数1.pdf", "title": "已解范例"}]
+
+在三维空间中，向量组的线性相关性决定了其线性组合所能覆盖的范围。若向量 $u, v, w$ 线性无关，它们的线性组合可以形成整个三维空间；若向量 $u, v, w^*$ 线性相关且位于同一平面内，它们的线性组合只能形成该平面。这种差别可以通过图形直观展示，其中无关向量张成空间，而共面向量张成平面。
+来源：[{"source": "线性代数1.pdf", "title": "1.3 矩阵"}]
+
+在 $xy$ 平面（二维空间）中，不存在三个非零向量 $\boldsymbol{u}, \boldsymbol{v}, \boldsymbol{w}$ 使得它们两两之间的点积均为负数，即不满足 $\boldsymbol{u} \cdot \boldsymbol{v} < 0, \boldsymbol{v} \cdot \boldsymbol{w} < 0, \boldsymbol{u} \cdot \boldsymbol{w} < 0$。这一性质限制了平面上具有此类“钝角”关系的向量数量，事实上在平面中绝对不存在4个向量拥有此性质。
+来源：[{"source": "线性代数1.pdf", "title": "挑战问题"}]
+
+在二维 $xy$ 平面中，沿 $x$ 轴和 $y$ 轴的标准单位向量分别记为 $\boldsymbol{i} = \begin{bmatrix} 1 \\ 0 \end{bmatrix}$ 和 $\boldsymbol{j} = \begin{bmatrix} 0 \\ 1 \end{bmatrix}$。任何与 $x$ 轴形成夹角 $\theta$ 的单位向量可以表示为 $\pmb{u} = \begin{bmatrix} \cos \theta \\ \sin \theta \end{bmatrix}$。由于三角恒等式 $\cos^2 \theta + \sin^2 \theta = 1$，该向量的长度始终为1。当 $\theta = 0$ 时，$\pmb{u} = \boldsymbol{i}$；当 $\theta = \pi/2$ 时，$\pmb{u} = \boldsymbol{j}$。这些单位向量的终点构成了单位圆，圆上角度为 $\theta$ 的点坐标即为 $(\cos \theta, \sin \theta)$。
+来源：[{"source": "线性代数1.pdf", "title": "1.2 长度与点积"}]
+
+在四维空间中，可以从集合 $\left( \pm \frac{1}{2}, \pm \frac{1}{2}, \pm \frac{1}{2}, \pm \frac{1}{2} \right)$ 中的向量里，通过选取不同的正负号组合，找到4个互相垂直的单位向量。这些向量的每个分量绝对值均为 $1/2$，且模长为1，彼此之间点积为0。
+来源：[{"source": "线性代数1.pdf", "title": "挑战问题"}]
+
+$5 \times 5$ 中心差分矩阵 $C$ 是不可逆的。对于方程组 $C\mathbf{x} = \mathbf{b}$，其左侧各列存在非平凡的线性组合等于零向量。这意味着右端项 $\mathbf{b} = (b_1, b_2, b_3, b_4, b_5)^T$ 必须满足特定的线性约束条件（即 $b_i$ 的某种组合必须等于零），方程组才有解。从几何角度看，矩阵 $C$ 的五个列向量位于 $\mathbb{R}^5$ 空间中的一个四维超平面上，因此它们张成的子空间维度小于 5，导致矩阵奇异。
+来源：[{"source": "线性代数1.pdf", "title": "挑战问题"}]
+
+给定两个向量 $\pmb{r} = (2, -1)$ 与 $\pmb{s} = (-1, 2)$，求向量 $\pmb{x} = (c, d)$ 满足内积条件 $\pmb{x} \cdot \pmb{r} = 1$ 以及 $\pmb{x} \cdot \pmb{s} = 0$。根据点积定义，这两个条件转化为关于未知数 $c$ 和 $d$ 的线性方程组：$$ \begin{aligned} \pmb{x} \cdot \pmb{r} &= 1 \implies 2c - d = 1 \\ \pmb{x} \cdot \pmb{s} &= 0 \implies -c + 2d = 0 \end{aligned} $$ **一般化视角**：在 $n$ 维空间中，设 $\pmb{x} = (x_1, x_2, \ldots, x_n)$。若要求 $\pmb{x}$ 与一组行向量 $\pmb{r}_i$ 的内积等于标量 $b_i$（即 $\pmb{x} \cdot \pmb{r}_i = b_i$），这等价于求解线性系统 $A\pmb{x} = \pmb{b}$。*   在此视角下，矩阵 $A$ 的行即为向量 $\pmb{r}_i$。*   对比段落 1.1 中从列向量 $\pmb{v}_j$ 出发的视角（目标建立 $x_1\pmb{v}_1 + \cdots + x_n\pmb{v}_n = \pmb{b}$），两者本质相同：矩阵 $A$ 的列对应组合系数中的基向量，而矩阵 $A$ 的行对应内积约束中的测试向量。唯一的数学问题归结为求解 $A\pmb{x} = \pmb{b}$。
+来源：[{"source": "线性代数1.pdf", "title": "已解范例"}]
+
+向量 $\pmb{v}$ 与 $\pmb{w}$ 的点积（内积）$\pmb{v} \cdot \pmb{w}$ 定义为对应分量乘积之和。若 $\pmb{v} = (v_1, v_2, \dots, v_n)$，$\pmb{w} = (w_1, w_2, \dots, w_n)$，则 $$ \pmb{v} \cdot \pmb{w} = \sum_{i=1}^{n} v_i w_i $$ 即先将所有的 $v_i w_i$ 相乘，再将所有结果相加。
+来源：[{"source": "线性代数1.pdf", "title": "主要观念的复习"}]
+
+对于两个非零向量 $\pmb{v}$ 和 $\pmb{w}$，它们之间夹角 $\theta$ 的大小可以通过点积 $\pmb{v} \cdot \pmb{w}$ 的正负号来判断。具体而言：若 $\pmb{v} \cdot \pmb{w} > 0$，则夹角 $\theta < 90^\circ$（锐角）；若 $\pmb{v} \cdot \pmb{w} < 0$，则夹角 $\theta > 90^\circ$（钝角）；若 $\pmb{v} \cdot \pmb{w} = 0$，则夹角 $\theta = 90^\circ$（直角）。例如，向量 $\pmb{v}=(3,1)$ 与 $\pmb{w}=(1,3)$ 的点积为 $3\times1 + 1\times3 = 6 > 0$，表明两者夹角小于 $90^\circ$。而向量 $(1,-3)$ 与 $(3,1)$ 的点积为 $3-3=0$，表明两者垂直。
+来源：[{"source": "线性代数1.pdf", "title": "1.2 长度与点积"}]
+
+对于任意向量 $\boldsymbol{u}, \boldsymbol{v}, \boldsymbol{w}$ 和标量 $c$，点积满足以下基本规则：(1) 交换律：$\boldsymbol{v} \cdot \boldsymbol{w} = \boldsymbol{w} \cdot \boldsymbol{v}$；(2) 分配律：$\boldsymbol{u} \cdot (\boldsymbol{v} + \boldsymbol{w}) = \boldsymbol{u} \cdot \boldsymbol{v} + \boldsymbol{u} \cdot \boldsymbol{w}$；(3) 齐次性：$(c\boldsymbol{v}) \cdot \boldsymbol{w} = c(\boldsymbol{v} \cdot \boldsymbol{w})$。利用这些性质可以推导向量长度的平方公式。若令 $\boldsymbol{u} = \boldsymbol{v} + \boldsymbol{w}$，则 $\|\boldsymbol{v} + \boldsymbol{w}\|^2 = (\boldsymbol{v} + \boldsymbol{w}) \cdot (\boldsymbol{v} + \boldsymbol{w})$。根据分配律展开得 $\boldsymbol{v} \cdot \boldsymbol{v} + \boldsymbol{v} \cdot \boldsymbol{w} + \boldsymbol{w} \cdot \boldsymbol{v} + \boldsymbol{w} \cdot \boldsymbol{w}$。再结合交换律 $\boldsymbol{v} \cdot \boldsymbol{w} = \boldsymbol{w} \cdot \boldsymbol{v}$ 以及定义 $\|\boldsymbol{v}\|^2 = \boldsymbol{v} \cdot \boldsymbol{v}$，最终得到恒等式：$$ \|\boldsymbol{v} + \boldsymbol{w}\|^2 = \|\boldsymbol{v}\|^2 + 2\boldsymbol{v} \cdot \boldsymbol{w} + \|\boldsymbol{w}\|^2 $$
+来源：[{"source": "线性代数1.pdf", "title": "问题集1.2"}]
+
+从代数角度严格定义：一组向量 $\boldsymbol{u}, \boldsymbol{v}, \boldsymbol{w}$ 是**线性无关**的，当且仅当除了系数全为零的情况（$0\boldsymbol{u} + 0\boldsymbol{v} + 0\boldsymbol{w} = \boldsymbol{0}$）外，不存在其他线性组合使得结果为零向量 $\boldsymbol{b} = \boldsymbol{0}$。相反，如果存在非零系数的线性组合（如 $\boldsymbol{u} + \boldsymbol{v} + \boldsymbol{w}^* = \boldsymbol{0}$）使得结果为零向量，则称这组向量是**线性相关**的。对于原始向量 $\boldsymbol{w} = (0, 0, 1)$，由于 $0+0+1 \neq 0$，它不在 $\boldsymbol{u}, \boldsymbol{v}$ 形成的平面上，因此 $\boldsymbol{u}, \boldsymbol{v}, \boldsymbol{w}$ 线性无关，它们的线性组合可以覆盖整个三维空间。
+来源：[{"source": "线性代数1.pdf", "title": "无关与相关"}]
+
+考虑齐次线性方程组 $A\boldsymbol{x} = \mathbf{0}$。对于可逆矩阵 $A$（如上述差分矩阵），唯一的解是零向量 $\boldsymbol{x} = \mathbf{0}$。然而，并非所有矩阵都具备此性质。若存在非零向量 $\boldsymbol{x}$ 使得 $C\boldsymbol{x} = \mathbf{0}$，则矩阵 $C$ 是不可逆的（奇异矩阵）。这通常发生在矩阵的列向量线性相关时，导致系统有无限多解。因此，“若输出为零则输入必为零”这一结论仅适用于可逆矩阵，不适用于所有方阵。
+来源：[{"source": "线性代数1.pdf", "title": "1.3 矩阵"}]
+
+以循环矩阵 $C$ 为例，若其列向量线性相关（例如三个列落在同一平面且相加为零），则 $C$ 不可逆。此时齐次方程 $C\pmb{x} = \pmb{0}$ 拥有非平凡解，且解空间维数大于零，意味着存在无穷多个解。这体现了列向量线性相关性导致矩阵奇异及零空间非平凡的性质。
+来源：[{"source": "线性代数1.pdf", "title": "主要观念的复习"}]
+
+矩阵运算可以与微积分概念建立类比关系。在离散情形下，向量 $\boldsymbol{x}$ 对应函数 $x(t)$，差分矩阵 $A$ 的作用对应于求导操作 $dx/dt = b(t)$，而逆矩阵 $A^{-1}$ 的作用对应于积分操作 $x(t) = \int_{0}^{t} b(\tau) d\tau$。基础定理指出积分是微分的逆运算。具体而言，平方数序列 $0, 1, 4, 9$ 的一阶差分是 $1, 3, 5$；而在连续情形下，$x(t)=t^2$ 的导数是 $2t$。需要注意的是，离散前向差分 $x(t)-x(t-1)$ 对于 $x(t)=t^2$ 得到的是 $2t-1$，而非 $2t$。为了更精确地模拟中心导数，可以使用中心差分形式 $\frac{x(t+1)-x(t-1)}{2}$，对于 $x(t)=t^2$，其结果恰好为 $2t$。
+来源：[{"source": "线性代数1.pdf", "title": "1.3 矩阵"}]
+
+当矩阵 $A$ 是可逆方阵时，线性方程组 $A\pmb{x} = \pmb{b}$ 存在唯一解，该解由公式 $\pmb{x} = A^{-1}\pmb{b}$ 给出。此结论依赖于 $A$ 的可逆性（即行列式非零或满秩）。
+来源：[{"source": "线性代数1.pdf", "title": "主要观念的复习"}]
+
+$4\times4$ 的循环差分矩阵 $C$ 在每一行和每一列都包含 $1$ 和 $-1$，体现了周期性边界条件。方程 $C\boldsymbol{x} = \boldsymbol{0}$ 存在非平凡解，因为循环差分算子的核空间包含常数向量（即 $x_1=x_2=x_3=x_4$）。这意味着 $C$ 的四个列向量线性相关，落在四维空间的一个三维超平面上，因此矩阵 $C$ 是奇异（不可逆）的。相比之下，非循环的中心差分矩阵可能是可逆的。
+来源：[{"source": "线性代数1.pdf", "title": "问题集1.3"}]
+
+考虑中心差分矩阵 $C$。对于 $3 \times 3$ 矩阵 $C = \begin{bmatrix} 0 & 1 & 0 \\ -1 & 0 & 1 \\ 0 & -1 & 0 \end{bmatrix}$，方程 $C \pmb{x} = \pmb{b}$ 仅在满足约束条件 $b_1 + b_3 = 0$ 时有解。此时向量 $\pmb{b}$ 位于三维空间的一个平面内，且 $C$ 的所有列向量均在此平面上，因此 $C$ 是奇异矩阵（不可逆）。然而，当维度增加时情况可能改变。对于 $4 \times 4$ 的中心差分矩阵 $C = \begin{bmatrix} 0 & 1 & 0 & 0 \\ -1 & 0 & 1 & 0 \\ 0 & -1 & 0 & 1 \\ 0 & 0 & -1 & 0 \end{bmatrix}$，该矩阵是可逆的。这是因为第一行和最后一行可以直接确定 $x_2$ 和 $x_3$，进而中间行可确定 $x_1$ 和 $x_4$。但需注意，这种可逆性依赖于维度的奇偶性或特定结构，例如 $5 \times 5$ 的类似矩阵又变为奇异矩阵。
+来源：[{"source": "线性代数1.pdf", "title": "已解范例"}]
+
+余弦法则描述了三角形三边长度与夹角之间的关系，可以通过点积的性质直接推导。考虑两个非零向量 $\boldsymbol{v}$ 和 $\boldsymbol{w}$，它们之间的夹角为 $\theta$。计算差向量 $\boldsymbol{v} - \boldsymbol{w}$ 的长度平方：$$ \|\boldsymbol{v} - \boldsymbol{w}\|^2 = (\boldsymbol{v} - \boldsymbol{w}) \cdot (\boldsymbol{v} - \boldsymbol{w}) $$ 展开该点积得到：$$ \|\boldsymbol{v} - \boldsymbol{w}\|^2 = \boldsymbol{v} \cdot \boldsymbol{v} - 2\boldsymbol{v} \cdot \boldsymbol{w} + \boldsymbol{w} \cdot \boldsymbol{w} = \|\boldsymbol{v}\|^2 - 2\boldsymbol{v} \cdot \boldsymbol{w} + \|\boldsymbol{w}\|^2 $$ 根据点积的定义 $\boldsymbol{v} \cdot \boldsymbol{w} = \|\boldsymbol{v}\| \|\boldsymbol{w}\| \cos \theta$，代入上式即得余弦法则：$$ \|\boldsymbol{v} - \boldsymbol{w}\|^2 = \|\boldsymbol{v}\|^2 - 2 \|\boldsymbol{v}\| \|\boldsymbol{w}\| \cos \theta + \|\boldsymbol{w}\|^2 $$ 在几何上，这对应于以 $\boldsymbol{v}$、$\boldsymbol{w}$ 和 $\boldsymbol{v}-\boldsymbol{w}$ 为边的三角形，其中 $\theta$ 是向量 $\boldsymbol{v}$ 和 $\boldsymbol{w}$ 起点重合时的夹角。
+来源：[{"source": "线性代数1.pdf", "title": "问题集1.2"}]
+
+差分矩阵（Difference Matrix）是一种特殊的矩阵结构，其输出向量的分量表示输入向量相邻元素之间的差。例如，对于三维向量 $\pmb { u } = \begin{bmatrix} 1 \\ -1 \\ 0 \end{bmatrix}$, $\pmb { v } = \begin{bmatrix} 0 \\ 1 \\ -1 \end{bmatrix}$, $\pmb { w } = \begin{bmatrix} 0 \\ 0 \\ 1 \end{bmatrix}$，若构造矩阵 $A$ 以这三个向量为列，则 $A = \begin{bmatrix} 1 & 0 & 0 \\ -1 & 1 & 0 \\ 0 & -1 & 1 \end{bmatrix}$。此时线性组合 $x_{1} \boldsymbol{u} + x_{2} \boldsymbol{v} + x_{3} \boldsymbol{w}$ 可写为矩阵乘法 $A\boldsymbol{x} = \begin{bmatrix} x_1 \\ x_2 - x_1 \\ x_3 - x_2 \end{bmatrix}$。假设边界条件 $x_0=0$，则输出分量满足 $b_1=x_1-x_0$, $b_2=x_2-x_1$, $b_3=x_3-x_2$。例如，若输入 $\pmb { x } = \begin{bmatrix} 1 \\ 4 \\ 9 \end{bmatrix}$（平方数序列），则输出 $\boldsymbol{A}\boldsymbol{x} = \begin{bmatrix} 1-0 \\ 4-1 \\ 9-4 \end{bmatrix} = \begin{bmatrix} 1 \\ 3 \\ 5 \end{bmatrix}$（奇数序列）。
+来源：[{"source": "线性代数1.pdf", "title": "1.3 矩阵"}]
+
+矩阵乘法提供了正向问题（已知输入 $\pmb { x }$ 求输出 $\pmb { b } = A \pmb { x }$）和逆向问题（已知输出 $\pmb { b }$ 求输入 $\pmb { x }$，即求解线性方程组）两种视角。对于下三角形式的差分矩阵 $A = \begin{bmatrix} 1 & 0 & 0 \\ -1 & 1 & 0 \\ 0 & -1 & 1 \end{bmatrix}$，求解 $A { \pmb x } = { \pmb b }$ 等价于求解以下线性方程组： $$ \begin{array} { r l } { x _ { 1 } } & { { } = b _ { 1 } } \\ { - x _ { 1 } + x _ { 2 } } & { { } = b _ { 2 } } \\ { - x _ { 2 } + x _ { 3 } } & { { } = b _ { 3 } } \end{array} $$ 利用前向替换法（Forward Substitution），可以有序求出解： $$ \begin{array} { r l } & { x _ { 1 } = b _ { 1 } } \\ & { x _ { 2 } = b _ { 1 } + b _ { 2 } } \\ & { x _ { 3 } = b _ { 1 } + b _ { 2 } + b _ { 3 } } \end{array} $$ 这表明矩阵的三角结构能够显著简化线性系统的求解过程。
+来源：[{"source": "线性代数1.pdf", "title": "1.3 矩阵"}]
+
+循环差分矩阵 $C$ 是由向量 $\boldsymbol{u}=[1, -1, 0]^T, \boldsymbol{v}=[0, 1, -1]^T, \boldsymbol{w}^*=[-1, 0, 1]^T$ 作为列构成的矩阵，其形式为：$$ C = \begin{bmatrix} 1 & 0 & -1 \\ -1 & 1 & 0 \\ 0 & -1 & 1 \end{bmatrix} $$ 该矩阵不是三角形矩阵，且是不可逆的。判断其不可逆的关键特征在于其列向量之和为零向量（$\boldsymbol{u}+\boldsymbol{v}+\boldsymbol{w}^*=\mathbf{0}$），或者行向量之和为零向量。对于方程 $C\boldsymbol{x} = \boldsymbol{b}$，左侧各分量相加恒等于 0，因为每个变量 $x_i$ 在差分组合中一次为正、一次为负。因此，方程有解的必要条件是右侧向量 $\boldsymbol{b}$ 的分量之和为零，即 $b_1+b_2+b_3=0$。
+来源：[{"source": "线性代数1.pdf", "title": "1.3 矩阵"}]
+
+由于循环差分矩阵 $C$ 的列向量线性相关，其列空间不能覆盖整个三维空间 $\mathbb{R}^3$，而是形成一个由约束条件 $b_1+b_2+b_3=0$ 定义的二维平面。这意味着对于不满足该条件的向量 $\boldsymbol{b}$（例如 $\boldsymbol{b}=(1,3,5)$，其分量和为9），方程 $C\boldsymbol{x}=\boldsymbol{b}$ 无解。反之，对于满足条件的 $\boldsymbol{b}$（例如 $\boldsymbol{b}=\mathbf{0}$），方程有无限多解。这些解的结构类似于不定积分中的常数项，具体表现为任何常数向量 $\boldsymbol{x}=(c,c,c)^T$ 都是齐次方程 $C\boldsymbol{x}=\mathbf{0}$ 的解，因为常数的循环差分为零。通解形式为特解加上任意常数向量。
+来源：[{"source": "线性代数1.pdf", "title": "1.3 矩阵"}]
+
+消元矩阵 $E$ 用于执行高斯消元法中的行变换减法操作。以二维情形为例，设 $E = \begin{bmatrix} 1 & 0 \\ -l & 1 \end{bmatrix}$，作用于向量 $\pmb{x}$ 得到 $\pmb{b} = E\pmb{x}$，即 $b_1 = x_1$ 且 $b_2 = x_2 - l x_1$。其逆矩阵 $E^{-1} = \begin{bmatrix} 1 & 0 \\ l & 1 \end{bmatrix}$ 执行相反的加法操作，使得 $\pmb{x} = E^{-1}\pmb{b}$，即 $x_1 = b_1$ 且 $x_2 = l b_1 + b_2$。这体现了消元矩阵与其逆矩阵在运算上的互逆关系：一个做减法（消元），另一个做加法（回代或还原）。
+来源：[{"source": "线性代数1.pdf", "title": "已解范例"}]
+
+总和矩阵（Summation Matrix）$S = \begin{bmatrix} 1 & 0 & 0 \\ 1 & 1 & 0 \\ 1 & 1 & 1 \end{bmatrix}$ 是可逆的下三角矩阵。求解方程 $S\boldsymbol{y} = \boldsymbol{c}$，即 $\begin{bmatrix} 1 & 0 & 0 \\ 1 & 1 & 0 \\ 1 & 1 & 1 \end{bmatrix} \begin{bmatrix} y_{1} \\ y_{2} \\ y_{3} \end{bmatrix} = \begin{bmatrix} c_{1} \\ c_{2} \\ c_{3} \end{bmatrix}$，可得 $y_1=c_1, y_2=c_2-c_1, y_3=c_3-c_2$。这一过程相当于将累积和序列还原为原始序列。因此，$S$ 的逆矩阵 $A=S^{-1}$ 是一个差分矩阵，使得 $\boldsymbol{y} = A\boldsymbol{c}$。由于 $S$ 可逆，其列向量 $\boldsymbol{s}_1, \boldsymbol{s}_2, \boldsymbol{s}_3$ 是线性无关的。
+来源：[{"source": "线性代数1.pdf", "title": "问题集1.3"}]
+
+前向差分矩阵 $\Delta$ 通常定义为上三角或下三角形式，用于计算相邻元素的差。例如，$3\times3$ 的前向差分矩阵作用于向量 $\boldsymbol{z}$： $$ \Delta \boldsymbol{z} = \begin{bmatrix} -1 & 1 & 0 \\ 0 & -1 & 1 \\ 0 & 0 & -1 \end{bmatrix} \begin{bmatrix} z_{1} \\ z_{2} \\ z_{3} \end{bmatrix} = \begin{bmatrix} z_{2} - z_{1} \\ z_{3} - z_{2} \\ -z_{3} \end{bmatrix} = \boldsymbol{b} $$ 注意此处最后一行对应边界条件。求解 $\boldsymbol{z} = \Delta^{-1}\boldsymbol{b}$ 即为累加过程。在离散微积分中，前向差分 $(t+1)^n - t^n$ 类似于导数，例如 $(t+1)^2 - t^2 = 2t+1$。
+来源：[{"source": "线性代数1.pdf", "title": "问题集1.3"}]

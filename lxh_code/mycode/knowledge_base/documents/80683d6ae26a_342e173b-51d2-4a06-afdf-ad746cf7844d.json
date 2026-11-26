@@ -1,0 +1,46 @@
+{
+  "source": "342e173b-51d2-4a06-afdf-ad746cf7844d.pdf",
+  "chapters": [
+    {
+      "title": "逆矩阵补充讲义",
+      "level": 2,
+      "blocks": [
+        {
+          "type": "text",
+          "page": 1,
+          "content": "1 逆矩阵的定义与性质"
+        },
+        {
+          "type": "text",
+          "page": 1,
+          "content": "设 A 为 n 阶方阵。若存在 n 阶方阵 B，满足 $\\mathsf{AB} = \\mathsf{BA} = \\mathsf{I}$ ，则 A 可逆，B 为 A 的逆矩阵。"
+        },
+        {
+          "type": "text",
+          "page": 1,
+          "content": "逆矩阵记为 A^{-1}。可逆矩阵的逆矩阵唯一。"
+        },
+        {
+          "type": "text",
+          "page": 1,
+          "content": "可逆方阵 A 的行列式不为零；行列式为零时不能使用逆矩阵求解。"
+        },
+        {
+          "type": "text",
+          "page": 1,
+          "content": "补充例题: $A = \\operatorname { d i a g } ( 2 , 5 )$ ，则 $A \\cap \\{-1\\} = \\mathrm{diag}(1/2,1/5)$ 。"
+        },
+        {
+          "type": "text",
+          "page": 1,
+          "content": "验算:diag(2,5) 与 diag(1/2,1/5) 相乘得到单位矩阵 $\\mathrm { I } _ { \\circ }$"
+        },
+        {
+          "type": "text",
+          "page": 1,
+          "content": "本讲义用于知识库更新和参考资料来源核验。"
+        }
+      ]
+    }
+  ]
+}
