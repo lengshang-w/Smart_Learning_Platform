@@ -36,7 +36,7 @@ try{
  await teacherCard.getByRole('button',{name:'复制延期沟通说明',exact:true}).click()
  assert.match(await student.getByLabel('教师沟通说明').inputValue(),/教师日期不可更改/)
  await student.setViewportSize({width:390,height:844})
- await student.waitForFunction(()=>getComputedStyle(document.querySelector('#app-sidebar')).visibility==='hidden')
+ await student.getByRole('navigation', { name: '模块导航' }).getByRole('link').first().waitFor({ state: 'visible' })
  assert.ok(await student.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
  await student.screenshot({path:'../.runtime/qa/goal-adjustment-mobile.png',fullPage:true})
  await mine.getByRole('button',{name:'取消目标',exact:true}).click()

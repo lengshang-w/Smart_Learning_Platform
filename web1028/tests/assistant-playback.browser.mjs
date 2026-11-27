@@ -46,7 +46,7 @@ try {
   await page.goBack()
   await link.waitFor()
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.waitForFunction(() => document.querySelector('.sidebar').getBoundingClientRect().right <= 0)
+  await page.getByRole('navigation', { name: '模块导航' }).getByRole('link').first().waitFor({ state: 'visible' })
   await link.scrollIntoViewIfNeeded()
   assert.equal(await link.isVisible(), true)
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)

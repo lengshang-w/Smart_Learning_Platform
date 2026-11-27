@@ -69,12 +69,13 @@ class QuizTests(unittest.TestCase):
 
     def test_real_bank_connection_and_category_filter(self):
         self.bank()
-        result = self.service.candidates(self.sid, self.teacher, page_size=1)
+        self.assertEqual(self.service.candidates(self.sid, self.teacher)['total'], 0)
+        result = self.service.candidates(self.sid, self.teacher, page_size=1, within_scope=False)
         self.assertEqual(result['total'], 2)
         self.assertEqual(result['items'][0]['questionId'], 'q1')
         self.assertTrue(result['items'][0]['knowledgePoints'])
-        self.assertEqual(self.service.candidates(self.sid, self.teacher, keyword='q2')['items'][0]['questionId'], 'q2')
-        self.assertEqual(self.service.candidates(self.sid, self.teacher, keyword='%')['total'], 0)
+        self.assertEqual(self.service.candidates(self.sid, self.teacher, keyword='q2', within_scope=False)['items'][0]['questionId'], 'q2')
+        self.assertEqual(self.service.candidates(self.sid, self.teacher, keyword='%', within_scope=False)['total'], 0)
 
     def test_create_append_scores_order_and_update_same_quiz(self):
         self.bank()
@@ -144,7 +145,8 @@ class QuizTests(unittest.TestCase):
             self.assertEqual(created.status_code, 201, created.text)
             qid = created.json()['questionId']
             url = f'/api/teacher/sections/{self.sid}/quiz'
-            candidates = client.get(url + '/questions').json()
+            self.assertEqual(client.get(url + '/questions').json()['total'], 0)
+            candidates = client.get(url + '/questions', params={'withinScope': False}).json()
             self.assertEqual(candidates['total'], 1)
             self.assertEqual(candidates['items'][0]['questionId'], qid)
             self.assertEqual(candidates['items'][0]['correctOptionIds'], ['internal-uuid-two'])

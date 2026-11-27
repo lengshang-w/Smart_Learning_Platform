@@ -51,7 +51,7 @@ try {
   assert.equal(await library.getByRole('cell',{name:'参考资料 B',exact:true}).count(),1)
   await shot(page,'document-library-desktop')
   await page.setViewportSize({width:390,height:844})
-  await page.waitForFunction(() => document.querySelector('.sidebar').getBoundingClientRect().right <= 0)
+  await page.getByRole('navigation', { name: '模块导航' }).getByRole('link').first().waitFor({ state: 'visible' })
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth<=innerWidth),true)
   await shot(page,'document-library-mobile')
   await page.setViewportSize({width:1440,height:1000})

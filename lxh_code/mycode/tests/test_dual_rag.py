@@ -18,7 +18,7 @@ from mycode.retrieval import VectorIndex, retrieve_knowledge
 
 class DualRagTests(unittest.TestCase):
     def setUp(self):
-        self.temp = TemporaryDirectory(dir=Path(__file__).resolve().parents[1] / "tmp")
+        self.temp = TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
         self.settings = replace(Settings(), api_key="test", cache_dir=self.root / "cache",

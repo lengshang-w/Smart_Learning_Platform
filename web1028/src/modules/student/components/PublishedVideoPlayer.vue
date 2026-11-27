@@ -2,6 +2,7 @@
 import { onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { createPlaybackController, formatTime } from '../playback/controller.js'
 import { createLearningRecorder } from '../learning/recorder.js'
+import VideoNotes from './VideoNotes.vue'
 import { sessionUser } from '../../../auth/session.js'
 
 const props = defineProps({ target: { type: Object, required: true } })
@@ -77,6 +78,10 @@ const annotations = [ ['knowledgePoints', '知识点'], ['teachingRoles', '教�
         <p v-if="learning.completionNotice" class="player-notice warning" role="status">{{ learning.completionNotice }}</p>
         <p v-if="learning.blocked" class="player-notice warning">{{ learning.blocked }} 条旧会话记录因成员关系变化未入库，已保留在本标签页，不再自动提交。重新加入后请重新打开视频；新会话可正常保存。</p>
         <p class="playback-hint">{{ learning.note }} {{ info.segmentId ? '片段从指定起点播放；完整视频可恢复上次位置。' : '有效观看每15秒保存；暂停或离开时保存位置。' }}完成需主动标记，且有效观看达到片长的 80% 后由服务端核验；标记完成不代表已掌握。待保存记录在本标签页刷新后可重试，关闭标签页可能丢失。</p>
+        <VideoNotes v-if="sessionUser?.role === 'student'"
+          :key="sessionUser.id + ':' + info.videoId" :user-id="sessionUser.id"
+          :video-id="info.videoId" :video-title="info.videoTitle"
+          :position-ms="Math.min(positionMs, info.videoDurationMs)" @seek="playback.seekToPosition" />
       </section>
       <aside class="panel information-panel">
         <span class="eyebrow">视频信息</span><h2>了解这段内容</h2>

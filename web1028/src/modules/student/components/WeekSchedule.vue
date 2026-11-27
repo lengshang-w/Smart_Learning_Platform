@@ -15,7 +15,7 @@ const timecode = ms => {
 <template>
   <section class="panel week-schedule" aria-labelledby="week-schedule-heading">
     <h2 id="week-schedule-heading">阶段排期</h2>
-    <p>每门课按目录推进，同级先安排截止较早的目标；同一截止日期的课程轮流分配时间。所属小节全部视频完成后优先做测验，预计每题 2 分钟。</p>
+    <p>每门课按目录推进。可排视频每连续让位 5 次，优先权加 1，分到时长后重新计数。同级目标优先考虑较早的截止日期。48 小时内截止或已逾期的教师任务、已解锁的测验仍优先。测验预计每题 2 分钟。</p>
     <details v-for="day in schedule.days" :key="day.dayKey" :open="day.dayKey === today">
       <summary>{{ label(day.dayKey) }}{{ day.dayKey === today ? '（今天）' : '' }} · {{ day.items.length }} 项 · {{ minutes(day.items) }} / {{ day.budgetMinutes }} 分钟</summary>
       <ul v-if="day.items.length">
@@ -24,6 +24,7 @@ const timecode = ms => {
           <span>
             {{ item.sectionTitle || item.courseTitle }} · {{ Number(item.plannedMinutes.toFixed(1)) }} 分钟
             <template v-if="item.videoId"> · 视频 {{ timecode(item.plannedStartMs) }}–{{ timecode(item.plannedEndMs) }}</template>
+            <template v-if="item.competitionBonus"> · 已连续让位 {{ item.competitionLosses }} 次，优先权 +{{ item.competitionBonus }}</template>
             <template v-if="item.quizId"> · 测验</template><template v-if="item.weeklyGoal"> · 阶段目标</template>
             <template v-if="item.previewOnly"> · 完成前序内容后开放</template>
           </span>

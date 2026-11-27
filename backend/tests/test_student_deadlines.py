@@ -45,6 +45,30 @@ class StudentDeadlineTests(unittest.TestCase):
             c.execute("UPDATE course_tasks SET due_at=?,revision=2 WHERE task_id='task'",((self.clock+timedelta(days=3)).isoformat(),))
         self.assertEqual(self.path.current('demo-student')['deadlines'][0]['urgency'],'upcoming')
 
+    def test_video_credit_survives_refresh_checked_allocations_and_midnight(self):
+        fixture.use_target_budget(self)
+        with self.db.transaction() as c:
+            c.execute("INSERT INTO student_learning_targets VALUES ('target','demo-student','2026-01-01',100,'now')")
+        for index in range(5):
+            self.task(f'urgent-{index}', 12)
+        plan = self.path.current('demo-student')
+        video_key = plan['videos'][0]['taskKey']
+        self.assertEqual(len(plan['tasks']), 5)
+        self.assertEqual(list(plan['weekSchedule']['competitionEnd'].values()), [5])
+        plan = self.path.current('demo-student', force=True)
+        self.assertEqual(list(plan['weekSchedule']['competitionEnd'].values()), [5])
+        for task in list(plan['tasks']):
+            plan = self.path.current('demo-student', toggle=NS(
+                taskKey=task['taskKey'], checked=True, revision=plan['revision']))
+            self.assertEqual(list(plan['weekSchedule']['competitionEnd'].values()), [5])
+        self.clock += timedelta(days=1)
+        tomorrow = self.path.current('demo-student')
+        video = next(t for t in tomorrow['tasks'] if t.get('videoId'))
+        self.assertNotEqual(video['taskKey'], video_key)
+        self.assertEqual((video['competitionLosses'], video['competitionBonus']), (5, 1))
+        self.assertEqual(tomorrow['weekSchedule']['competitionEnd'], {})
+        self.assertEqual(self.path.current('demo-student')['weekSchedule'], tomorrow['weekSchedule'])
+
     def test_completed_cancelled_and_membership(self):
         self.task('task',1)
         plan=self.path.current('demo-student')

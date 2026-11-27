@@ -190,6 +190,12 @@ def _update_locked(root, settings, builder, embedder, batch_chars, ocr_mode, reb
         print(f"构建新增/变化 PDF：{pdf.name}", file=sys.stderr)
         key = digest({"name": pdf.name, "sha256": record["pdf_sha256"]})
         workspace = out / ".updates" / key
+        # Preserve full content-addressed cache keys in deeply nested Windows checkouts.
+        if os.name == "nt":
+            location = str(workspace)
+            if not location.startswith("\\\\?\\"):
+                workspace = Path("\\\\?\\UNC\\" + location[2:] if location.startswith("\\\\")
+                                 else "\\\\?\\" + location)
         workspace.mkdir(parents=True, exist_ok=True)
         if builder is None:
             paragraphs = build_pdf(pdf, workspace, settings, batch_chars, ocr_mode,

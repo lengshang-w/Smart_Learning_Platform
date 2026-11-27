@@ -12,7 +12,7 @@ onMounted(load)
 
 <template>
   <div class="page-container learning-page" :aria-busy="busy">
-    <div class="page-heading"><div><p class="eyebrow">MY LEARNING</p><h1>继续你的学习</h1><p class="page-description">从上次的位置出发，每一步都留下依据。</p></div><router-link to="/student/player" class="secondary-button">打开视频</router-link></div>
+    <div class="page-heading"><div><p class="eyebrow">MY LEARNING</p><h1>继续你的学习</h1><p class="page-description">从上次的位置出发，每一步都留下依据。</p></div><router-link to="/student/resources" class="secondary-button">查找学习资源</router-link></div>
     <p v-if="error" class="panel error-box" role="alert">{{ error }} <button @click="load">重试</button></p>
     <p v-if="busy" role="status">正在读取学习记录…</p>
     <TodaySchedule />
@@ -25,7 +25,7 @@ onMounted(load)
       </div>
       <section class="panel recent" aria-label="我的课程进度"><h2>我的课程进度</h2><p v-if="!data.courses?.length">尚未加入课程，可先申请加入。</p><div v-for="course in data.courses" :key="course.courseId" class="recent-row"><div><strong>{{ course.name }}</strong><p v-if="course.completion.ready">已完成 {{ course.completedRequiredItems }}/{{ course.requiredItemCount }} 项 · {{ (course.completion.value*100).toFixed(1) }}%</p><p v-else>{{ course.completion.reason }}</p><progress v-if="course.completion.ready" :value="course.completedRequiredItems" :max="course.requiredItemCount" :aria-label="course.name+'完成进度'"></progress></div><router-link class="secondary-button" :to="{path:'/student/course-content',query:{courseId:course.courseId}}">{{ course.courseStatus==='published'?'查看课程':'查看课程状态' }}</router-link></div></section>
       <section class="panel resume-card" v-if="data.learningPosition"><div><p class="eyebrow">LAST POSITION</p><h2>{{ data.learningPosition.title }}</h2><p>上次停在 {{ formatTime(data.learningPosition.positionMs) }} / {{ formatTime(data.learningPosition.videoDurationMs) }}</p><p>{{ data.learningPosition.completed ? '已主动标记完成，仍可回看。' : '播放位置已保存，打开后可继续。' }}</p></div><router-link class="primary-button" :to="location(data.learningPosition)">继续学习</router-link></section>
-      <section v-else class="panel resume-card"><div><h2>还没有学习记录</h2><p>打开教师提供的正式视频，播放后这里会显示继续学习入口。</p></div><router-link class="primary-button" to="/student/player">开始视频学习</router-link></section>
+      <section v-else class="panel resume-card"><div><h2>还没有学习记录</h2><p>打开教师提供的正式视频，播放后这里会显示继续学习入口。</p></div><router-link class="primary-button" to="/student/course-content">查看我的课程</router-link></section>
       <section class="panel recent"><h2>最近学习</h2><p v-if="!data.recent.length">暂无视频记录。</p><div v-for="item in data.recent" :key="item.videoId" class="recent-row"><div><strong>{{ item.title }}</strong><p>{{ formatTime(item.positionMs) }} / {{ formatTime(item.videoDurationMs) }} · {{ item.source === 'course' ? '课程视频' : '独立视频' }} · {{ item.completed ? '已标记完成' : '学习中' }}</p></div><router-link :to="location(item)" class="secondary-button">继续观看</router-link></div></section>
     </template>
   </div>

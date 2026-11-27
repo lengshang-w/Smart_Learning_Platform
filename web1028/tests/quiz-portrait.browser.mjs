@@ -17,7 +17,7 @@ try {
  await page.goto(base+'/#/student/student-twin')
  await page.getByRole('region',{name:'正式测验证据'}).waitFor()
  await page.setViewportSize({width:390,height:844})
- await page.waitForFunction(()=>getComputedStyle(document.querySelector('#app-sidebar')).visibility==='hidden')
+ await page.getByRole('navigation', { name: '模块导航' }).getByRole('link').first().waitFor({ state: 'visible' })
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
  await page.screenshot({path:'../.runtime/qa/quiz-portrait-mobile.png',fullPage:true})
  const teacher=await browser.newContext()

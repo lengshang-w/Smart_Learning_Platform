@@ -237,7 +237,9 @@ class DocumentTests(unittest.TestCase):
         with db.connection() as c:
             self.assertEqual(c.execute('SELECT name FROM courses WHERE course_id=?',(course,)).fetchone()[0],'文档测试')
             self.assertEqual(c.execute('SELECT count(*) FROM documents').fetchone()[0],0)
-            self.assertEqual(c.execute('SELECT count(*) FROM schema_migrations').fetchone()[0],30)
+            self.assertEqual(c.execute('SELECT count(*) FROM student_video_notes').fetchone()[0],0)
+            actual = {row[0] for row in c.execute('SELECT version FROM schema_migrations')}
+            self.assertEqual(actual, {path.stem for path in MIGRATIONS_PATH.glob('*.sql')})
         self.assertIsNotNone(db.last_backup)
 
     def test_pending_target_cancellation_and_unknown_oss_cleanup_are_safe(self):

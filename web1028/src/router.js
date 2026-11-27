@@ -7,7 +7,7 @@ import { assistantViews } from './modules/assistant'
 import { refreshSession } from './auth/session'
 import { routeDecision } from './auth/policy'
 import { installNavigationRecovery } from './navigation'
-const moduleViews = { ...studentViews, ...teachingViews, ...resourceViews, ...assistantViews }
+const moduleViews = { '/admin/tasks': () => import('./modules/admin/ActivityView.vue'), ...studentViews, ...teachingViews, ...resourceViews, ...assistantViews }
 const router = createRouter({
   history: createWebHashHistory(),
   scrollBehavior: () => ({ top: 0 }),

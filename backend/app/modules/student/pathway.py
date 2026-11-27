@@ -190,7 +190,7 @@ class PathwayService:
             if stage_update:
                 save_stage(c, student, stage_update[0], stage_update[1], now)
             inputs, goal_options = self.inputs(c, student, day, now, week, goal_update)
-            fingerprint=digest({'executionVersion':2, **inputs})
+            fingerprint=digest({'executionVersion':3, **inputs})
             execution=PathExecution(c,student,day)
             old=c.execute('SELECT * FROM student_learning_paths WHERE student_id=?',(student,)).fetchone()
             old_tasks=[dict(r) for r in c.execute('SELECT * FROM student_path_tasks WHERE student_id=?',(student,))]
@@ -216,7 +216,7 @@ class PathwayService:
                     c.execute('INSERT OR REPLACE INTO student_task_receipts VALUES (?,?,?,?)',
                         (current['taskId'],student,int(toggle.checked),utc_now()))
                     inputs, goal_options = self.inputs(c, student, day, now, week)
-                    fingerprint=digest({'executionVersion':2, **inputs})
+                    fingerprint=digest({'executionVersion':3, **inputs})
                 content['checkedDay']=day if toggle.checked else None
                 match['content_json']=encode(content)
                 changed=True
@@ -258,10 +258,16 @@ class PathwayService:
                  'deadlineAt': deadline_at(item,item['scheduleDay'])}
                 for item in checked.values()
             ]
+            prior_plan = json.loads(old['content_json']) if old else {}
+            prior_schedule = prior_plan.get('weekSchedule', {})
+            # Replanning replaces today's allocations. Only an earlier saved day's closing
+            # balance can become a new opening balance; speculative future days never accrue credit.
+            balance = 'competitionStart' if prior_plan.get('dayKey') == day else 'competitionEnd'
+            competition_start = prior_schedule.get(balance, {})
             week_schedule = forecast_week(now, max(day, inputs['weeklyGoals']['planEnd']), inputs['budgetMinutes'],
                 checked_tasks, inputs['candidates'], inputs['courseWork'], execution, today_slot,
-                self.prior_course_minutes(c, student, week, day))
-            previous_goals = json.loads(old['content_json']).get('weeklyGoals', {}).get('items', []) if old else []
+                self.prior_course_minutes(c, student, week, day), competition_start)
+            previous_goals = prior_plan.get('weeklyGoals', {}).get('items', [])
             for goal in inputs['weeklyGoals']['items']:
                 prior = next((g for g in previous_goals if (g.get('goalId'), g['courseId'], g.get('source', 'student')) ==
                               (goal.get('goalId'), goal['courseId'], goal['source'])), None)
@@ -273,7 +279,7 @@ class PathwayService:
                 recovery_end = (datetime.fromisoformat(max(day, inputs['weeklyGoals']['planEnd'])).date()+timedelta(days=30)).isoformat()
                 recovery = forecast_week(now, recovery_end, inputs['budgetMinutes'], checked_tasks,
                     inputs['candidates'], inputs['courseWork'], execution, today_slot,
-                    self.prior_course_minutes(c, student, week, day))
+                    self.prior_course_minutes(c, student, week, day), competition_start)
                 extended = deepcopy(inputs['weeklyGoals'])
                 stage_progress(extended, recovery, now)
                 for goal, future in zip(inputs['weeklyGoals']['items'], extended['items']):
@@ -307,7 +313,11 @@ class PathwayService:
             c.execute('DELETE FROM student_path_tasks WHERE student_id=?',(student,))
             c.executemany('INSERT INTO student_path_tasks VALUES (?,?,?,?)',
                           [(student,t['taskKey'],encode(t),int(t['checked'])) for t in tasks])
-            c.execute('INSERT OR REPLACE INTO student_learning_paths VALUES (?,?,?,?,?,?)',
+            c.execute('''INSERT INTO student_learning_paths
+                      (student_id,revision,day_key,week_key,input_hash,content_json) VALUES (?,?,?,?,?,?)
+                      ON CONFLICT(student_id) DO UPDATE SET revision=excluded.revision,
+                      day_key=excluded.day_key, week_key=excluded.week_key,
+                      input_hash=excluded.input_hash, content_json=excluded.content_json''',
                       (student,result['revision'],day,week,fingerprint,encode(result)))
             c.execute('INSERT INTO student_path_history VALUES (?,?,?)',(student,result['revision'],encode(result)))
             if preview:
@@ -319,6 +329,25 @@ class PathwayService:
                 c.rollback()  # Roll back goal, history and plan together; preview has no durable side effects.
 
         return {**execution.present(result), 'weeklyGoalOptions': goal_options}
+
+    def history(self, student, before):
+        page_size = 10
+        query = 'SELECT revision,content_json FROM student_path_history WHERE student_id=?'
+        params = [student]
+        if before is not None:
+            query += ' AND revision<?'
+            params.append(before)
+        with self.db.connection() as connection:
+            rows = connection.execute(query + ' ORDER BY revision DESC LIMIT ?',
+                                      (*params, page_size + 1)).fetchall()
+        items = []
+        for revision, content in rows[:page_size]:
+            plan = json.loads(content)
+            tasks = [{key: task.get(key) for key in ('taskKey', 'title', 'courseTitle', 'scheduleDay', 'checked')}
+                     for task in plan.get('tasks', [])]
+            items.append(dict(revision=revision, dayKey=plan.get('dayKey'), generatedAt=plan.get('generatedAt'),
+                              budgetMinutes=plan.get('budgetMinutes'), tasks=tasks))
+        return dict(items=items, nextBefore=items[-1]['revision'] if len(rows) > page_size else None)
 
     @staticmethod
     def prior_course_minutes(connection, student, week, today):

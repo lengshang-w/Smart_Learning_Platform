@@ -103,7 +103,15 @@ def audit(path):
                     ) AS priority FROM video_results
                 ) ranked USING (result_id) WHERE ranked.priority = 1
             """)]
+        # Migration 0027 stores the immutable input once, on the owning task.
+        tasks = {r['task_id']: r for r in raw.get('analysis_tasks', [])}
+        for call in raw.get('model_calls', []):
+            if 'request_snapshot_json' not in call:
+                call['request_snapshot_json'] = tasks[call['task_id']]['input_snapshot_json']
+            call['request_snapshot_json'] = json.loads(call['request_snapshot_json'])
         for row in raw.get('videos', []):
+            if row.get('pending_section_id') is None:
+                row.pop('pending_section_id', None)
             row.pop('category_id', None)
             if row.get('original_filename') is None:
                 row.pop('original_filename', None)
