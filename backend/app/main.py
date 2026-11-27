@@ -1,5 +1,6 @@
 from contextlib import asynccontextmanager
 import re
+from pathlib import Path
 import sqlite3
 import os
 
@@ -14,6 +15,7 @@ from .core.config import Settings
 from .core.database import Database
 from .core.config import REPOSITORY_ROOT
 from .core.auth import AuthService
+from .admin_routes import router as admin_router
 from .auth_routes import router as auth_router
 from .modules.resources.router import router as resource_router, playback_router
 from .modules.resources.question_router import router as question_router
@@ -49,7 +51,10 @@ def create_app(settings: Settings | None = None, resource_store=None, analysis_c
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         load_dotenv(REPOSITORY_ROOT / 'backend' / '.env', override=False)
-        database = Database(settings or Settings.from_environment())
+        runtime_settings = settings or Settings.from_environment()
+        if not (Path.home() / '.mineru').is_dir():
+            os.environ.setdefault('MINERU_HOME', str(runtime_settings.repository_root / '.runtime' / 'mineru'))
+        database = Database(runtime_settings)
         database.initialize()
         app.state.database = database
         app.state.auth_service = AuthService(database, secure=os.getenv('AUTH_SECURE_COOKIE', 'false').lower() == 'true')
@@ -87,6 +92,7 @@ def create_app(settings: Settings | None = None, resource_store=None, analysis_c
 
     app = FastAPI(title="Smart Learning Platform", lifespan=lifespan)
     app.add_middleware(UploadLimitMiddleware)
+    app.include_router(admin_router)
     app.include_router(auth_router)
     app.include_router(resource_router)
     app.include_router(document_router)

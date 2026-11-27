@@ -5,7 +5,6 @@ import { teachingRequest } from '../api.js'
 import AppIcon from '../../../components/AppIcon.vue'
 import CourseMembers from '../components/CourseMembers.vue'
 import CourseStageGoals from '../components/CourseStageGoals.vue'
-import JoinRequests from '../components/JoinRequests.vue'
 import VideoResourcePicker from '../../resources/components/VideoResourcePicker.vue'
 import SectionDocuments from '../../resources/components/SectionDocuments.vue'
 
@@ -38,7 +37,6 @@ const newChapterTitle = ref(''), newSectionTitle = ref(''), sectionChapterId = r
 const showNewChapter = ref(false), showNewSection = ref(false)
 
 // roster tab
-const rosterKey = ref(0)
 
 const selectedSection = computed(() => {
   if (!tree.value || !sectionId.value) return null
@@ -311,8 +309,7 @@ onMounted(async () => {
       <!-- 班级与学生 -->
       <section v-else-if="tab === '阶段目标'" class="panel form-panel"><CourseStageGoals :key="courseId" :course-id="courseId" :chapters="tree.chapters" /></section>
       <section v-else-if="tab === '班级与学生'" class="panel form-panel">
-        <CourseMembers :key="rosterKey" :course-id="courseId" />
-        <JoinRequests :course-id="courseId" @changed="rosterKey++" />
+        <CourseMembers :key="courseId" :course-id="courseId" />
       </section>
     </template>
 

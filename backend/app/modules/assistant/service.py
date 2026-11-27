@@ -19,6 +19,7 @@ def load_assistant():
     embedder = embedding.QwenEmbedder(settings)
     vectors = embedding.resource_vectors(resources, embedder, settings)
     knowledge = knowledge_module.load_knowledge(settings.knowledge_path)
+    knowledge_module.attach_pdf_pages(knowledge, settings.knowledge_path.with_name('parsed.json'))
     knowledge_vectors = knowledge_module.prepare_knowledge(knowledge, embedder, settings)
     return import_module(f'{package}.assistant').LearningAssistant(
         resources, vectors, embedder, client, settings, knowledge, knowledge_vectors)

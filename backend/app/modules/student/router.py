@@ -8,6 +8,8 @@ from .enrollment import EnrollmentService
 from .quizzes import StudentQuizService
 from .inquiry import InquiryInput, catalog as inquiry_catalog, submit as inquiry_submit
 from .stage_goals import StageGoalInput
+from .resource_catalog import catalog as resource_catalog
+from .video_notes import NoteInput, list_notes, save_note
 from .quiz_time import ActivityInput, record as record_quiz_activity
 
 
@@ -55,6 +57,30 @@ def enrollment(request):
 router = APIRouter(tags=['student-learning'])
 student = require_roles('student')
 teacher = require_roles('teacher')
+
+
+@router.get('/api/student/resources')
+def student_resources(request: Request, user=Depends(student),
+                      kind: Literal['video', 'segment'] = 'segment',
+                      mode: Literal['all', 'recommended'] = 'all',
+                      keyword: str = Query('', max_length=200),
+                      point: str = Query('', max_length=256),
+                      maxMinutes: int | None = Query(None, ge=1, le=60),
+                      page: int = Query(1, ge=1, le=100000),
+                      pageSize: int = Query(12, ge=1, le=48)):
+    return resource_catalog(request.app.state.database, request.app.state.publication_service, user['id'],
+                            kind=kind, mode=mode, keyword=keyword, point=point, max_minutes=maxMinutes,
+                            page=page, page_size=pageSize)
+
+
+@router.get('/api/student/videos/{video_id}/notes')
+def video_notes(video_id: str, request: Request, user=Depends(student)):
+    return list_notes(request.app.state.database, user['id'], video_id)
+
+
+@router.post('/api/student/videos/{video_id}/notes', status_code=201)
+def create_video_note(video_id: str, data: NoteInput, request: Request, user=Depends(student)):
+    return save_note(request.app.state.database, user['id'], video_id, data)
 
 
 @router.get('/api/student/inquiry-tasks')
@@ -120,6 +146,11 @@ class WeeklyGoalInput(BaseModel):
 @router.get('/api/student/learning-path')
 def learning_path(request: Request, user=Depends(student)):
     return request.app.state.pathway_service.current(user['id'])
+
+
+@router.get('/api/student/learning-path/history')
+def path_history(request: Request, user=Depends(student), before: int | None = Query(None, ge=1)):
+    return request.app.state.pathway_service.history(user['id'], before)
 
 
 @router.post('/api/student/learning-path/refresh')

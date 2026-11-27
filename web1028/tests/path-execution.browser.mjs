@@ -59,7 +59,7 @@ try {
   await page.reload(); await schedule.locator('article.checked').waitFor()
   await page.screenshot({ path: '../.runtime/qa/today-schedule-desktop.png', fullPage: true })
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.waitForFunction(() => getComputedStyle(document.querySelector('#app-sidebar')).visibility === 'hidden')
+  await page.getByRole('navigation', { name: '模块导航' }).getByRole('link').first().waitFor({ state: 'visible' })
   assert.ok(await schedule.evaluate(el => getComputedStyle(el).display !== 'none' && el.getBoundingClientRect().width > 0))
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   await page.screenshot({ path: '../.runtime/qa/today-schedule-mobile.png', fullPage: true })

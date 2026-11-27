@@ -1,11 +1,13 @@
 """Budgeted forecast through the latest goal deadline, in Beijing time."""
 from collections import deque
 from datetime import date, datetime, time, timedelta
+import json
 from math import ceil
 
 from .portrait_rules import TZ
 
 MINUTES_EPSILON = 0.00001
+LOSSES_PER_BONUS = 5
 
 
 def day_end(day):
@@ -69,6 +71,11 @@ def work_entry(item, execution, available=True):
     return {'item': item, 'left': left, 'position': position, 'available': available}
 
 
+def video_key(item):
+    # The daily taskKey changes at midnight. The same video in two sections competes separately.
+    return json.dumps([item['courseId'], item.get('sectionId'), item['videoId']], ensure_ascii=False)
+
+
 def plan_day(start, budget, saved, independent, queues, assigned, today_slot, handled):
     day = start.date().isoformat()
     first = {queue[0]['item'].get('taskKey') for queue in queues.values() if queue}
@@ -93,7 +100,11 @@ def plan_day(start, budget, saved, independent, queues, assigned, today_slot, ha
                     and work['item']['courseId'] == course)
                 days_left = (date.fromisoformat(item['goalDueDate']) - start.date()).days + 1
                 slack = days_left * budget - goal_left
-            return (*rank(item, start), item.get('goalDueDate') or '9999-12-31',
+            tier, due, weakness = rank(item, start)
+            bonus = entry.get('losses', 0) // LOSSES_PER_BONUS
+            # Protected tasks keep their own band even when video credit grows unbounded.
+            return (tier >= 0, tier - bonus if tier >= 0 else tier, due, weakness,
+                    item.get('goalDueDate') or '9999-12-31',
                     round(assigned.get(course, 0), 6) if item.get('courseSequence', item.get('weeklyGoal')) else 0,
                     slack,
                     course if item.get('courseSequence', item.get('weeklyGoal')) else '')
@@ -120,7 +131,22 @@ def plan_day(start, budget, saved, independent, queues, assigned, today_slot, ha
 
         minutes = slot['plannedMinutes']
         stop = slot['plannedEndMs']
-        items.append({**item, **slot, 'deadlineAt': deadline_at(item, day),
+        credit = {}
+        waiters = []
+        for contender in eligible:
+            if not contender['item'].get('videoId'):
+                continue
+            losses = contender.get('losses', 0)
+            if contender is entry:
+                credit = {'competitionLosses': losses, 'competitionBonus': losses // LOSSES_PER_BONUS}
+                contender['losses'] = 0
+            else:
+                contender['losses'] = losses + 1
+                if today_slot is not None:
+                    waiters.append(video_key(contender['item']))
+        if waiters:
+            credit['competitionWaiters'] = waiters
+        items.append({**item, **slot, **credit, 'deadlineAt': deadline_at(item, day),
                       'overdue': is_overdue(item, start), 'checked': False, 'previewOnly': bool(preview)})
         if stop is None:
             entry['left'] -= minutes
@@ -139,7 +165,8 @@ def plan_day(start, budget, saved, independent, queues, assigned, today_slot, ha
     return {'dayKey': day, 'budgetMinutes': budget, 'items': items}
 
 
-def forecast_week(now, week_end, budget, checked_tasks, candidates, course_work, execution, today_slot, assigned):
+def forecast_week(now, week_end, budget, checked_tasks, candidates, course_work, execution, today_slot, assigned,
+                  competition_start=None):
     today = now.date()
     saved = [item for item in checked_tasks if item['scheduleDay'] == today.isoformat()]
     for item in saved:
@@ -158,7 +185,23 @@ def forecast_week(now, week_end, budget, checked_tasks, candidates, course_work,
             queues[course].append(work_entry(candidate or {**item, 'courseSequence': True}, execution,
                                              available=candidate is not None))
 
+    videos = {video_key(entry['item']): entry for entry in independent + [
+        work for queue in queues.values() for work in queue]
+        if entry['available'] and entry['item'].get('videoId')}
+    opening = {key: count for key, count in (competition_start or {}).items() if key in videos}
+    for key, count in opening.items():
+        videos[key]['losses'] = count
+    # Checked allocations still consume today's budget. Restore their recorded contests
+    # once when rebuilding the day, even though these winners won't enter the loop again.
+    for item in saved:
+        for key in item.get('competitionWaiters', ()):
+            if key in videos:
+                videos[key]['losses'] = videos[key].get('losses', 0) + 1
+    for item in saved:
+        if item.get('videoId') and video_key(item) in videos:
+            videos[video_key(item)]['losses'] = 0
     days = [plan_day(now, budget, saved, independent, queues, assigned, today_slot, handled)]
+    closing = {key: entry['losses'] for key, entry in videos.items() if entry.get('losses')}
     current = today + timedelta(days=1)
     end = date.fromisoformat(week_end)
     while current <= end:
@@ -172,7 +215,7 @@ def forecast_week(now, week_end, budget, checked_tasks, candidates, course_work,
             if not entry['available']:
                 reason = '测验尚未配置题目' if entry['item'].get('quizId') else '视频暂不可用或前置条件未满足'
             work.append((entry, reason))
-    return {'days': days, 'unscheduled': [
+    return {'days': days, 'competitionStart': opening, 'competitionEnd': closing, 'unscheduled': [
         {'title': entry['item']['title'], 'courseTitle': entry['item']['courseTitle'],
          'courseId': entry['item']['courseId'], 'goalId': entry['item'].get('goalId'),
          'goalRefs': entry['item'].get('goalRefs', []),

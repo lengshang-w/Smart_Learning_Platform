@@ -6,6 +6,7 @@ import { playbackLocation } from '../playback/api.js'
 import TaskExecution from '../components/TaskExecution.vue'
 import DeadlineReminders from '../components/DeadlineReminders.vue'
 import WeeklyLearningGoals from '../components/WeeklyLearningGoals.vue'
+import PathHistory from '../components/PathHistory.vue'
 import WeekSchedule from '../components/WeekSchedule.vue'
 const plan=ref(null), busy=ref(false), error=ref('')
 const router = useRouter(), quizRequestKeys = new Map()
@@ -97,6 +98,7 @@ onBeforeUnmount(()=>{alive=false;clearInterval(timer);document.removeEventListen
       </section><aside class="panel"><h2>课程推荐</h2><p class="hint">优先展示已加入且已发布、能够直接学习的课程。</p><p v-if="!plan.courses.length">还没有可学习的课程。</p><article v-for="course in plan.courses" :key="course.courseId"><h3>{{course.title}}</h3><p>{{course.reason}}</p><router-link :to="{path:'/student/course-content',query:{courseId:course.courseId}}">查看课程 →</router-link></article><router-link to="/student/course-content">查找与加入课程 →</router-link></aside></div>
       <section class="panel videos"><h2>知识点与视频推荐</h2><p class="hint">优先复习测验薄弱点，其次安排阶段目标的视频，后续内容按课程目录顺序推进；不以知识点前置条件封锁学习。</p><p v-if="!plan.videos.length">暂无可推荐视频。</p><div class="video-grid"><article v-for="item in plan.videos" :key="item.taskKey"><h3>{{item.title}}</h3><p>{{item.courseTitle}} · 视频约 {{item.durationMinutes}} 分钟</p><p>{{item.points.map(p=>p.name).join(' / ') || '正式知识点标识尚未提供'}}</p><p>{{item.reason}}</p><router-link :to="location(item)">观看视频 →</router-link></article></div></section>
     </template><p v-else-if="busy" role="status">正在读取你的学习安排…</p>
+    <PathHistory />
   </div>
 </template>
 <style scoped>

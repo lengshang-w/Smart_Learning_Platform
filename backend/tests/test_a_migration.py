@@ -54,6 +54,8 @@ class AMigrationTests(unittest.TestCase):
         with fixture.connection() as source, self.db.transaction() as target:
             task_row = dict(source.execute('SELECT * FROM video_analysis_tasks').fetchone())
             call_row = dict(source.execute('SELECT * FROM model_calls').fetchone())
+            # Before migration 0027 each model call stored its task input snapshot.
+            call_row['request_snapshot_json'] = task_row['input_snapshot_json']
             result_row = dict(source.execute('SELECT * FROM video_understandings').fetchone())
             result_row['task_id'] = result_row.pop('source_task_id')
             publication = {key: value for key, value in result_row.items() if key.startswith('published_')}

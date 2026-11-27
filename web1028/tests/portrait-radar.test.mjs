@@ -11,9 +11,10 @@ test('missing scores neither become zero nor make a closed area', () => {
   assert.match(partial, /data-score="engagement"/)
   assert.equal((partial.match(/data-score=/g) || []).length, 1)
 })
-test('only five valid scores make a closed polygon', () => {
+test('five measured scores make a solid polygon', () => {
   const metrics = AXES.map((axis, i) => ({ ...axis, ready: true, value: i * 25 }))
-  assert.match(buildRadarSvg(metrics), /data-radar-area/)
+  assert.match(buildRadarSvg(metrics), /data-radar-area="true"[^>]*fill-opacity="\.30"/)
+  assert.doesNotMatch(buildRadarSvg(metrics), /stroke-dasharray/)
   metrics[0].value = null
   assert.doesNotMatch(buildRadarSvg(metrics), /data-radar-area/)
   for (const invalid of [NaN, Infinity, -1, 101, '50']) {
@@ -31,8 +32,11 @@ test('explicit defaults are visible and remain separate from measured scores', (
   assert.equal(data.filter(axis => axis.value === 50).length, 5)
   const svg = buildRadarSvg(metrics)
   assert.equal((svg.match(/data-score=/g) || []).length, 5)
-  assert.match(svg, /默认值/)
-  assert.doesNotMatch(svg, /data-radar-area/)
+  assert.match(svg, /data-radar-area="true"[^>]*fill-opacity="\.23"[^>]*stroke-dasharray="7 5"/)
+  assert.match(svg, /aria-label="[^"]*知识掌握：50\.0，默认值·证据不足/)
   metrics[0] = { ...metrics[0], ready: true, value: 0, isDefault: false }
   assert.equal(radarData(metrics)[0].value, 0)
+  assert.match(buildRadarSvg(metrics), /data-radar-area="true" points="360\.00,286\.00 /)
+  metrics[1].displayValue = null
+  assert.doesNotMatch(buildRadarSvg(metrics), /data-radar-area/)
 })

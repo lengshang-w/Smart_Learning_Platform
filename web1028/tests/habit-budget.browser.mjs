@@ -20,7 +20,7 @@ try {
  await page.getByRole('button',{name:'手动刷新路径',exact:true}).waitFor()
  assert.equal((await (await page.request.get(base+'/api/student/learning-path')).json()).budgetMinutes,1)
  await page.setViewportSize({width:390,height:844})
- await page.waitForFunction(()=>getComputedStyle(document.querySelector('#app-sidebar')).visibility==='hidden')
+ await page.getByRole('navigation', { name: '模块导航' }).getByRole('link').first().waitFor({ state: 'visible' })
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
  await page.screenshot({path:'../.runtime/qa/habit-budget-mobile.png',fullPage:true})
  await page.goto(base+'/#/student/home')

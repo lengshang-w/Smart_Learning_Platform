@@ -21,6 +21,25 @@ def load_knowledge(path):
     return items
 
 
+def attach_pdf_pages(items, parsed_path):
+    """Add a physical PDF page only when the cited chapter identifies exactly one page."""
+    if not parsed_path.is_file():
+        return
+    parsed = json.loads(parsed_path.read_text(encoding="utf-8-sig"))
+    locations = {}
+    for document in parsed.get("documents", [parsed]):
+        for chapter in document.get("chapters", []):
+            pages = locations.setdefault((document.get("source"), chapter.get("title")), set())
+            pages.update(block.get("page") for block in chapter.get("blocks", []))
+    for item in items:
+        for source in item["sources"]:
+            pages = locations.get((source["source"], source["title"]), set())
+            if len(pages) == 1:
+                page = next(iter(pages))
+                if type(page) is int and page > 0:
+                    source["pdf_page"] = page
+
+
 def prepare_knowledge(items, embedder, settings, rebuild=False):
     """同名知识点只编码一次，再映射回各知识段，保持现有检索接口。"""
     texts = []

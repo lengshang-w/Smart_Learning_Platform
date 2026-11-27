@@ -114,7 +114,9 @@ class LearningAssistant:
                 sources = evidence[key].get("sources", [])
                 if sources:
                     references.append(f"[{key}] " + "；".join(
-                        f"{source.get('filename', source['source'])} / {source['title']}" for source in sources))
+                        f"{source.get('filename', source['source'])} / {source['title']}"
+                        + (f"（PDF 第 {source['pdf_page']} 页）" if 'pdf_page' in source else '')
+                        for source in sources))
             if references:
                 answer = answer.rstrip() + "\n\n参考资料：\n" + "\n".join(references)
         sources = {item["segment_id"]: item for item in candidates}

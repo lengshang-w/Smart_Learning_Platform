@@ -19,6 +19,10 @@ export function playbackTarget(query) {
   const videoId = scalar(query.videoId, '视频编号'), segmentId = scalar(query.segmentId, '片段编号')
   if (videoId && segmentId) throw new PlaybackError('请只提供视频编号或片段编号中的一个。')
   if (query.startMs != null || query.endMs != null) throw new PlaybackError('播放范围由正式资源确定；打开片段请使用片段编号。')
+  if (query.atMs != null && (!videoId || typeof query.atMs !== 'string' ||
+    !/^\d+$/.test(query.atMs) || !Number.isSafeInteger(Number(query.atMs)))) {
+    throw new PlaybackError('笔记定位需要完整视频及有效的毫秒时间。')
+  }
   if (!videoId && !segmentId) return null
   return segmentId ? { kind: 'segments', id: segmentId } : { kind: 'videos', id: videoId }
 }

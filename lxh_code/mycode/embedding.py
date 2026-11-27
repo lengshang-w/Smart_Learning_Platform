@@ -24,7 +24,16 @@ def download_model(settings, force=False):
     model_dir = Path(settings.model_dir)
     marker = model_dir / "download_complete.json"
     identity = {"model_id": settings.model_id, "revision": settings.model_revision}
-    if not force and marker.exists():
+    weights = model_dir / "model.safetensors"
+    complete_weights = False
+    if weights.is_file():
+        from safetensors import safe_open, SafetensorError
+        try:
+            with safe_open(str(weights), framework="numpy") as tensors:
+                complete_weights = bool(tensors.keys())
+        except (OSError, SafetensorError):
+            pass
+    if not force and marker.exists() and complete_weights:
         try:
             if json.loads(marker.read_text(encoding="utf-8")) == identity:
                 return model_dir
@@ -35,7 +44,7 @@ def download_model(settings, force=False):
         repo_id=settings.model_id, revision=settings.model_revision, local_dir=str(model_dir),
         cache_dir=str(hub_cache / "hub"),
         allow_patterns=["*.json", "*.safetensors", "*.txt", "*.model", "merges.txt", "vocab.json"],
-        force_download=force,
+        force_download=force or (weights.exists() and not complete_weights),
     )
     marker.write_text(json.dumps(identity), encoding="utf-8")
     return model_dir

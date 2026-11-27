@@ -143,6 +143,52 @@ class PlaybackTests(unittest.TestCase):
             self.assertEqual(client.get('/api/videos/demo-video-001/playback').status_code, 401)
         self.assertEqual(self.store.signs, 1)
 
+    def test_student_resource_catalog_filters_verified_segments_without_signing(self):
+        with TestClient(self.app()) as client:
+            catalog = '/api/student/resources'
+            self.assertEqual(client.get(catalog).status_code, 401)
+            self.login(client, 'student')
+            published = self.publication.read_published(self.result_id)['segments']
+            found = client.get(catalog, params={'pageSize': 1}).json()
+            self.assertEqual(found['total'], len(published))
+            self.assertEqual(found['items'][0]['segmentId'], self.segment_id)
+            self.assertNotIn('playUrl', found['items'][0])
+            self.assertEqual(client.get(catalog, params={'keyword': 'no such resource'}).json()['items'], [])
+            point = published[0]['knowledge_points'][0]
+            filtered = client.get(catalog, params={'point': point, 'maxMinutes': 1}).json()['items']
+            self.assertTrue(filtered)
+            self.assertTrue(all(point in item['knowledgePoints'] and item['durationMs'] <= 60000 for item in filtered))
+            self.assertEqual(client.get(catalog, params={'mode': 'recommended'}).json()['items'], [])
+            _, path = self.publication.paths(self.result_id)
+            path.write_text('{}', encoding='utf-8')
+            corrupt = client.get(catalog).json()
+            self.assertEqual((corrupt['total'], corrupt['unavailableCount']), (0, 1))
+            self.login(client, 'teacher')
+            self.assertEqual(client.get(catalog).status_code, 403)
+        self.assertEqual(self.store.signs, 0)
+
+    def test_video_note_idempotency_bounds_and_ownership(self):
+        path = '/api/student/videos/demo-video-001/notes'
+        note = {'noteId': 'note-retry', 'positionMs': 1250, 'content': '复查这一步的推导'}
+        with TestClient(self.app()) as client:
+            self.login(client, 'student')
+            first = client.post(path, json=note)
+            self.assertEqual(first.status_code, 201, first.text)
+            self.assertEqual(client.post(path, json=note).json(), first.json())
+            self.assertEqual(client.get(path).json()['items'], [first.json()])
+            self.assertEqual(client.post(path, json={**note, 'content': 'changed'}).status_code, 409)
+            self.assertEqual(client.post(path, json={**note, 'noteId': 'outside',
+                                                     'positionMs': 999999999}).status_code, 422)
+            self.assertEqual(client.post(path, json={**note, 'noteId': 'blank', 'content': ' '}).status_code, 422)
+            self.assertEqual(client.post('/api/student/videos/unavailable/notes', json=note).status_code, 409)
+            self.assertEqual(client.post('/api/student/videos/unavailable/notes',
+                                         json={**note, 'noteId': 'new'}).status_code, 404)
+            from backend.app.modules.student.video_notes import list_notes
+            self.assertEqual(list_notes(self.db, 'other-student', 'demo-video-001')['items'], [])
+            self.login(client, 'teacher')
+            self.assertEqual(client.get(path).status_code, 403)
+        self.assertEqual(self.store.signs, 0)
+
     def test_only_one_identifier_is_accepted_by_service(self):
         for arguments in ({}, {'video_id': 'demo-video-001', 'segment_id': self.segment_id}):
             with self.assertRaises(UploadError): self.service.get(**arguments)

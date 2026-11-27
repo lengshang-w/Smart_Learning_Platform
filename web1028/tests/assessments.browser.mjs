@@ -26,7 +26,7 @@ try {
  assert.equal(await page.locator('.tasks article.checked').count(),1)
  await page.reload();await page.locator('.tasks article.checked').waitFor()
  await page.setViewportSize({width:390,height:844})
- await page.waitForFunction(()=>getComputedStyle(document.querySelector('#app-sidebar')).visibility==='hidden')
+ await page.getByRole('navigation', { name: '模块导航' }).getByRole('link').first().waitFor({ state: 'visible' })
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)
  await page.screenshot({path:'../.runtime/assessment-mobile.png',fullPage:true})
  assert.deepEqual(errors,[])

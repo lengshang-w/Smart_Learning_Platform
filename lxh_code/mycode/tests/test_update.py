@@ -1,7 +1,8 @@
 from dataclasses import replace
 from pathlib import Path
+import os
 import shutil
-from tempfile import TemporaryDirectory
+from tempfile import TemporaryDirectory, gettempdir
 import unittest
 from unittest.mock import Mock, patch
 
@@ -22,9 +23,12 @@ def paragraph(source, content="向量相加。", point="向量加法"):
 
 class UpdateTests(unittest.TestCase):
     def setUp(self):
-        temporary_root = Path(__file__).resolve().parents[1] / 'tmp'
-        temporary_root.mkdir(exist_ok=True)
-        self.temp = TemporaryDirectory(dir=temporary_root)
+        tmp_root = Path(gettempdir()).resolve()
+        if os.name == "nt" and not str(tmp_root).startswith("\\\\?\\"):
+            # A cache entry nests two SHA-256 names beneath the temporary root.
+            raw = str(tmp_root)
+            tmp_root = Path("\\\\?\\UNC\\" + raw[2:] if raw.startswith("\\\\") else "\\\\?\\" + raw)
+        self.temp = TemporaryDirectory(dir=tmp_root)
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
         self.settings = replace(Settings(), api_key="test", knowledge_path=self.root / "knowledge_base" / "knowledge.txt",

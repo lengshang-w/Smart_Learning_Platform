@@ -42,7 +42,8 @@ export function createPlaybackController({ getVideo, request = fetchPlayback, ob
       if (!preserve) resumeMs = await prepare(result, context)
       if (disposed || current !== sequence) return
       info.value = result
-      positionMs.value = Math.min(resumeMs ?? result.startMs, result.videoDurationMs)
+      const requestedMs = !preserve && typeof context.atMs === 'string' ? Number(context.atMs) : resumeMs
+      positionMs.value = Math.min(requestedMs ?? result.startMs, result.videoDurationMs)
       pendingSeekMs.value = positionMs.value
       mediaKey.value += 1
       clock.value = now()
@@ -58,7 +59,7 @@ export function createPlaybackController({ getVideo, request = fetchPlayback, ob
     ++sequence; active?.abort(); getVideo()?.pause()
     target = null; canRetry.value = false; info.value = null; error.value = ''; errorStatus.value = 0; mediaError.value = ''; notice.value = ''
     resumeMs = null; pendingSeekMs.value = null; positionMs.value = 0; continuing.value = false; loading.value = false
-    context = Object.fromEntries(['source', 'courseId', 'chapterId', 'sectionId'].filter(key => typeof query[key] === 'string').map(key => [key, query[key]]))
+    context = Object.fromEntries(['source', 'courseId', 'chapterId', 'sectionId', 'atMs'].filter(key => typeof query[key] === 'string').map(key => [key, query[key]]))
     if (!context.chapterId && typeof query.weekId === 'string') context.chapterId = query.weekId
     try { target = playbackTarget(query) } catch (failure) { error.value = failure.message; return }
     if (target) { canRetry.value = true; await load(false) }
@@ -85,7 +86,11 @@ export function createPlaybackController({ getVideo, request = fetchPlayback, ob
   function seekToSegment(segmentId) {
     const segment = info.value?.segments?.find(item => item.segmentId === segmentId)
     if (!segment) return
-    pendingSeekMs.value = segment.startMs
+    seekToPosition(segment.startMs)
+  }
+  function seekToPosition(value) {
+    if (!info.value || !Number.isSafeInteger(value) || value < 0 || value > info.value.videoDurationMs) return
+    pendingSeekMs.value = value
     seekWhenReady()
   }
   async function continueVideo() {
@@ -101,6 +106,6 @@ export function createPlaybackController({ getVideo, request = fetchPlayback, ob
   }
   function dispose() { disposed = true; ++sequence; active?.abort(); getVideo()?.pause() }
   return { info, loading, error, errorStatus, mediaError, notice, positionMs, pendingSeekMs, mediaKey, expired, clipEnded, canRetry,
-    open, refresh, seekWhenReady, seekToSegment, toStart, continueVideo, notify, onMediaError, dispose,
+    open, refresh, seekWhenReady, seekToSegment, seekToPosition, toStart, continueVideo, notify, onMediaError, dispose,
     updateClock: () => { clock.value = now() } }
 }

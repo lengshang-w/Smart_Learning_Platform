@@ -23,7 +23,7 @@ try{
  assert.equal(await reminders.locator('article').count(),2)
  await page.reload();await reminders.getByText('本人标记已处理（1）',{exact:true}).waitFor()
  await page.setViewportSize({width:390,height:844})
- await page.waitForFunction(()=>getComputedStyle(document.querySelector('#app-sidebar')).visibility==='hidden')
+ await page.getByRole('navigation', { name: '模块导航' }).getByRole('link').first().waitFor({ state: 'visible' })
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
  await page.screenshot({path:'../.runtime/qa/deadline-mobile.png',fullPage:true})
  await page.goto(base+'/#/student/home')

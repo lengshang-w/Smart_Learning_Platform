@@ -95,6 +95,34 @@ class StageGoalTests(unittest.TestCase):
         progress({'items': [goal]}, {'days': [], 'unscheduled': []}, self.clock)
         self.assertEqual(goal['status'], 'blocked')
 
+    def test_waiting_head_gains_one_level_every_five_allocations(self):
+        def queue(course, due, priority, count):
+            return deque(dict(item=dict(courseId=course, taskKey=f'{course}{n}', videoId=f'{course}{n}',
+                durationMs=60000, priority=priority, weeklyGoal=True, goalId=course, goalDueDate=due),
+                left=1, position=0, available=True) for n in range(count))
+
+        for priority, expected_losses in ((1, 5), (0, 10)):
+            with self.subTest(priority=priority):
+                queues = {'a': queue('a', '2026-11-12', priority, 17), 'b': queue('b', '2026-11-20', 1, 2)}
+                schedule = plan_day(self.clock, expected_losses + 1, [], [], queues, {}, None, ())
+                items = schedule['items']
+                self.assertEqual([t['courseId'] for t in items], ['a'] * expected_losses + ['b'])
+                self.assertEqual(items[-1]['competitionBonus'], expected_losses // 5)
+                self.assertEqual(items[-1]['competitionLosses'], expected_losses)
+                self.assertEqual(queues['b'][0].get('losses', 0), 0)
+
+    def test_protected_quiz_keeps_precedence_and_unschedulable_quiz_costs_no_round(self):
+        for quiz_minutes, expected in ((1, ['quiz', 'video']), (3, ['video'])):
+            quiz = dict(item=dict(courseId='q', taskKey='quiz', quizId='q', priority=2), left=quiz_minutes,
+                        position=None, available=True)
+            video = dict(item=dict(courseId='v', taskKey='video', videoId='v', priority=2, durationMs=180000),
+                         left=3, position=0, available=True, losses=100)
+            items = plan_day(self.clock, 2, [], [quiz, video], {}, {}, None, ())['items']
+            self.assertEqual([item['taskKey'] for item in items], expected)
+            self.assertEqual(items[-1]['competitionLosses'], 100 + (quiz_minutes == 1))
+            self.assertGreater(video['left'], 0)
+            self.assertEqual(video['losses'], 0)
+
     def test_http_auth_scope_and_teacher_origin_guard(self):
         with TestClient(self.app) as client:
             self.app.state.pathway_service.now = lambda: self.clock
