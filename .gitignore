@@ -51,3 +51,6 @@ Thumbs.db
 !/.runtime/resources/published/
 !/.runtime/resources/raw/
 /learning-browser-*/
+# 本地 Embedding 模型不上传，仅保留目录占位文件
+/lxh_code/mycode/models/Qwen3-Embedding-0.6B/*
+!/lxh_code/mycode/models/Qwen3-Embedding-0.6B/.gitkeep
