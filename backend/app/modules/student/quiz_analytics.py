@@ -31,9 +31,13 @@ def points(rows):
                 groups[(row['courseId'],p['pointId'],p['name'])].append(dict(attemptId=row['attemptId'],studentId=row['studentId'],
                     quizId=row['quizId'],questionId=q['questionId'],questionTitle=q['stem'],sectionId=row['sectionId'],
                     score=answers[q['questionId']]['score'],maxScore=q['maxScore']))
-    return [dict(courseId=cid,pointId=pid,name=name,percentage=round(100*sum(e['score']/e['maxScore'] for e in es)/len(es),2),
-        status='failed' if sum(e['score']/e['maxScore'] for e in es)/len(es)<.6 else 'passed',evidence=es)
-        for (cid,pid,name),es in sorted(groups.items())]
+    out=[]
+    for (cid,pid,name),es in sorted(groups.items()):
+        mean=sum(e['score']/e['maxScore'] for e in es)/len(es)
+        out.append(dict(courseId=cid,pointId=pid,name=name,percentage=round(100*mean,2),
+            weak=mean<0.6,status='weak' if mean<0.6 else 'ok',
+            studentCount=len({e['studentId'] for e in es}),answerCount=len(es),evidence=es))
+    return out
 
 
 def measure(rows):
@@ -71,7 +75,8 @@ def course_report(db,course,teacher=None,student=None,chapter=None,section=None,
         for s in sections:
             selected=[r for r in rows if r['sectionId']==s['section_id']]
             scope_sections.append(dict(sectionId=s['section_id'],chapterId=s['chapter_id'],title=s['title'],quiz=measure(selected),
-                submittedStudents=len({r['studentId'] for r in selected}),expectedStudents=len(roster),students=evidence(selected)))
+                submittedStudents=len({r['studentId'] for r in selected}),expectedStudents=len(roster),students=evidence(selected),
+                points=points(selected)))
             scope_sections[-1]['missingStudentIds']=[sid for sid in roster if sid not in {r['studentId'] for r in selected}]
         def aggregate(ss):
             valid=[s['quiz']['value'] for s in ss if s['quiz']['ready']]
@@ -81,7 +86,9 @@ def course_report(db,course,teacher=None,student=None,chapter=None,section=None,
         for ch in chapters:
             scope_ids={s['sectionId'] for s in scope_sections if s['chapterId']==ch['chapterId']}
             ch['submission']=dict(gradedQuizzes=len({r['quizId'] for r in rows if r['sectionId'] in scope_ids}),publishedQuizzes=sum(q['section_id'] in scope_ids for q in quizzes))
+            ch['points']=points([r for r in rows if r['chapterId']==ch['chapterId']])
         return dict(courseId=course,ruleVersion='formal-quiz-analytics-v1',quiz=aggregate(scope_sections),
+            points=points(rows),
             submission=dict(gradedQuizzes=len({r['quizId'] for r in rows}),publishedQuizzes=len(quizzes)),
             sections=scope_sections,chapters=chapters,students=[dict(studentId=sid,quiz=measure([r for r in rows if r['studentId']==sid]),
                 tests=evidence([r for r in rows if r['studentId']==sid]),points=points([r for r in rows if r['studentId']==sid])) for sid in roster],

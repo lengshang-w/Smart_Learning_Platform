@@ -288,11 +288,15 @@ def course_progress(request: Request, courseId: str = Query(min_length=1, max_le
     from .quiz_analytics import course_report
     quiz=course_report(request.app.state.database,courseId,teacher=user['id'])
     result=service(request).course_progress(courseId)
-    result.update(quiz=quiz['quiz'],quizLearning=quiz)
+    result.update(quiz=quiz['quiz'],quizLearning=quiz,points=quiz['points'])
     for key,idkey in [('chapters','chapterId'),('sections','sectionId'),('items','studentId')]:
         lookup={r[idkey]:r['quiz'] for r in quiz['students' if key=='items' else key]}
         for row in result.get(key,[]):
             if row[idkey] in lookup:row['quiz']=lookup[row[idkey]]
+    for key,idkey in [('chapters','chapterId'),('sections','sectionId')]:
+        lookup={r[idkey]:r.get('points',[]) for r in quiz[key]}
+        for row in result.get(key,[]):
+            if row[idkey] in lookup:row['points']=lookup[row[idkey]]
     return result
 
 
