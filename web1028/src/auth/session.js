@@ -1,8 +1,10 @@
 import { readonly, ref } from 'vue'
+import { clearTeacherSelections, createTeacherSelection } from './teacherSelections.js'
 const currentUser = ref(null)
 const serviceError = ref('')
 export const sessionUser = readonly(currentUser)
 export const sessionError = readonly(serviceError)
+export const teacherSelection = page => createTeacherSelection(currentUser.value?.role === 'teacher' ? currentUser.value.id : '', page)
 async function request(path, body) {
   let response
   try {
@@ -22,16 +24,21 @@ async function request(path, body) {
 }
 export async function refreshSession() {
   try { currentUser.value = (await request('session')).user; serviceError.value = '' }
-  catch (error) { currentUser.value = null; serviceError.value = error.status === 401 ? '' : error.message }
+  catch (error) {
+    if (error.status === 401) clearTeacherSelections()
+    currentUser.value = null; serviceError.value = error.status === 401 ? '' : error.message
+  }
   return currentUser.value
 }
 export async function login(credentials) {
   const { user } = await request('login', credentials)
+  clearTeacherSelections()
   currentUser.value = user
   serviceError.value = ''
   return user
 }
 export async function logout() {
   await request('logout', {})
+  clearTeacherSelections()
   currentUser.value = null
 }

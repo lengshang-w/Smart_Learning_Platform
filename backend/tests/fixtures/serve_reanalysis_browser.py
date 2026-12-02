@@ -41,7 +41,11 @@ if __name__ == '__main__':
                 task = app.state.analysis_service.create('demo-video-001', 'demo-teacher', 'fixture-initial', 'category:' + category)
                 app.state.analysis_service.process_one()
                 assert app.state.analysis_service.task(task['taskId'])['status'] == 'succeeded'
-                info.update(categoryId=category, videoId='demo-video-001', points=points)
+                with app.state.database.transaction() as c:
+                    video = dict(c.execute("SELECT * FROM videos WHERE video_id='demo-video-001'").fetchone())
+                    video.update(video_id='fixture-initial-video', title='首次理解测试视频', oss_object_key='videos/fixture-initial.mp4')
+                    c.execute(f"INSERT INTO videos ({','.join(video)}) VALUES ({','.join('?' for _ in video)})", tuple(video.values()))
+                info.update(categoryId=category, videoId='demo-video-001', initialVideoId='fixture-initial-video', points=points)
                 yield
 
         app.router.lifespan_context = lifespan
@@ -56,7 +60,8 @@ if __name__ == '__main__':
 
         async def fixture_snapshot(request):
             with app.state.database.connection() as c:
-                row = c.execute("SELECT input_snapshot_json FROM video_analysis_tasks WHERE status='queued'").fetchone()
+                row = c.execute("SELECT input_snapshot_json FROM video_analysis_tasks WHERE status='queued' AND video_id=?",
+                                (request.query_params.get('videoId', info['videoId']),)).fetchone()
             return JSONResponse(json.loads(row[0]) if row else {})
 
         async def fixture_stop(request):

@@ -1,7 +1,8 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { teachingRequest } from '../../teaching/api.js'
-const props = defineProps({ videoId: { type: String, required: true }, categoryId: { type: String, required: true } })
+const props = defineProps({ videoId: { type: String, required: true }, categoryId: { type: String, required: true },
+  reanalysis: { type: Boolean, default: true } })
 const emit = defineEmits(['close', 'created'])
 const dialog = ref(null), loading = ref(false), submitting = ref(false), error = ref('')
 const points = ref([]), revision = ref(null), mode = ref('all'), selected = ref([]), search = ref(''), requirements = ref('')
@@ -44,8 +45,8 @@ onMounted(() => { dialog.value.showModal(); load() })
 <template>
   <dialog ref="dialog" class="reanalysis-dialog" aria-labelledby="reanalysis-title" @cancel.prevent="close">
     <form @submit.prevent="submit">
-      <h2 id="reanalysis-title">重新理解设置</h2>
-      <p>本次使用最新类别知识点候选，确认提交后冻结。新结果校验成功后替换当前草稿；失败重试沿用原任务输入。</p>
+      <h2 id="reanalysis-title">分析设置</h2>
+      <p>本次使用最新类别知识点候选，确认提交后冻结。{{ reanalysis ? '新结果校验成功后替换当前草稿。' : '分析成功后生成待审核草稿。' }}失败重试沿用原任务输入。</p>
       <p v-if="loading" role="status">正在读取最新候选…</p>
       <template v-else>
         <div class="selection-heading"><span>候选版本：{{ revision ?? '未建立' }} · 共 {{ points.length }} 项</span><button type="button" :disabled="submitting" @click="load">刷新候选</button></div>
@@ -62,10 +63,10 @@ onMounted(() => { dialog.value.showModal(); load() })
         </fieldset>
       </template>
       <label class="requirements">教师附加要求（可选，最多 2000 字）<textarea v-model="requirements" maxlength="2000" rows="4" :disabled="submitting" placeholder="例如：概括时重点说明逆矩阵存在的条件。" /></label>
-      <p class="boundary">以下为教师对本次重新理解提出的附加要求，仅用于在平台规则内调整分析侧重点和表达。不得改变事实依据、全片分析范围、教学语义分段原则、原视频时间轴、本次冻结候选范围、标签数量和依据、整视频标签语义、 JSON 输出协议和完整性报告。与上述规则冲突的要求不执行。</p>
-      <p>确认后将再次调用模型，可能产生费用。</p>
+      <p class="boundary">以下为教师对本次理解提出的附加要求，仅用于在平台规则内调整分析侧重点和表达。不得改变事实依据、全片分析范围、教学语义分段原则、原视频时间轴、本次冻结候选范围、标签数量和依据、整视频标签语义、 JSON 输出协议和完整性报告。与上述规则冲突的要求不执行。</p>
+      <p>确认后将{{ reanalysis ? '再次' : '' }}调用模型，可能产生费用。</p>
       <p v-if="error" role="alert" class="error">{{ error }}</p>
-      <div class="actions"><button type="button" :disabled="submitting" @click="close">取消</button><button type="submit" :disabled="loading || submitting || revision === null || !points.length">{{ submitting ? '提交中…' : '确认并重新理解' }}</button></div>
+      <div class="actions"><button type="button" :disabled="submitting" @click="close">取消</button><button type="submit" :disabled="loading || submitting || revision === null || !points.length">{{ submitting ? '提交中…' : reanalysis ? '确认并重新理解' : '确认并开始理解' }}</button></div>
     </form>
   </dialog>
 </template>

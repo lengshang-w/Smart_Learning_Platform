@@ -4,7 +4,9 @@ import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import { teachingRequest } from '../../teaching/api.js'
 import VideoReviewPanel from '../components/VideoReviewPanel.vue'
 import ReanalysisDialog from '../components/ReanalysisDialog.vue'
-const reanalysisVideoId = ref(null)
+import { teacherSelection } from '../../../auth/session.js'
+const selectionMemory = teacherSelection('video-intake')
+const analysisDialog = ref(null)
 const route = useRoute(), router = useRouter()
 const uploadTarget = computed(() => route.query.sectionId && route.query.courseId ? route.query : null)
 const boundTarget = ref(null), bindingDialog = ref(null), fileInput = ref(null)
@@ -35,7 +37,6 @@ const candidatePool = computed(() => analysisConfig.value?.pools[0])
 const analysisBusy = ref(false), draft = ref(null)
 const draftAnalysisActive = computed(() => !!draft.value && tasks.value.some(task =>
   task.videoId === draft.value.videoId && ['queued', 'running'].includes(task.status)))
-const requestKeys = new Map()
 let categoryGeneration = 0
 let polling = false
 let taskTimer
@@ -63,7 +64,10 @@ function reportError(error) {
 }
 async function loadCategories() {
   categoryLoading.value = true; categoryError.value = ''
-  try { categories.value = (await teachingRequest('/api/teacher/course-categories')).items }
+  try {
+    categories.value = (await teachingRequest('/api/teacher/course-categories')).items
+    categoryId.value = selectionMemory.category(uploadTarget.value ? { categoryId: route.query.categoryId || '' } : route.query, categories.value)
+  }
   catch (error) { categoryError.value = error.message }
   finally { categoryLoading.value = false }
 }
@@ -148,25 +152,19 @@ async function refreshTasks() {
 }
 async function reanalyze(videoId) {
   if (!categoryId.value || analysisBusy.value) return
-  reanalysisVideoId.value = videoId
+  analysisDialog.value = { videoId, reanalysis: true }
 }
-async function reanalysisCreated() {
-  reanalysisVideoId.value = null; taskPage.value = 1
-  message.value = '重新理解任务已创建，本次候选与附加要求已冻结。原草稿会保留到新结果校验成功。'
+async function analysisCreated() {
+  const reanalysis = analysisDialog.value?.reanalysis
+  analysisDialog.value = null; taskPage.value = 1
+  message.value = reanalysis
+    ? '重新理解任务已创建，本次候选与附加要求已冻结。原草稿会保留到新结果校验成功。'
+    : '理解任务已创建，本次候选与附加要求已冻结。分析成功后生成待审核草稿，关闭页面不影响后台执行。'
   await Promise.all([refreshTasks(), refreshVideos()]).catch(reportError)
 }
 async function analyze(video) {
-  if (!categoryId.value || !candidatePool.value || !video.canAnalyze) return
-  if (!window.confirm('分析会调用模型，实际费用以服务商账单为准。分析成功后生成待审核草稿。继续？')) return
-  analysisBusy.value = true
-  if (!requestKeys.has(video.videoId)) requestKeys.set(video.videoId, crypto.randomUUID())
-  try {
-    await request(`/videos/${video.videoId}/analysis-tasks`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ requestKey: requestKeys.get(video.videoId), categoryId: categoryId.value }) })
-    requestKeys.delete(video.videoId); taskPage.value = 1
-    message.value = '分析任务已创建，关闭页面不影响后台执行。'; await Promise.all([refreshTasks(), refreshVideos()])
-  } catch (error) { message.value = error.message }
-  finally { analysisBusy.value = false }
+  if (!categoryId.value || busy.value || analysisBusy.value || !analysisConfig.value?.configured || !candidatePool.value || !video.canAnalyze) return
+  analysisDialog.value = { videoId: video.videoId, reanalysis: false }
 }
 async function taskAction(task, action) {
   if (action === 'retry' && !window.confirm('重新请求模型可能再次计费。请先考虑“重新解析已有响应”，确认仍需重新请求？')) return
@@ -189,7 +187,11 @@ async function taskMove(offset) { taskPage.value += offset; await refreshTasks()
 async function reviewChanged() { await Promise.all([refreshTasks(), refreshVideos()]).catch(reportError) }
 watch(categoryId, () => {
   categoryGeneration += 1
-  reanalysisVideoId.value = null
+  if (categories.value.some(item => item.categoryId === categoryId.value)) selectionMemory.save({ categoryId: categoryId.value })
+  if (!categoryLoading.value && !uploadTarget.value && route.query.categoryId !== undefined && route.query.categoryId !== categoryId.value) {
+    router.replace({ query: { ...route.query, categoryId: categoryId.value || undefined } })
+  }
+  analysisDialog.value = null
   file.value = null; title.value = ''; message.value = ''; result.value = null
   draft.value = null
   videos.value = []; pending.value = []; tasks.value = []
@@ -199,8 +201,8 @@ watch(categoryId, () => {
   refresh()
 }, { flush: 'sync' })
 watch(() => route.query.categoryId, id => {
-  if (uploadTarget.value) categoryId.value = String(id || '')
-}, { immediate: true })
+  if (!categoryLoading.value) categoryId.value = selectionMemory.category(uploadTarget.value ? { categoryId: id || '' } : route.query, categories.value)
+})
 onMounted(() => {
   loadCategories()
   taskTimer = setInterval(async () => {
@@ -276,8 +278,8 @@ onBeforeUnmount(() => { categoryGeneration += 1; clearInterval(taskTimer) })
     </section>
     <VideoReviewPanel v-if="draft" :key="draft.resultId" :result-id="draft.resultId" :category-id="categoryId"
       :analysis-active="draftAnalysisActive" :reanalyzing="analysisBusy" @bound="showBound" @changed="reviewChanged" @reanalyze="reanalyze" />
-    <ReanalysisDialog v-if="reanalysisVideoId" :key="reanalysisVideoId" :video-id="reanalysisVideoId" :category-id="categoryId"
-      @close="reanalysisVideoId = null" @created="reanalysisCreated" />
+    <ReanalysisDialog v-if="analysisDialog" :key="analysisDialog.videoId" :video-id="analysisDialog.videoId" :category-id="categoryId"
+      :reanalysis="analysisDialog.reanalysis" @close="analysisDialog = null" @created="analysisCreated" />
     </div>
   </div>
 </template>

@@ -6,9 +6,9 @@ import { computed, ref } from 'vue'
 
 const component = readFileSync(new URL('../src/modules/resources/components/ReanalysisDialog.vue', import.meta.url), 'utf8')
 const setup = component.match(/<script setup>([\s\S]*?)<\/script>/)[1].replace(/^import .*$/gm, '')
-function harness() {
+function harness(reanalysis = true) {
   const requests = [], emitted = [], failures = []
-  const context = vm.createContext({ ref, computed, defineProps: () => ({ videoId: 'video', categoryId: 'category' }),
+  const context = vm.createContext({ ref, computed, defineProps: () => ({ videoId: 'video', categoryId: 'category', reanalysis }),
     defineEmits: () => (...args) => emitted.push(args), onMounted: () => {},
     crypto: { randomUUID: (() => { let id = 0; return () => `key-${++id}` })() },
     teachingRequest: async (path, options) => {
@@ -20,6 +20,28 @@ function harness() {
   vm.runInContext(setup + '\nglobalThis.form = { load, submit, mode, selected, search, visiblePoints, revision, requirements, error }', context)
   return { form: context.form, requests, emitted, failures }
 }
+
+test('initial analysis defaults to all candidates with optional requirements empty', async () => {
+  const { form, requests, emitted } = harness(false)
+  await form.load()
+  assert.equal(form.mode.value, 'all')
+  assert.equal(form.requirements.value, '')
+  assert.equal(requests.length, 1, 'opening settings does not create a task')
+  await form.submit()
+  assert.equal(requests[1].path, '/api/resources/videos/video/analysis-tasks')
+  assert.equal(requests[1].body.additionalRequirements, '')
+  assert.equal('selectedPointIds' in requests[1].body, false)
+  assert.deepEqual(emitted, [['created']])
+})
+
+test('initial analysis also submits selected subset and additional requirements', async () => {
+  const { form, requests } = harness(false)
+  await form.load()
+  form.mode.value = 'subset'; form.selected.value = ['p1']; form.requirements.value = '说明成立条件'
+  await form.submit()
+  assert.deepEqual([...requests[1].body.selectedPointIds], ['p1'])
+  assert.equal(requests[1].body.additionalRequirements, '说明成立条件')
+})
 
 test('opening reads latest candidates; subset submission sends stable IDs and revision', async () => {
   const { form, requests, emitted } = harness()
