@@ -1,6 +1,8 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { teachingRequest } from '../api.js'
+import { teacherSelection } from '../../../auth/session.js'
+const selectionMemory = teacherSelection('course-profile')
 
 const courses = ref([])
 const courseId = ref('')
@@ -16,7 +18,9 @@ async function loadCourses() {
   try {
     const data = await teachingRequest('/api/teacher/courses')
     courses.value = data.items || []
-    if (!courseId.value && courses.value.length) courseId.value = courses.value[0].courseId
+    const remembered = selectionMemory.read().courseId
+    courseId.value = courses.value.some(course => course.courseId === remembered) ? remembered : courses.value[0]?.courseId || ''
+    selectionMemory.save({ courseId: courseId.value })
   } catch (e) { error.value = e.message }
 }
 async function loadProfile() {
@@ -28,7 +32,7 @@ async function loadProfile() {
   catch (e) { if(turn===requestVersion) error.value = e.message }
   finally { if(turn===requestVersion) loading.value = false }
 }
-async function selectCourse(id) { courseId.value = id; await loadProfile() }
+async function selectCourse(id) { courseId.value = id; selectionMemory.save({ courseId: id }); await loadProfile() }
 
 const participation = computed(() => profile.value?.participation)
 const completion = computed(() => profile.value?.completion)

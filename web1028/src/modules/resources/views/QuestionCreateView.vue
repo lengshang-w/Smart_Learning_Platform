@@ -3,6 +3,8 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { teachingRequest } from '../../teaching/api.js'
 import { resourceRequest } from '../api.js'
+import { teacherSelection } from '../../../auth/session.js'
+const selectionMemory = teacherSelection('question-create')
 
 const route = useRoute(), router = useRouter()
 const target = ref(null), targetError = ref(''), maxScore = ref(''), requestId = ref(crypto.randomUUID())
@@ -45,7 +47,11 @@ const typeLabel = computed(() => questionType.value === 'multiple_choice' ? '多
 async function chooseCategory(id) {
   const current = ++categoryGeneration
   categoryId.value = id; categoryDetail.value = null; pointIds.value = []
+  selectionMemory.save({ categoryId: id })
   previewing.value = false; error.value = ''; notice.value = ''
+  if (!courseTarget.value && route.query.categoryId !== undefined && route.query.categoryId !== id) {
+    await router.replace({ query: { ...route.query, categoryId: id || undefined } })
+  }
   if (!id) return
   try {
     const detail = await teachingRequest(`/api/teacher/course-categories/${encodeURIComponent(id)}`)
@@ -127,7 +133,7 @@ onMounted(async () => {
   try {
     await loadTarget()
     categories.value = (await teachingRequest('/api/teacher/course-categories')).items
-    const requested = String(route.query.categoryId || '')
+    const requested = selectionMemory.category(courseTarget.value ? { categoryId: target.value?.categoryId || '' } : route.query, categories.value)
     if (requested && categories.value.some(category => category.categoryId === requested)) await chooseCategory(requested)
   } catch (caught) { error.value = caught.message }
 })

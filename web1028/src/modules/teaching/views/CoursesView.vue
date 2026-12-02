@@ -7,6 +7,8 @@ import CourseMembers from '../components/CourseMembers.vue'
 import CourseStageGoals from '../components/CourseStageGoals.vue'
 import VideoResourcePicker from '../../resources/components/VideoResourcePicker.vue'
 import SectionDocuments from '../../resources/components/SectionDocuments.vue'
+import { teacherSelection } from '../../../auth/session.js'
+const selectionMemory = teacherSelection('courses')
 
 const TABS = ['课程资源绑定', '班级与学生', '阶段目标']
 const route = useRoute()
@@ -60,25 +62,42 @@ async function loadTree() {
   error.value = ''
   try {
     const result = await teachingRequest(`/api/teacher/courses/${encodeURIComponent(id)}/tree`)
-    if (request === treeRequest) tree.value = result
+    if (request === treeRequest) {
+      tree.value = result
+      if (!result.chapters.some(chapter => chapter.sections.some(section => section.sectionId === sectionId.value))) sectionId.value = ''
+      selectionMemory.save({ categoryId: categoryId.value, courseId: id, sectionId: sectionId.value })
+    }
   } catch (e) {
-    if (request === treeRequest) error.value = e.message
+    if (request === treeRequest) {
+      error.value = e.message
+      if ([403, 404].includes(e.status)) {
+        courseId.value = ''; sectionId.value = ''
+        selectionMemory.save({ categoryId: categoryId.value })
+      }
+    }
   }
 }
 function selectCategory(id) {
   categoryId.value = id
   selectCourse('')
 }
-async function selectCourse(id, section = '') {
+async function selectCourse(id, section = '', syncQuery = true) {
   courseId.value = id; sectionId.value = section; tree.value = null
+  ++treeRequest
+  selectionMemory.save({ categoryId: categoryId.value, courseId: id, sectionId: section })
   error.value = ''; actionError.value = ''; editor.value = null; pickerOpen.value = false
   tab.value = TABS[0]
   newName.value = ''; showNewCourse.value = false
   newChapterTitle.value = ''; newSectionTitle.value = ''; sectionChapterId.value = ''
   showNewChapter.value = false; showNewSection.value = false
+  if (syncQuery) await router.replace({ query: { ...route.query, categoryId: categoryId.value || undefined, courseId: id || undefined, sectionId: section || undefined } })
   await loadTree()
 }
-function selectSection(id) { sectionId.value = id; actionError.value = '' }
+function selectSection(id) {
+  sectionId.value = id; actionError.value = ''
+  selectionMemory.save({ categoryId: categoryId.value, courseId: courseId.value, sectionId: id })
+  router.replace({ query: { ...route.query, categoryId: categoryId.value || undefined, courseId: courseId.value || undefined, sectionId: id || undefined } })
+}
 async function openNewCourse() {
   showNewCourse.value = true
   actionError.value = ''
@@ -203,9 +222,16 @@ onMounted(async () => {
     const requested = courses.value.find(course => course.courseId === route.query.courseId)
     if (requested) {
       categoryId.value = courseCategory(requested)
-      await selectCourse(requested.courseId, typeof route.query.sectionId === 'string' ? route.query.sectionId : '')
+      await selectCourse(requested.courseId, typeof route.query.sectionId === 'string' ? route.query.sectionId : '', false)
     } else if (route.query.courseId) {
+      selectionMemory.save({})
       error.value = '未找到可管理的课程，请重新选择。'
+    } else {
+      const remembered = selectionMemory.read()
+      categoryId.value = selectionMemory.category(route.query,
+        [...categories.value, ...(hasUncategorized.value ? [{ categoryId: uncategorized }] : [])])
+      const savedCourse = courses.value.find(course => course.courseId === remembered.courseId && courseCategory(course) === categoryId.value)
+      await selectCourse(savedCourse?.courseId || '', savedCourse ? remembered.sectionId : '', false)
     }
   } catch (e) { error.value = e.message }
   finally { loading.value = false }

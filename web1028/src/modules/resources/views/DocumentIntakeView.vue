@@ -4,6 +4,8 @@ import { useRoute, useRouter } from 'vue-router'
 import DocumentBrowser from '../components/DocumentBrowser.vue'
 import KnowledgeUpdatePanel from '../components/KnowledgeUpdatePanel.vue'
 import { documentRequest, formatBytes } from '../documents.js'
+import { teacherSelection } from '../../../auth/session.js'
+const selectionMemory = teacherSelection('document-intake')
 
 const route = useRoute(), router = useRouter()
 const categories = ref([]), categoryId = ref(''), config = ref(null), target = ref(null)
@@ -36,7 +38,7 @@ async function initialize() {
       target.value = { courseId: tree.courseId, sectionId: section.sectionId, courseName: tree.name, chapterTitle: chapter.title, sectionTitle: section.title }
       categoryId.value = tree.categoryId
       if (tree.status === 'published') throw new Error('课程已发布，请先下架课程，再从小节上传文档。')
-    } else if (categories.value.some(c => c.categoryId === route.query.categoryId)) categoryId.value = route.query.categoryId
+    } else categoryId.value = selectionMemory.category(route.query, categories.value)
   } catch (caught) { if (current === generation) contextError.value = caught.message }
   finally { if (current === generation) loading.value = false }
   await loadPending()
@@ -100,6 +102,14 @@ function returnToCourse() {
   router.push({ path: '/teacher/courses', query: { courseId: context?.courseId || route.query.courseId, sectionId: context?.sectionId || route.query.sectionId } })
 }
 watch([title, categoryId], () => { uploadId.value = ''; recoverId.value = '' })
+watch(categoryId, id => {
+  if (!loading.value && !contextError.value) {
+    selectionMemory.save({ categoryId: id })
+    if (!contextual.value && route.query.categoryId !== undefined && route.query.categoryId !== id) {
+      router.replace({ query: { ...route.query, categoryId: id || undefined } })
+    }
+  }
+})
 watch(() => [route.query.courseId, route.query.sectionId, route.query.categoryId], initialize, { immediate: true })
 onBeforeUnmount(() => { alive = false; ++generation })
 </script>

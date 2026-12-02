@@ -5,6 +5,8 @@ import { teachingRequest } from '../../teaching/api.js'
 import { resourceRequest } from '../api.js'
 import VideoReviewPanel from '../components/VideoReviewPanel.vue'
 import DocumentBrowser from '../components/DocumentBrowser.vue'
+import { teacherSelection } from '../../../auth/session.js'
+const selectionMemory = teacherSelection('formal-resources')
 
 const route = useRoute(), router = useRouter()
 const tab = computed(() => ['题目', '文档'].includes(route.query.tab) ? route.query.tab : '视频与片段')
@@ -39,6 +41,7 @@ function resetFilters() {
 async function selectCategory(id, syncQuery = true) {
   const current = ++generation
   categoryId.value = id
+  selectionMemory.save({ categoryId: id })
   categoryDetail.value = null; items.value = []; selected.value = null
   loading.value = false; ++listRequest; ++detailRequest
   questionType.value = ''; pointId.value = ''; uploadedBy.value = ''; questionIdInput.value = ''
@@ -130,7 +133,7 @@ watch(tab, loadActiveList)
 onMounted(async () => {
   try {
     categories.value = (await teachingRequest('/api/teacher/course-categories')).items
-    const requested = String(route.query.categoryId || '')
+    const requested = selectionMemory.category(route.query, categories.value)
     const openId = String(route.query.questionId || '')
     if (requested && categories.value.some(category => category.categoryId === requested)) {
       await selectCategory(requested, false)
