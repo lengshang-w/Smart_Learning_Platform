@@ -49,6 +49,27 @@ class AuthTests(unittest.TestCase):
         self.assertEqual(response.status_code, 401)
         self.assertIn('message', self.client.get('/api/auth/session').json())
 
+    def test_admin_creates_accounts_for_each_role(self):
+        body = {'username': 'new-user', 'name': '新用户', 'role': 'student', 'password': 'Password123!'}
+        self.assertEqual(self.client.post('/api/admin/accounts', json=body).status_code, 401)
+        self.login('teacher')
+        self.assertEqual(self.client.post('/api/admin/accounts', json=body).status_code, 403)
+        self.assertEqual(self.client.get('/api/admin/accounts').status_code, 403)
+        for role in ('student', 'teacher', 'admin'):
+            self.login('admin')
+            payload = {**body, 'username': 'new-' + role, 'role': role}
+            response = self.client.post('/api/admin/accounts', json=payload)
+            self.assertEqual(response.status_code, 201, response.text)
+            self.assertNotIn('password', response.text)
+            self.assertEqual(self.client.post('/api/admin/accounts', json=payload).status_code, 409)
+            self.assertTrue(any(user['username'] == payload['username'] for user in self.client.get('/api/admin/accounts').json()['accounts']))
+            response = self.login(role, username=payload['username'], password=payload['password'])
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual(response.json()['user']['role'], role)
+        self.login('admin')
+        for changes in ({'role': 'invalid'}, {'password': 'short'}, {'username': ' '}, {'name': ''}):
+            self.assertEqual(self.client.post('/api/admin/accounts', json={**body, **changes}).status_code, 400)
+
     def test_input_limits_and_invalid_json(self):
         for body in (None, [], {}, {'username': 'a', 'password': 1, 'role': 'student'},
                      {'username': 'a' * 81, 'password': 'x', 'role': 'student'},
