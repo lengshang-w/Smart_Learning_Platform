@@ -1,11 +1,12 @@
 <script setup>
 import {computed} from 'vue'
+import { courseLocation } from '../learning/navigation.js'
 const props=defineProps({plan:{type:Object,required:true}})
 const pending=computed(()=>(props.plan.deadlines || []).filter(t=>!t.completed))
 const handled=computed(()=>(props.plan.deadlines || []).filter(t=>t.completed))
 const labels={overdue:'已逾期',soon:'48 小时内截止',upcoming:'待处理',unknown:'截止时间待补充'}
 const due=value=>value?new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(value)):'教师尚未提供有效截止时间'
-const scheduled=id=>props.plan.tasks.some(t=>t.teacherTaskId===id && !t.checked)
+const scheduled=id=>props.plan.tasks.some(t=>t.teacherTaskId===id && !t.checked && t.scheduleDay===props.plan.dayKey)
 </script>
 <template>
  <section class="deadline-reminders panel" aria-label="任务截止提醒">
@@ -16,7 +17,7 @@ const scheduled=id=>props.plan.tasks.some(t=>t.teacherTaskId===id && !t.checked)
    <strong>{{labels[task.urgency]}} · {{task.title}}</strong>
    <p>{{task.courseTitle}} · 截止：{{due(task.dueAt)}}</p>
    <p>预计 {{task.estimatedMinutes}} 分钟 · {{scheduled(task.taskId)?'已排入今日安排（可能只安排部分时长）':'尚未排入今日预算，仍需关注截止时间'}}</p>
-   <details><summary>查看任务要求</summary><p class="instructions">{{task.instructions || '教师尚未补充任务说明。'}}</p><router-link :to="{path:'/student/course-content',query:{courseId:task.courseId}}">查看所属课程 →</router-link></details>
+   <details><summary>查看任务要求</summary><p class="instructions">{{task.instructions || '教师尚未补充任务说明。'}}</p><router-link class="secondary-button" :to="courseLocation(task.courseId)">查看所属课程</router-link></details>
   </article>
   <details v-if="handled.length"><summary>本人标记已处理（{{handled.length}}）</summary><p v-for="task in handled" :key="task.taskId">{{task.title}} · 截止：{{due(task.dueAt)}}</p></details>
   <p>在今日待办中勾选仅表示本人已处理，不代表提交作业、教师验收或获得成绩。页面可见时定期更新，也可手动刷新路径。</p>

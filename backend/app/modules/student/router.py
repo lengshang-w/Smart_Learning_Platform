@@ -61,7 +61,7 @@ teacher = require_roles('teacher')
 
 @router.get('/api/student/resources')
 def student_resources(request: Request, user=Depends(student),
-                      kind: Literal['video', 'segment'] = 'segment',
+                      kind: Literal['video', 'segment', 'document'] = 'segment',
                       mode: Literal['all', 'recommended'] = 'all',
                       keyword: str = Query('', max_length=200),
                       point: str = Query('', max_length=256),
@@ -188,7 +188,7 @@ def service(request):
 
 def check_student(request, student_id, teacher_id):
     from .teacher_scope import require_student
-    require_student(service(request).db, teacher_id, student_id)
+    return require_student(service(request).db, teacher_id, student_id)
 
 
 def portrait(request, student_id, snapshot_id=None):
@@ -261,8 +261,8 @@ def students(request: Request, page: int = Query(1, ge=1), pageSize: int = Query
 
 @router.get('/api/teacher/students/{student_id}/portrait')
 def student_portrait(student_id: str, request: Request, snapshotId: str | None = None, user=Depends(teacher)):
-    check_student(request, student_id, user['id'])
-    return portrait(request, student_id, snapshotId)
+    name = check_student(request, student_id, user['id'])
+    return {**portrait(request, student_id, snapshotId), 'studentName': name}
 
 
 @router.get('/api/teacher/students/{student_id}/portrait-history')

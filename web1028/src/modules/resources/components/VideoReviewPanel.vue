@@ -1,5 +1,6 @@
 <script setup>
 import { onMounted, ref } from 'vue'
+import AppIcon from '../../../components/AppIcon.vue'
 import VideoDraftEditor from './VideoDraftEditor.vue'
 const props = defineProps({
   resultId: { type: String, required: true },
@@ -89,7 +90,7 @@ function openEditor() {
   notice.value = ''
 }
 async function draftSaved() {
-  editing.value = false; confirmed.value = false
+  editing.value = false; confirmed.value = false; selected.value = null
   try { await loadDetail(); notice.value = '草稿已保存，请重新播放核对后确认发布。'; emit('changed') }
   catch (error) { notice.value = error.message }
 }
@@ -132,12 +133,14 @@ onMounted(openReview)
 
 <template>
   <section class="panel review-panel" :aria-label="publishedOnly ? '正式视频详情' : '教师视频审核'">
-    <h2>{{ publishedOnly ? '正式内容' : '教师播放核对与审核' }}<span v-if="detail"> · {{ detail.title }}</span></h2>
+    <header class="review-heading">
+      <h2 tabindex="-1">{{ detail?.title || (publishedOnly ? '正式视频内容' : '视频审核') }}</h2>
+      <span v-if="detail" class="review-status" :class="detail.reviewStatus">{{ { draft: '待审核草稿', publishing: '可恢复发布', published: '已正式发布' }[detail.reviewStatus] }}</span>
+    </header>
     <p v-if="loadingDetail" role="status">正在加载视频内容…</p>
     <p v-if="notice" class="notice" role="status">{{ notice }}</p>
     <button v-if="!loadingDetail && !detail" type="button" @click="openReview">重试</button>
     <template v-if="detail">
-      <p>状态：{{ { draft: '待审核草稿', publishing: '发布未完成，可恢复', published: '已正式入库' }[detail.reviewStatus] }} · {{ detail.content.segments.length }} 个片段</p>
       <p v-if="detail.reviewStatus === 'draft'">请核对原视频、片段起止时间及标注；可编辑草稿或重新理解。</p>
       <p v-if="detail.reviewStatus === 'published'">发布内容已冻结 · {{ new Date(detail.publishedAt).toLocaleString() }}</p>
       <p v-if="detail.pendingTarget">待绑定小节：{{ detail.pendingTarget.courseName }} ／ {{ detail.pendingTarget.chapterTitle }} ／ {{ detail.pendingTarget.sectionTitle }}
@@ -154,14 +157,21 @@ onMounted(openReview)
       <VideoDraftEditor v-if="editing" :detail="detail" :category-id="categoryId" :get-current-time="currentPlayerMs" :seek-to="seekToMs"
         @saved="draftSaved" @cancel="editing = false" />
       <p v-for="(warning, index) in editing ? [] : detail.content.warnings" :key="index" class="notice">{{ formatWarning(warning) }}</p>
-      <article v-for="(segment, index) in editing ? [] : detail.content.segments" :key="segment.draftSegmentId" class="review-segment" :class="{ selected: selected === index }">
-        <h3><button :aria-pressed="selected === index" @click="selectSegment(segment, index)">{{ index + 1 }}. {{ segment.title }} · {{ formatTime(segment.startMs) }}—{{ formatTime(segment.endMs) }}</button></h3>
-        <p>概括：{{ segment.summary }}</p>
-        <p>知识点：{{ segment.knowledgePoints.join('、') || '未匹配' }}</p>
-        <p>教学作用：{{ segment.teachingRoles.join('、') || '无' }}</p>
-        <p>呈现方式：{{ segment.presentationModes.join('、') || '无' }}</p>
-        <p v-if="formal?.segments[index]">正式片段 ID：{{ formal.segments[index].segment_id }}</p>
-      </article>
+      <section v-if="!editing && detail.content.segments.length" class="review-segments" aria-label="视频片段">
+        <h3>视频片段 <small>{{ detail.content.segments.length }} 个</small></h3>
+        <article v-for="(segment, index) in detail.content.segments" :key="segment.draftSegmentId" class="review-segment">
+          <h4><button type="button" class="teacher-row segment-row" :aria-expanded="(selected ?? 0) === index" @click="selectSegment(segment, index)">
+            <span>{{ segment.title }}</span><span class="segment-time">{{ formatTime(segment.startMs) }}—{{ formatTime(segment.endMs) }}</span><AppIcon name="chevron" :size="14" />
+          </button></h4>
+          <dl v-if="(selected ?? 0) === index" class="segment-details">
+            <div><dt>概括</dt><dd>{{ segment.summary }}</dd></div>
+            <div><dt>知识点</dt><dd>{{ segment.knowledgePoints.join('、') || '未匹配' }}</dd></div>
+            <div><dt>教学作用</dt><dd>{{ segment.teachingRoles.join('、') || '无' }}</dd></div>
+            <div><dt>呈现方式</dt><dd>{{ segment.presentationModes.join('、') || '无' }}</dd></div>
+            <div v-if="formal?.segments[index]"><dt>正式片段 ID</dt><dd>{{ formal.segments[index].segment_id }}</dd></div>
+          </dl>
+        </article>
+      </section>
       <div v-if="detail.reviewStatus !== 'published'" class="review-actions">
         <label><input v-model="confirmed" type="checkbox" :disabled="publishing || editing" />我已核对视频、片段时间和标注，确认审核通过</label>
         <button class="primary-button" :disabled="!confirmed || publishing || analysisActive || editing" @click="publish">{{ publishing ? '正在发布…' : detail.reviewStatus === 'publishing' ? '恢复发布' : '审核通过并正式入库' }}</button>
@@ -174,6 +184,23 @@ onMounted(openReview)
 </template>
 
 <style scoped>
+.review-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+.review-status { padding: 3px 7px; border-radius: 6px; background: var(--teacher-quiet); color: var(--muted); font-size: 12px; }
+.review-status.published { background: #edf7f1; color: #326c45; }
+.review-segments { margin-top: 18px; }
+.review-segments > h3 { margin-bottom: 8px; font-size: 15px; }
+.review-segments small, .segment-time { color: var(--muted); font-size: 12px; font-weight: 400; }
+.review-segments .review-segment { padding: 0; }
+.review-segment h4 { margin: 0; }
+.review-segment .segment-row { display: flex; width: 100%; min-height: 40px; align-items: center; gap: 10px; padding: 8px 10px; border: 0; border-radius: 6px; background: var(--surface); color: var(--ink); text-align: left; font: inherit; font-size: 14px; cursor: pointer; }
+.review-segment .segment-row:hover { background: var(--teacher-quiet); }
+.segment-row > span:first-child { flex: 1; overflow-wrap: anywhere; }
+.segment-time, .segment-row svg { flex-shrink: 0; }
+.segment-row[aria-expanded='true'] svg { transform: rotate(90deg); }
+.segment-details { margin: 0; padding: 8px 12px; font-size: 13px; }
+.segment-details div { display: grid; grid-template-columns: minmax(70px, auto) minmax(0, 1fr); gap: 8px; padding: 4px 0; }
+.segment-details dt { color: var(--muted); }
+.segment-details dd { margin: 0; overflow-wrap: anywhere; }
 .video-knowledge{padding:16px;margin:18px 0;background:#f2f6fc;border-radius:10px}.video-knowledge h3{font-size:14px;margin:0 0 12px}.video-knowledge-tags{display:flex;gap:8px;flex-wrap:wrap}.video-knowledge-tags span{padding:6px 10px;background:#e1edff;color:#275a9e;border-radius:6px;font-size:13px}.video-knowledge p{font-size:13px;color:var(--muted)}
-.review-panel{padding:24px;margin-top:20px}.review-panel h2{font-size:18px}.review-panel p{font-size:13px;line-height:1.8;margin:8px 0;color:var(--muted)}.review-player video{display:block;width:100%;max-height:460px;background:#111;margin:16px 0;border-radius:8px}.review-panel button{padding:9px 12px;border:1px solid var(--line);border-radius:6px;cursor:pointer}.review-segment{padding:16px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.review-segment.selected{background:#eef6ff}.review-segment h3{font-size:15px}.review-segment h3 button{text-align:left;background:transparent;color:inherit}.review-actions{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-top:20px}.review-actions label{width:100%;font-size:13px}.notice{padding:12px;background:#fff7e7;border-radius:8px}.review-panel button:disabled{cursor:default;opacity:.55}
+.review-panel{padding:24px;margin-top:20px}.review-panel h2{font-size:18px}.review-panel p{font-size:13px;line-height:1.8;margin:8px 0;color:var(--muted)}.review-player video{display:block;width:100%;max-height:460px;background:#111;margin:16px 0;border-radius:8px}.review-segment{padding:16px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.review-segment h3{font-size:15px}.review-actions{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-top:20px}.review-actions label{width:100%;font-size:13px}.notice{padding:12px;background:#fff7e7;border-radius:8px}
 </style>

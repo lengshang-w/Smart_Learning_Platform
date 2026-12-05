@@ -1,6 +1,6 @@
 <script setup>
 import { useRoute, useRouter } from 'vue-router'
-import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import { teachingRequest } from '../../teaching/api.js'
 import VideoReviewPanel from '../components/VideoReviewPanel.vue'
 import ReanalysisDialog from '../components/ReanalysisDialog.vue'
@@ -8,6 +8,12 @@ import { teacherSelection } from '../../../auth/session.js'
 const selectionMemory = teacherSelection('video-intake')
 const analysisDialog = ref(null)
 const route = useRoute(), router = useRouter()
+const stages = ['视频上传', '分析任务', '草稿审核']
+const stage = ref(stages[0]), stagePanel = ref(null), previewHeading = ref(null)
+function setStage(value) {
+  if (stage.value !== value) stagePanel.value?.querySelectorAll('video').forEach(video => video.pause())
+  stage.value = value
+}
 const uploadTarget = computed(() => route.query.sectionId && route.query.courseId ? route.query : null)
 const boundTarget = ref(null), bindingDialog = ref(null), fileInput = ref(null)
 function showBound(target) {
@@ -26,6 +32,7 @@ async function continueUploading() {
   file.value = null
   if (fileInput.value) fileInput.value.value = ''
   title.value = ''; progress.value = 0; result.value = null; draft.value = null; message.value = ''
+  setStage(stages[0])
   window.scrollTo(0, 0)
 }
 const file = ref(null), title = ref(''), busy = ref(false), progress = ref(0)
@@ -37,7 +44,7 @@ const candidatePool = computed(() => analysisConfig.value?.pools[0])
 const analysisBusy = ref(false), draft = ref(null)
 const draftAnalysisActive = computed(() => !!draft.value && tasks.value.some(task =>
   task.videoId === draft.value.videoId && ['queued', 'running'].includes(task.status)))
-let categoryGeneration = 0
+let categoryGeneration = 0, reviewRequest = 0
 let polling = false
 let taskTimer
 const taskLabel = status => ({ queued: '等待分析', running: '分析中', succeeded: '草稿已生成', failed: '分析失败', interrupted: '执行中断' }[status] || status)
@@ -135,7 +142,13 @@ async function abandon(job) {
   finally { busy.value = false; await refresh() }
 }
 async function playback(video) {
-  try { result.value = { ...video, ...await request(`/videos/${video.videoId}/playback`) }; message.value = '签名地址已获取，仅用于当前验证。' }
+  try {
+    result.value = { ...video, ...await request(`/videos/${video.videoId}/playback`) }
+    message.value = '播放地址已获取。'
+    setStage(stages[0])
+    await nextTick()
+    previewHeading.value?.focus()
+  }
   catch (error) { reportError(error) }
 }
 async function movePage(offset) { page.value += offset; await refresh() }
@@ -157,6 +170,7 @@ async function reanalyze(videoId) {
 async function analysisCreated() {
   const reanalysis = analysisDialog.value?.reanalysis
   analysisDialog.value = null; taskPage.value = 1
+  setStage(stages[1])
   message.value = reanalysis
     ? '重新理解任务已创建，本次候选与附加要求已冻结。原草稿会保留到新结果校验成功。'
     : '理解任务已创建，本次候选与附加要求已冻结。分析成功后生成待审核草稿，关闭页面不影响后台执行。'
@@ -180,8 +194,15 @@ async function taskAction(task, action) {
   finally { analysisBusy.value = false }
 }
 async function showDraft(task) {
-  try { draft.value = await request(`/analysis-results/${task.resultId}`) }
-  catch (error) { reportError(error) }
+  const turn = ++reviewRequest
+  try {
+    const result = await request(`/analysis-results/${task.resultId}`)
+    if (turn !== reviewRequest) return
+    draft.value = result
+    setStage(stages[2])
+    await nextTick()
+    stagePanel.value?.querySelector('.review-heading h2')?.focus()
+  } catch (error) { if (turn === reviewRequest) reportError(error) }
 }
 async function taskMove(offset) { taskPage.value += offset; await refreshTasks().catch(reportError) }
 async function reviewChanged() { await Promise.all([refreshTasks(), refreshVideos()]).catch(reportError) }
@@ -194,6 +215,8 @@ watch(categoryId, () => {
   analysisDialog.value = null
   file.value = null; title.value = ''; message.value = ''; result.value = null
   draft.value = null
+  reviewRequest++
+  setStage(stages[0])
   videos.value = []; pending.value = []; tasks.value = []
   config.value = null; analysisConfig.value = null
   page.value = 1; taskPage.value = 1
@@ -217,7 +240,7 @@ onBeforeUnmount(() => { categoryGeneration += 1; clearInterval(taskTimer) })
 
 <template>
   <div class="page-container upload-page">
-    <header><h1>视频理解</h1><p>上传视频，创建后台分析任务并查看结构化草稿。草稿不会自动审核或正式发布。</p></header>
+    <header class="page-heading"><div><h1>视频理解</h1></div></header>
     <dialog ref="bindingDialog">
       <p>视频与课程绑定成功，是否返回课程组织？</p>
       <button class="secondary-button" @click="returnToCourse">返回</button>
@@ -234,8 +257,12 @@ onBeforeUnmount(() => { categoryGeneration += 1; clearInterval(taskTimer) })
       <p v-if="categoryError" role="alert">{{ categoryError }} <button type="button" @click="loadCategories">重试</button></p>
       <p v-else-if="!categoryLoading && !categories.length">暂无类别。请先到 <router-link to="/teacher/course-categories">课程类别</router-link> 创建。</p>
     </section>
-    <div v-if="categoryId" :key="categoryId">
+    <div v-if="categoryId" :key="categoryId" ref="stagePanel">
+    <div class="teacher-tabs video-stages" role="tablist" aria-label="视频制作流程">
+      <button v-for="name in stages" :key="name" type="button" role="tab" :aria-selected="stage === name" @click="setStage(name)">{{ name }}</button>
+    </div>
     <p v-if="message" class="notice" role="status">{{ message }}</p>
+    <div v-show="stage === stages[0]">
     <section class="panel upload-panel">
       <h2>视频上传</h2>
       <p>单文件上限 {{ config ? Math.floor(config.maxBytes / 1024 / 1024) : 500 }} MiB，时长不超过 60 分钟。重复文件仅提示，不重复上传或分析。</p>
@@ -248,7 +275,8 @@ onBeforeUnmount(() => { categoryGeneration += 1; clearInterval(taskTimer) })
       <div v-if="busy" role="status"><progress :value="progress" max="100"></progress><p>{{ phase }}</p></div>
     </section>
     <section v-if="result" class="panel upload-panel">
-      <h2>{{ result.title }}</h2><p>视频 ID：{{ result.videoId }} · {{ formatDuration(result.durationMs) }}</p>
+      <div class="section-title"><h2 ref="previewHeading" tabindex="-1">{{ result.title }}</h2><button class="secondary-button" @click="setStage(stages[1])">前往分析任务</button></div>
+      <p>{{ formatDuration(result.durationMs) }} · 已保存</p>
       <p v-if="result.expiresAt">访问地址有效期至 {{ new Date(result.expiresAt).toLocaleString() }}</p>
       <video v-if="result.playUrl" :key="result.playUrl" :src="result.playUrl" controls preload="metadata" @error="message = '播放地址不可用或已过期，可在视频列表重新获取。'"></video>
       <p v-else>{{ result.urlError }}</p>
@@ -259,25 +287,43 @@ onBeforeUnmount(() => { categoryGeneration += 1; clearInterval(taskTimer) })
       <p v-if="!pending.length">暂无待处理上传</p>
       <div v-for="job in pending" :key="job.uploadId" class="record"><div><strong>{{ job.title }}</strong><p>{{ pendingLabel(job.state) }} · {{ new Date(job.createdAt).toLocaleString() }}</p></div><div><button :disabled="busy" @click="recover(job)">恢复登记</button><button :disabled="busy" @click="abandon(job)">明确放弃</button></div></div>
     </section>
+    </div>
+    <div v-show="stage === stages[1]">
     <section class="panel upload-panel">
-      <h2>已保存视频（含尚未审核的视频）</h2><p>这里只确认上传和登记成功，不代表已经正式审核发布。</p>
+      <h2>已保存视频</h2>
       <p v-if="candidatePool">本次分析的知识点候选：{{ candidatePool.name }} · {{ candidatePool.total }} 条 · 修订 {{ candidatePool.knowledgeRevision }}</p>
       <p v-else-if="analysisConfig" class="notice">本类别暂无可用候选。请由类别负责人创建知识点集并新增知识点后再开始分析。</p>
       <button class="secondary-button" :disabled="analysisBusy" @click="refreshAnalysisConfig">刷新知识点组</button>
       <p v-if="analysisConfig && !analysisConfig.configured" class="notice">模型配置尚未填写，请配置后重启 Python 后端。</p>
       <p v-if="!videos.length">暂无已保存视频</p>
-      <div v-for="video in videos" :key="video.videoId" class="record"><div><strong>{{ video.title }}</strong><p>{{ formatDuration(video.durationMs) }} · {{ (video.sizeBytes / 1024 / 1024).toFixed(1) }} MiB</p></div><div><button :disabled="busy" @click="playback(video)">获取播放地址</button><button v-if="!video.reviewStatus" :disabled="busy || analysisBusy || !analysisConfig?.configured || !candidatePool || !video.canAnalyze" @click="analyze(video)">开始分析</button></div></div>
+      <div v-for="video in videos" :key="video.videoId" class="record">
+        <div><strong>{{ video.title }}</strong><p>{{ formatDuration(video.durationMs) }} · {{ (video.sizeBytes / 1024 / 1024).toFixed(1) }} MiB · {{ { draft: '待审核', publishing: '发布中', published: '已发布' }[video.reviewStatus] || '待分析' }}</p></div>
+        <div class="teacher-actions"><button :disabled="busy" @click="playback(video)">预览视频</button><button v-if="!video.reviewStatus" :disabled="busy || analysisBusy || !analysisConfig?.configured || !candidatePool || !video.canAnalyze" @click="analyze(video)">开始分析</button></div>
+      </div>
       <div class="pagination"><button :disabled="busy || page <= 1" @click="movePage(-1)">上一页</button><span>第 {{ page }} 页 · 共 {{ total }} 条</span><button :disabled="busy || page * 10 >= total" @click="movePage(1)">下一页</button></div>
     </section>
     <section class="panel upload-panel">
       <div class="section-title"><h2>分析任务</h2><button class="secondary-button" @click="refreshTasks().catch(reportError)">刷新</button></div>
       <p>任务串行执行，每 3 秒更新状态。仅对限流或服务暂不可用有限重试；超时、断流和截断不自动重试。</p>
       <p v-if="!tasks.length">暂无分析任务</p>
-      <div v-for="task in tasks" :key="task.taskId" class="record"><div><strong>{{ task.title }} · {{ task.status === 'succeeded' && !task.resultId ? '历史理解已被替换' : taskLabel(task.status) }}</strong><p>{{ task.calls.length }} 次模型请求<span v-if="task.errorMessage"> · {{ task.errorMessage }}</span></p><p v-for="call in task.calls" :key="call.callId">第 {{ call.callNo }} 次 · {{ callLabel(call.status) }}<span v-if="call.elapsedMs != null"> · {{ (call.elapsedMs / 1000).toFixed(1) }} 秒</span><span v-if="call.usage?.total_tokens != null"> · {{ call.usage.total_tokens }} tokens</span></p></div><div><button v-if="task.resultId" @click="showDraft(task)">播放核对与审核</button><template v-if="['failed', 'interrupted'].includes(task.status)"><button :disabled="analysisBusy" @click="taskAction(task, 'reparse')">重新解析已有响应</button><button :disabled="analysisBusy" @click="taskAction(task, 'retry')">重新请求模型</button></template></div></div>
+      <div v-for="task in tasks" :key="task.taskId" class="record">
+        <div>
+          <strong>{{ task.title }}</strong> <span class="task-state" :class="task.status">{{ task.status === 'succeeded' && !task.resultId ? '历史理解已被替换' : taskLabel(task.status) }}</span>
+          <p v-if="task.errorMessage">{{ task.errorMessage }}</p>
+          <details v-if="task.calls.length"><summary class="control-disclosure">{{ task.calls.length }} 次模型请求</summary>
+            <p v-for="call in task.calls" :key="call.callId">第 {{ call.callNo }} 次 · {{ callLabel(call.status) }}<span v-if="call.elapsedMs != null"> · {{ (call.elapsedMs / 1000).toFixed(1) }} 秒</span><span v-if="call.usage?.total_tokens != null"> · {{ call.usage.total_tokens }} tokens</span></p>
+          </details>
+        </div>
+        <div class="teacher-actions"><button v-if="task.resultId" @click="showDraft(task)">播放核对与审核</button><template v-if="['failed', 'interrupted'].includes(task.status)"><button :disabled="analysisBusy" @click="taskAction(task, 'reparse')">重新解析已有响应</button><button :disabled="analysisBusy" @click="taskAction(task, 'retry')">重新请求模型</button></template></div>
+      </div>
       <div class="pagination"><button :disabled="taskPage <= 1" @click="taskMove(-1)">上一页</button><span>第 {{ taskPage }} 页 · 共 {{ taskTotal }} 条</span><button :disabled="taskPage * 10 >= taskTotal" @click="taskMove(1)">下一页</button></div>
     </section>
+    </div>
+    <div v-show="stage === stages[2]">
     <VideoReviewPanel v-if="draft" :key="draft.resultId" :result-id="draft.resultId" :category-id="categoryId"
       :analysis-active="draftAnalysisActive" :reanalyzing="analysisBusy" @bound="showBound" @changed="reviewChanged" @reanalyze="reanalyze" />
+    <section v-else class="panel upload-panel"><p>从分析任务选择已经生成草稿的视频。</p><button type="button" class="secondary-button" @click="setStage(stages[1])">查看分析任务</button></section>
+    </div>
     <ReanalysisDialog v-if="analysisDialog" :key="analysisDialog.videoId" :video-id="analysisDialog.videoId" :category-id="categoryId"
       :reanalysis="analysisDialog.reanalysis" @close="analysisDialog = null" @created="analysisCreated" />
     </div>
@@ -285,9 +331,12 @@ onBeforeUnmount(() => { categoryGeneration += 1; clearInterval(taskTimer) })
 </template>
 
 <style scoped>
-.upload-page header p,.upload-panel p{color:var(--muted);font-size:13px;line-height:1.8;margin:8px 0}.upload-panel{padding:24px;margin-top:20px}.upload-panel h2{font-size:17px}.upload-panel form{display:grid;gap:16px;margin:20px 0}.upload-panel label{display:grid;gap:8px;font-size:13px}.upload-panel input{max-width:100%;border:1px solid var(--line);border-radius:8px;padding:10px;background:white}.upload-panel form button{justify-self:start}.upload-panel video{width:100%;max-height:440px;background:#111;border-radius:8px;margin-top:12px}.notice{padding:12px;background:#fff7e7;border-radius:8px;line-height:1.8;margin-top:16px}.record{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:16px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.record button,.pagination button{padding:8px 12px;background:white;border:1px solid var(--line);border-radius:6px;margin-left:6px}.section-title,.pagination{display:flex;justify-content:space-between;gap:12px;align-items:center}.pagination{margin-top:20px;font-size:12px}progress{width:100%}@media(max-width:600px){.record{align-items:flex-start;flex-direction:column}.upload-panel{padding:16px}}
+.upload-page header p,.upload-panel p{color:var(--muted);font-size:13px;line-height:1.8;margin:8px 0}.upload-panel{padding:24px;margin-top:20px}.upload-panel h2{font-size:17px}.upload-panel form{display:grid;gap:16px;margin:20px 0}.upload-panel label{display:grid;gap:8px;font-size:13px}.upload-panel input{max-width:100%;border:1px solid var(--line);border-radius:8px;padding:10px;background:white}.upload-panel form button{justify-self:start}.upload-panel video{width:100%;max-height:440px;background:#111;border-radius:8px;margin-top:12px}.notice{padding:12px;background:#fff7e7;border-radius:8px;line-height:1.8;margin-top:16px}.record{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:16px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.section-title,.pagination{display:flex;justify-content:space-between;gap:12px;align-items:center}.pagination{margin-top:20px;font-size:12px}progress{width:100%}@media(max-width:600px){.record{align-items:flex-start;flex-direction:column}.upload-panel{padding:16px}}
 </style>
 
 <style scoped>
-select{padding:10px;border:1px solid var(--line);border-radius:8px;background:white;max-width:100%}.draft-segment{padding:16px 0;border-bottom:1px solid var(--line)}.draft-segment h3{font-size:15px}
+.video-stages { margin: 16px 0 12px; }
+.task-state { display: inline-block; margin: 4px 0 4px 6px; padding: 2px 6px; border-radius: 5px; background: var(--teacher-quiet); color: var(--muted); font-size: 12px; }
+.task-state:is(.failed, .interrupted) { color: #9e3f34; background: #fff0f0; }
+.record summary { font-size: 13px; color: var(--muted); }
 </style>

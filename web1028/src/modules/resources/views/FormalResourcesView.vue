@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { teachingRequest } from '../../teaching/api.js'
 import { resourceRequest } from '../api.js'
@@ -15,8 +15,11 @@ const videoResultId = computed(() =>
   route.query.categoryId === categoryId.value && typeof route.query.videoResultId === 'string' ? route.query.videoResultId : '')
 const categoryError = ref('')
 const questionType = ref(''), pointId = ref(''), uploadedBy = ref(''), questionIdInput = ref('')
-const items = ref([]), uploaders = ref([]), total = ref(0), page = ref(1), pageSize = 20
+const items = ref([]), uploaders = ref([]), total = ref(0), page = ref(1), questionPageSize = 12
+const questionPageCount = computed(() => Math.ceil(total.value / questionPageSize))
+const videoPageSize = 20
 const selected = ref(null), loading = ref(false), error = ref(''), detailError = ref('')
+const questionDialog = ref(null)
 const points = computed(() => categoryDetail.value?.knowledgeSet?.points || [])
 const emptyVideoFilters = () => ({ videoId: '', keyword: '', knowledgePoint: '', uploadedBy: '' })
 const videoFilters = reactive(emptyVideoFilters())
@@ -66,7 +69,7 @@ async function loadVideos() {
   if (!categoryId.value) return
   const current = generation, requestNo = ++videoRequest
   videoLoading.value = true; videoError.value = ''
-  const params = new URLSearchParams({ categoryId: categoryId.value, page: String(videoPage.value), pageSize: String(pageSize) })
+  const params = new URLSearchParams({ categoryId: categoryId.value, page: String(videoPage.value), pageSize: String(videoPageSize) })
   for (const [name, value] of Object.entries(videoFilters)) {
     if (value.trim()) params.set(name, value.trim())
   }
@@ -106,7 +109,7 @@ async function loadQuestions() {
   if (!categoryId.value) return
   const current = generation, requestNo = ++listRequest, requestedPage = page.value
   loading.value = true; error.value = ''
-  const params = new URLSearchParams({ categoryId: categoryId.value, page: String(requestedPage), pageSize: String(pageSize) })
+  const params = new URLSearchParams({ categoryId: categoryId.value, page: String(requestedPage), pageSize: String(questionPageSize) })
   if (questionType.value) params.set('questionType', questionType.value)
   if (pointId.value) params.set('pointId', pointId.value)
   if (uploadedBy.value) params.set('uploadedBy', uploadedBy.value)
@@ -124,7 +127,10 @@ async function openQuestion(id) {
   selected.value = null; detailError.value = ''
   try {
     const result = await resourceRequest(`/questions/${encodeURIComponent(id)}`)
-    if (current === generation && requestNo === detailRequest && result.categoryId === categoryId.value) selected.value = result
+    if (current !== generation || requestNo !== detailRequest || result.categoryId !== categoryId.value || tab.value !== '题目') return
+    selected.value = result
+    await nextTick()
+    if (requestNo === detailRequest && questionDialog.value && !questionDialog.value.open) questionDialog.value.showModal()
   } catch (caught) { if (current === generation && requestNo === detailRequest) detailError.value = caught.message }
 }
 async function movePage(offset) { page.value += offset; selected.value = null; await loadQuestions() }
@@ -145,7 +151,7 @@ onMounted(async () => {
 
 <template>
   <div class="page-container question-library">
-    <header class="page-heading"><div><h1>正式资源库</h1><p>浏览课程类别中的正式资源。</p></div></header>
+    <header class="page-heading"><h1>正式资源库</h1></header>
     <section class="panel context-panel">
       <label for="library-category">课程类别</label>
       <select id="library-category" :value="categoryId" @change="selectCategory($event.target.value)">
@@ -154,9 +160,9 @@ onMounted(async () => {
       </select>
       <p v-if="categoryError" class="error" role="alert">{{ categoryError }}</p>
     </section>
-    <div class="tabs" role="tablist" aria-label="资源类型">
+    <div class="teacher-tabs" role="tablist" aria-label="资源类型">
       <button v-for="name in ['视频与片段', '文档', '题目']" :key="name" type="button" role="tab"
-        :aria-selected="tab === name" :class="{ active: tab === name }" @click="setTab(name)">{{ name }}</button>
+        :aria-selected="tab === name" @click="setTab(name)">{{ name }}</button>
     </div>
     <template v-if="tab === '视频与片段'">
       <section v-if="categoryId && videoResultId" aria-label="正式视频内容">
@@ -184,17 +190,17 @@ onMounted(async () => {
           <p v-if="videoError" role="alert" class="error">{{ videoError }} <button type="button" @click="loadVideos">重试</button></p>
           <p v-else-if="videoLoading" role="status">正在加载正式视频…</p>
           <p v-else-if="!videos.length" class="muted">当前筛选下没有正式视频。</p>
-          <div v-else class="table-wrap"><table>
-            <thead><tr><th>视频 ID</th><th>视频名称</th><th>知识点</th><th>上传者</th><th scope="col">操作</th></tr></thead>
+          <div v-else class="table-wrap"><table class="teacher-data-table">
+            <thead><tr><th scope="col">视频名称</th><th scope="col">知识点</th><th scope="col">上传者</th><th scope="col">操作</th></tr></thead>
             <tbody><tr v-for="video in videos" :key="video.videoId">
-              <td class="resource-id">{{ video.videoId }}</td><td>{{ video.title }}</td>
+              <th scope="row">{{ video.title }}<small class="resource-id">{{ video.videoId }}</small></th>
               <td>{{ video.videoKnowledgePoints.join('、') || '—' }}</td><td>{{ video.uploaderName || '—' }}</td>
-              <td><RouterLink class="link-button" :to="videoLocation(video.resultId)">查看正式内容</RouterLink></td>
+              <td><RouterLink class="secondary-button" :to="videoLocation(video.resultId)">查看内容</RouterLink></td>
             </tr></tbody>
           </table></div>
-          <div v-if="videoTotal > pageSize" class="pagination"><span>共 {{ videoTotal }} 个视频 · 第 {{ videoPage }} 页</span><div>
+          <div v-if="videoTotal > videoPageSize" class="pagination"><span>共 {{ videoTotal }} 个视频 · 第 {{ videoPage }} 页</span><div>
             <button type="button" :disabled="videoPage <= 1 || videoLoading" @click="moveVideoPage(-1)">上一页</button>
-            <button type="button" :disabled="videoPage * pageSize >= videoTotal || videoLoading" @click="moveVideoPage(1)">下一页</button>
+            <button type="button" :disabled="videoPage * videoPageSize >= videoTotal || videoLoading" @click="moveVideoPage(1)">下一页</button>
           </div></div>
         </template>
       </section>
@@ -217,23 +223,58 @@ onMounted(async () => {
         <p v-if="error" role="alert" class="error">{{ error }} <button type="button" @click="loadQuestions">重试</button></p>
         <p v-else-if="loading" role="status">正在加载题目…</p>
         <p v-else-if="!items.length" class="muted">当前筛选下没有正式题目。</p>
-        <div v-else class="table-wrap"><table><thead><tr><th>题目 ID</th><th>题型</th><th>题干</th><th>知识点</th><th>上传者</th></tr></thead>
-          <tbody><tr v-for="item in items" :key="item.questionId" class="question-row" @click="openQuestion(item.questionId)"><td><button type="button" class="link-button" @click.stop="openQuestion(item.questionId)">{{ item.questionId }}</button></td><td>{{ typeLabel(item.questionType) }}</td><td>{{ excerpt(item.stem) }}</td><td>{{ item.knowledgePoints.map(point => point.name).join('、') || '—' }}</td><td>{{ item.uploaderName }}</td></tr></tbody>
+        <div v-else class="table-wrap"><table class="teacher-data-table"><thead><tr><th scope="col">题干</th><th scope="col">题型</th><th scope="col">知识点</th><th scope="col">上传者</th><th scope="col">操作</th></tr></thead>
+          <tbody><tr v-for="item in items" :key="item.questionId">
+            <th scope="row">{{ excerpt(item.stem) }}<small class="resource-id">{{ item.questionId }}</small></th>
+            <td>{{ typeLabel(item.questionType) }}</td><td>{{ item.knowledgePoints.map(point => point.name).join('、') || '—' }}</td><td>{{ item.uploaderName }}</td>
+            <td><button type="button" class="secondary-button" aria-haspopup="dialog" @click="openQuestion(item.questionId)">查看题目</button></td>
+          </tr></tbody>
         </table></div>
-        <div v-if="total > pageSize" class="pagination"><span>共 {{ total }} 题 · 第 {{ page }} 页</span><div><button type="button" :disabled="page <= 1 || loading" @click="movePage(-1)">上一页</button><button type="button" :disabled="page * pageSize >= total || loading" @click="movePage(1)">下一页</button></div></div>
+        <div v-if="questionPageCount > 1" class="pagination"><span>共 {{ total }} 题 · 第 {{ page }} 页 / 共 {{ questionPageCount }} 页</span><div><button type="button" :disabled="page <= 1 || loading" @click="movePage(-1)">上一页</button><button type="button" :disabled="page >= questionPageCount || loading" @click="movePage(1)">下一页</button></div></div>
         <p v-if="detailError" role="alert" class="error">{{ detailError }}</p>
-        <section v-if="selected" class="detail" aria-label="题目详情"><div class="section-head"><h3>题目详情</h3><button type="button" @click="selected = null">关闭</button></div>
+        <dialog ref="questionDialog" class="detail" aria-labelledby="resource-question-title" @close="selected = null">
+          <template v-if="selected">
+          <div class="section-head"><h3 id="resource-question-title">题目详情</h3><button type="button" autofocus @click="questionDialog.close()">关闭</button></div>
           <p class="muted">{{ selected.questionId }} · {{ typeLabel(selected.questionType) }} · 上传者 {{ selected.uploaderName }}</p>
           <p class="stem">{{ selected.stem }}</p>
           <ol class="options"><li v-for="(option, index) in selected.options" :key="option.option_id" :class="{ correct: selected.correctOptionIds.includes(option.option_id) }"><span>{{ optionLabel(index) }}.</span> {{ option.text }}<strong v-if="selected.correctOptionIds.includes(option.option_id)">正确答案</strong></li></ol>
           <p><strong>知识点：</strong>{{ selected.knowledgePoints.map(point => point.name).join('、') || '—' }}</p>
           <p><strong>解析：</strong>{{ selected.explanation || '未提供' }}</p>
-        </section>
+          </template>
+        </dialog>
       </template>
     </section>
   </div>
 </template>
 
 <style scoped>
-.question-library{display:grid;gap:16px}.page-heading p,.muted{color:var(--muted)}.context-panel,.question-panel{padding:22px}.context-panel{display:flex;align-items:center;gap:14px}.context-panel label,.filters label{font-size:13px;font-weight:600}.context-panel select{min-width:260px}.tabs{display:flex;gap:8px}.tabs button{border:1px solid var(--line);background:white;padding:10px 18px;border-radius:8px}.tabs button.active{background:#e9f2ff;color:#174882;border-color:#8ab2e8;font-weight:700}.section-head,.pagination{display:flex;align-items:center;justify-content:space-between;gap:12px}.section-head h2,.section-head h3{margin:0}.filters{display:flex;flex-wrap:wrap;align-items:end;gap:12px;margin:18px 0}.filters label{display:grid;gap:6px}.filters select,.filters input{min-width:150px;max-width:240px}.filters button,.pagination button,.section-head button:not(.primary){padding:9px 12px;border:1px solid var(--line);background:white;border-radius:7px}.primary{padding:10px 15px;border:0;border-radius:7px;background:#2364ad;color:white}.question-library input,.question-library select{padding:9px;border:1px solid var(--line);border-radius:7px;background:white}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:12px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--muted);white-space:nowrap}td:first-child{min-width:180px}.resource-id{overflow-wrap:anywhere;max-width:250px}td:last-child a{white-space:nowrap}.question-row{cursor:pointer}.question-row:hover{background:#f7faff}.link-button{border:0;background:none;padding:0;color:#145aa6;text-align:left;cursor:pointer;overflow-wrap:anywhere}.detail{border-top:1px solid var(--line);margin-top:24px;padding-top:20px;line-height:1.7}.stem{font-weight:650;white-space:pre-wrap}.options{list-style:none;padding:0;display:grid;gap:8px}.options li{padding:9px 12px;border-radius:7px;background:#f7f9fc}.options li.correct{background:#e9f6ed}.options li span{display:inline-block;min-width:24px}.options strong{font-size:12px;margin-left:12px;color:#19713b}.error{color:#a22}.pagination{margin-top:16px;font-size:13px}@media(max-width:650px){.context-panel{align-items:stretch;flex-direction:column}.context-panel select{min-width:0;width:100%}.question-panel{padding:16px}}
+.question-library { display: grid; gap: 14px; }
+.question-library > .page-heading { margin-bottom: 0; }
+.context-panel, .question-panel { padding: 16px; }
+.context-panel, .section-head, .pagination { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.context-panel select { width: min(100%, 300px); }
+.section-head, .pagination { justify-content: space-between; }
+.section-head h2, .section-head h3 { margin: 0; font-size: 16px; }
+.filters { display: flex; align-items: end; flex-wrap: wrap; gap: 10px; margin: 12px 0; }
+.filters label { display: grid; gap: 5px; min-width: 130px; font-size: 13px; }
+.filters select, .filters input { max-width: 230px; }
+.table-wrap { overflow: auto; padding: 2px; }
+table { min-width: 550px; }
+th[scope=row] { min-width: 150px; overflow-wrap: anywhere; }
+.resource-id { display: block; margin-top: 3px; font-weight: 400; }
+td:last-child { white-space: nowrap; }
+.pagination { margin-top: 12px; font-size: 13px; }
+.pagination > div { display: flex; gap: 8px; }
+.muted, .error { font-size: 13px; }
+.muted { color: var(--muted); }
+.error { color: #9e3f34; }
+.detail { width: min(680px, calc(100vw - 32px)); max-height: 88dvh; margin: auto; padding: 16px; border: 1px solid var(--teacher-border); border-radius: 12px; color: var(--ink); line-height: 1.65; }
+.detail::backdrop { background: rgb(30 35 54 / .45); }
+.detail p { margin-top: 8px; overflow-wrap: anywhere; }
+.stem { font-weight: 650; white-space: pre-wrap; }
+.options { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 6px; }
+.options li { padding: 8px 10px; border-radius: 7px; background: var(--teacher-quiet); overflow-wrap: anywhere; }
+.options li.correct { background: #e9f6ed; }
+.options li span { display: inline-block; min-width: 24px; }
+.options strong { font-size: 12px; margin-left: 10px; color: #19713b; }
 </style>

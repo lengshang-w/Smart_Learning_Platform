@@ -117,3 +117,38 @@ class AdvancedPortraitTests(unittest.TestCase):
         self.assertEqual(saved['knowledgeSummary']['axis']['value'], 100)
         self.learning.formal_video = lambda video: {}
         self.assertIsNone(self.learning.portrait('demo-student')['knowledgeSummary']['axis']['value'])
+
+    def test_multitag_question_uses_original_score_for_each_point_and_keeps_latest_result(self):
+        self.teaching.unpublish_course(self.cid)
+        fixture.QuizPathwayTests.link(self, self.pid)
+        fixture.QuizPathwayTests.link(self, self.pid2)
+        seed_video(self.db, 'multitag-scope', published=True)
+        self.teaching.bind_videos(self.sid, ['multitag-scope'], ['multitag-scope'])
+        self.teaching.publish_course(self.cid, self.teacher)
+        self.learning.formal_video = lambda video: dict(
+            video_knowledge_point_ids=[self.pid, self.pid2],
+            video_knowledge_points=['知识点一', '知识点二'], knowledge_point_source='formal')
+        fixture.QuizPathwayTests.complete_video(self, 'multitag-scope')
+
+        before = fixture.QuizPathwayTests.start(self, 'multitag-first')
+        result = self.student.write('demo-student', before['attemptId'],
+            fixture.QuizPathwayTests.payload(self, single=['choice-beta'], multiple=['choice-alpha', 'choice-gamma']), True)
+        self.assertEqual(result['totalScore'], 12.5)
+        retry = fixture.QuizPathwayTests.start(self, 'multitag-retry')
+        result = self.student.write('demo-student', retry['attemptId'],
+            fixture.QuizPathwayTests.payload(self, single=['choice-beta'], multiple=['choice-alpha']), True)
+        self.assertEqual(result['totalScore'], 8.75)
+
+        # Recompute from already-submitted attempts, as when reading data after a rule upgrade.
+        self.learning.now = lambda: int((datetime.now(timezone.utc) + timedelta(days=1)).timestamp() * 1000)
+        portrait = self.learning.portrait('demo-student')
+        points = {item['pointId']: item for item in portrait['knowledgeSummary']['points']}
+        for point_id in (self.pid, self.pid2):
+            rows = [row for row in points[point_id]['evidence'] if row['questionId'] == 'q2']
+            self.assertEqual(len(rows), 1)
+            self.assertEqual((rows[0]['score'], rows[0]['maxScore']), (3.75, 7.5))
+            self.assertEqual(rows[0]['attemptId'], retry['attemptId'])
+            self.assertEqual(rows[0]['knowledgePointCount'], 2)
+
+        self.assertEqual(self.student.get('demo-student', before['attemptId'])['totalScore'], 12.5)
+        self.assertEqual(self.student.get('demo-student', retry['attemptId'])['totalScore'], 8.75)

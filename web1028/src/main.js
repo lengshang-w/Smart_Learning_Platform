@@ -1,5 +1,7 @@
 import { createApp } from 'vue'
 import './styles.css'
+import './modules/student/student-controls.css'
+import './modules/teaching/teacher-controls.css'
 import App from './App.vue'
 import router from './router'
 

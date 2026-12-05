@@ -14,6 +14,7 @@ const loading = ref(false), busy = ref(false), error = ref(''), contextError = r
 const receipt = ref(null), pending = ref([]), pendingError = ref(''), uploadId = ref(''), recoverId = ref('')
 const contextual = computed(() => !!(route.query.courseId || route.query.sectionId))
 const canUpload = computed(() => categoryId.value && file.value && !loading.value && !busy.value && !contextError.value)
+const pendingInCategory = computed(() => pending.value.filter(item => item.categoryId === categoryId.value))
 let generation = 0, alive = true
 function clearFile() { file.value = null; uploadId.value = ''; recoverId.value = ''; if (fileInput.value) fileInput.value.value = '' }
 async function loadPending() {
@@ -116,16 +117,16 @@ onBeforeUnmount(() => { alive = false; ++generation })
 
 <template>
   <div class="page-container document-intake">
-    <header class="page-heading"><div><h1>上传文档</h1><p class="page-description">保存 PDF 教学资料，供课程使用与知识库更新。</p></div><button v-if="contextual" class="secondary-button" @click="returnToCourse">返回课程小节</button></header>
+    <header class="page-heading"><div><h1>上传文档</h1><p v-if="target" class="page-description">{{ target.courseName }} / {{ target.chapterTitle }} / {{ target.sectionTitle }}</p></div><button v-if="contextual" class="secondary-button" @click="returnToCourse">返回课程小节</button></header>
     <section class="panel upload-panel" aria-label="上传文档">
       <p v-if="loading" role="status">正在读取上传设置…</p>
       <p v-if="contextError" class="error" role="alert">{{ contextError }} <button class="text-link" @click="initialize">重试</button></p>
-      <p v-if="target" class="target-note">上传到：{{ target.courseName }} / {{ target.chapterTitle }} / {{ target.sectionTitle }}。保存后自动绑定。</p>
+      <p v-if="target" class="target-note">保存后自动绑定到当前小节。</p>
       <form @submit.prevent="upload">
         <label>课程类别<select v-model="categoryId" aria-label="课程类别" :disabled="busy || loading || contextual"><option value="">请选择课程类别</option><option v-for="category in categories" :key="category.categoryId" :value="category.categoryId">{{ category.name }}</option></select></label>
         <template v-if="categoryId && !contextError">
-          <label>选择 PDF<input ref="fileInput" type="file" accept=".pdf,application/pdf" :disabled="busy" @change="choose"></label>
-          <p class="muted">仅支持非加密 PDF<span v-if="config">，最大 {{ formatBytes(config.maxBytes) }}</span>。<span v-if="file">已选：{{ file.name }} · {{ formatBytes(file.size) }}</span></p>
+          <label>选择 PDF<input ref="fileInput" type="file" accept=".pdf,application/pdf" aria-describedby="document-file-hint" :disabled="busy" @change="choose"></label>
+          <p id="document-file-hint" class="muted">仅支持非加密 PDF<span v-if="config">，最大 {{ formatBytes(config.maxBytes) }}</span>。<span v-if="file">已选：{{ file.name }} · {{ formatBytes(file.size) }}</span></p>
           <label>文档标题<input v-model="title" maxlength="200" :disabled="busy" placeholder="填写文档标题"></label>
           <p v-if="!contextual" class="muted">保存到当前类别资源库，不自动绑定课程小节。</p>
           <button class="primary-button" type="submit" :disabled="!canUpload">{{ busy ? '正在处理…' : '上传并保存' }}</button>
@@ -136,13 +137,17 @@ onBeforeUnmount(() => { alive = false; ++generation })
       <p v-if="receipt?.bindingError" class="error" role="alert">{{ receipt.bindingError }} <button class="text-link" :disabled="busy" @click="retryBinding">重试绑定</button></p>
       <p v-if="error" class="error" role="alert">{{ error }}</p>
       <button v-if="recoverId" class="secondary-button" :disabled="busy" @click="recover(recoverId)">恢复上传登记</button>
-      <div v-if="pending.filter(p => p.categoryId === categoryId).length" class="pending-uploads"><h3>待恢复的上传</h3><p v-for="item in pending.filter(p => p.categoryId === categoryId)" :key="item.uploadId">{{ item.title }} <button class="text-link" :disabled="busy" @click="recover(item.uploadId)">恢复登记</button><button class="text-link" :disabled="busy" @click="abandon(item.uploadId)">放弃上传</button></p><p class="muted">确认上传未完成时可放弃后重传；系统会先核验对象，不会删除已入库的文档。</p></div>
+      <div v-if="pendingInCategory.length" class="pending-uploads"><h3>待恢复的上传</h3><div v-for="item in pendingInCategory" :key="item.uploadId" class="pending-row">
+        <strong>{{ item.title }}</strong><div class="teacher-actions"><button class="secondary-button" :disabled="busy" @click="recover(item.uploadId)">恢复登记</button><button class="tertiary-button danger" :disabled="busy" @click="abandon(item.uploadId)">放弃上传</button></div>
+      </div><p class="muted">确认上传未完成时可放弃后重传，系统会先核验对象。</p></div>
       <p v-if="pendingError" class="error">上传恢复列表：{{ pendingError }} <button class="text-link" @click="loadPending">重试</button></p>
     </section>
-    <section class="panel saved-panel" aria-label="已保存文档"><h2>已保存文档</h2><DocumentBrowser ref="browser" :category-id="categoryId" simple manage-pending /><KnowledgeUpdatePanel /></section>
+    <section class="panel saved-panel" aria-label="已保存文档"><h2>已保存文档</h2><DocumentBrowser ref="browser" :category-id="categoryId" simple manage-pending /></section>
+    <section class="panel saved-panel" aria-label="知识库更新"><KnowledgeUpdatePanel /></section>
   </div>
 </template>
 
 <style scoped>
+.pending-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .document-intake{max-width:1200px}.page-heading{display:flex;justify-content:space-between;align-items:start;gap:16px}.upload-panel,.saved-panel{padding:24px;margin-bottom:22px}.upload-panel form{display:grid;gap:16px;max-width:680px}.upload-panel label{display:grid;gap:8px;font-size:13px}.upload-panel input,.upload-panel select{box-sizing:border-box;width:100%;min-width:0;padding:11px 12px;border:1px solid var(--line);border-radius:8px;font:inherit;background:var(--surface,#fff);color:var(--ink)}.upload-panel .primary-button{justify-self:start}.muted{font-size:13px;color:var(--muted);line-height:1.7;margin:0}.target-note{background:#eef6ff;color:#22558b;padding:13px;border-radius:8px;line-height:1.7;font-size:13px}.error{color:#a22;font-size:13px;line-height:1.7}.success{color:#147951;font-size:14px}.receipt-id{font-family:monospace;font-size:12px;overflow-wrap:anywhere}.text-link{border:0;background:none;color:#246be4;font:inherit;cursor:pointer}.pending-uploads{border-top:1px solid var(--line);margin-top:20px;padding-top:12px;font-size:13px}.saved-panel h2,.pending-uploads h3{font-size:17px;margin:0 0 16px}@media(max-width:550px){.upload-panel,.saved-panel{padding:17px}.page-heading{flex-wrap:wrap}}
 </style>

@@ -2,7 +2,7 @@
 import math
 from datetime import datetime, timedelta, timezone
 
-RULE_VERSION = 'learning-portrait-v2.0'
+RULE_VERSION = 'learning-portrait-v2.5'
 TZ = timezone(timedelta(hours=8))
 DAY_MS = 86400000
 ACTIVE_DAY_MS = 10 * 60000

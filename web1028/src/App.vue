@@ -34,6 +34,7 @@ const activeModule = computed(() => {
   return route.meta.pagePath || route.path
 })
 const navigation = computed(() => rolePages(role.value.id))
+const viewKey = computed(() => route.meta.pagePath === '/teacher/portraits' ? route.meta.pagePath : route.path)
 watch(() => route.fullPath, () => {
   document.title = `${route.meta.title || '智学'} · 智学平台`
 }, { immediate: true })
@@ -43,8 +44,8 @@ watch(() => route.fullPath, () => {
  <router-view v-if="route.meta.public" />
  <div v-else-if="sessionUser" class="platform-shell">
   <button class="skip-link" @click="focusContent">跳到主要内容</button>
-  <div class="workspace">
-   <header class="topbar"><div class="breadcrumb"><span>{{ role.label }}</span><AppIcon name="chevron" :size="13" /><template v-if="quizPage"><router-link :to="courseReturn">课程组织</router-link><AppIcon name="chevron" :size="13" /></template><strong>{{ route.meta.title }}</strong></div><div class="header-right"><span class="signed-in-user">{{ sessionUser.name }}<small>{{ role.label }}</small></span><span class="avatar" aria-hidden="true">{{ role.short }}</span><button class="logout-button" :disabled="loggingOut" @click="signOut">{{ loggingOut ? '正在退出…' : '退出登录' }}</button></div></header>
+  <div class="workspace" :class="{ 'student-workspace': role.id === 'student', 'teacher-controls': role.id === 'teacher' }">
+   <header class="topbar"><div class="breadcrumb"><span>{{ role.label }}</span><AppIcon name="chevron" :size="13" /><template v-if="quizPage"><router-link :to="courseReturn">课程组织</router-link><AppIcon name="chevron" :size="13" /></template><strong>{{ route.meta.title }}</strong></div><div class="header-right"><span class="signed-in-user">{{ sessionUser.name }}<small>{{ role.label }}</small></span><span class="avatar" aria-hidden="true">{{ role.short }}</span><button class="logout-button" :class="{ 'secondary-button': role.id === 'student' }" :disabled="loggingOut" @click="signOut">{{ loggingOut ? '正在退出…' : '退出登录' }}</button></div></header>
    <nav class="workspace-nav" aria-label="模块导航">
     <router-link v-for="item in navigation" :key="item.path" :to="item.path"
       :class="{ current: item.path === activeModule }"
@@ -53,7 +54,7 @@ watch(() => route.fullPath, () => {
    <p v-if="navigationFailure" class="session-notice error" role="alert">{{ navigationFailure.message }} <button class="secondary-button" @click="retryNavigation">刷新页面</button></p>
    <p v-if="logoutError" class="session-notice error" role="alert">退出失败：{{ logoutError }} 当前登录状态仍保留。</p>
    <p v-if="route.query.access === 'denied'" class="session-notice" role="status">当前账号无权访问其他身份的工作区，已返回{{ role.label }}。</p>
-   <main id="main-content" tabindex="-1"><router-view :key="route.path" /></main>
+   <main id="main-content" tabindex="-1"><router-view :key="viewKey" /></main>
   </div>
  </div>
  <div v-else class="session-loading" role="status">正在检查登录状态…</div>

@@ -12,6 +12,7 @@ from backend.app.modules.student.assessments import AssessmentGateway
 from backend.app.modules.student.models import EvidenceInput, SessionInput
 from backend.app.modules.student.pathway import PathwayService
 from backend.app.modules.student.portrait_rules import TZ
+from backend.app.modules.student.router import student_resources
 from backend.app.modules.student.service import LearningService
 from backend.app.modules.resources.publication import PublicationService
 from test_teaching import seed_video
@@ -324,6 +325,30 @@ class QuizPathwayTests(unittest.TestCase):
         self.assertEqual(video['kind'],'review')
         self.assertEqual(video['assessmentEvidence'][0]['evidence'][0]['questionId'],'q1')
         self.assertEqual(video['assessmentEvidence'][0]['matchedVideoCount'],1)
+
+    def test_resource_center_uses_formal_weakness_and_reports_empty_reasons(self):
+        seed_video(self.db, 'resource-center-video', published=True)
+        payload = dict(video_title='正式视频', duration_ms=60000,
+                       video_knowledge_point_ids=[self.pid], video_knowledge_points=['正式知识点'],
+                       knowledge_point_source='formal', segments=[dict(segment_id='resource-clip',
+                           title='片段', start_ms=0, end_ms=30000, duration_ms=30000, knowledge_points=['正式知识点'])])
+        self.app.state.publication_service = NS(read_published=lambda _: payload)
+
+        def recommendations(kind, keyword=''):
+            return student_resources(NS(app=self.app), {'id': 'demo-student'}, kind=kind, mode='recommended',
+                                     keyword=keyword, point='', maxMinutes=None, page=1, pageSize=12)
+
+        self.assertEqual(recommendations('video')['recommendationState'], 'no_assessments')
+        self.submit('resources-weak')
+        video = recommendations('video')
+        self.assertEqual(video['recommendationState'], 'ready')
+        self.assertEqual(video['weakPointCount'], 1)
+        self.assertEqual(video['items'][0]['videoId'], 'resource-center-video')
+        self.assertEqual(recommendations('segment')['items'][0]['segmentId'], 'resource-clip')
+        self.assertEqual(recommendations('video', 'missing')['recommendationState'], 'filtered_out')
+        self.assertEqual(recommendations('document')['recommendationState'], 'no_matching_resources')
+        self.submit('resources-strong', single=['choice-beta'])
+        self.assertEqual(recommendations('video')['recommendationState'], 'no_weak_points')
 
     def test_multiple_quizzes_average_questions_not_quiz_totals(self):
         self.link(self.pid)

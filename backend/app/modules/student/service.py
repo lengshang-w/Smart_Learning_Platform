@@ -369,7 +369,6 @@ class LearningService:
                       'todayDurationMs': trend[-1]['studyDurationMs'], 'last30CompleteDaysDurationMs': union_duration(ranges, int(today.timestamp() * 1000) - 30 * DAY_MS, int(today.timestamp() * 1000))},
             'diagnosis': {'source': 'rule', 'text': f'近30天记录了{round(duration / 60000, 2)}分钟有效学习（视频与测验活动区间去重）。测验与探究数据不足，暂不判断综合能力或风险。'},
             'evidenceRefs': refs[-20:], 'limitations': ['助手学习不计入画像', '完成标记不等于已掌握', '未接入测验与探究评分', '仅统计平台可观测的视频与测验活动，不代表专注度', '7天有效学习日是观察事实，不是规律性评分', '个人画像不是课程画像，不生成五维总分']}
-        value['ruleVersion']='learning-portrait-v2.4'
         value['quizTimeEvidence'] = quiz_time_evidence(quiz_rows, now)
         value['stats']['videoDurationMs'] = union_duration(video_ranges, end=now)
         value['stats']['quizDurationMs'] = union_duration([(i['start_ms'], i['end_ms']) for i in quiz_rows], end=now)
@@ -393,7 +392,6 @@ class LearningService:
                 item.update(inquiry['axis'])
         value['scopeLabel'] = '个人学习行为、正式测验与学生提交的探究过程'
         value['limitations'][-1] = '知识掌握与探究量规阈值为课设拟定参数，尚未经实证验证'
-        value['limitations'].append('综合题暂缺分知识点评分，仅单知识点题进入知识掌握；同题取近90天最新有效提交，重复作答不增加独立题目数')
         value['limitations'].append('探究深度当前按结构化过程证据完整度估计，内容正确性与创新质量尚需进一步验证')
         for item in radar:
             item.update(displayValue=item['value'] if item['ready'] else 50,

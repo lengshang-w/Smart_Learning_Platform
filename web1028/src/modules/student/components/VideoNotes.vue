@@ -90,7 +90,7 @@ onMounted(load)
     <p v-if="saveError" role="alert">{{ saveError }}</p>
     <p v-if="notice" role="status">{{ notice }}</p>
     <p v-if="loading" role="status">正在读取笔记…</p>
-    <p v-else-if="loadError" role="alert">{{ loadError }} <button class="text-link" :disabled="saving" @click="load">重试</button></p>
+    <p v-else-if="loadError" role="alert">{{ loadError }} <button class="secondary-button" :disabled="saving" @click="load">重试</button></p>
     <p v-else-if="!notes.length">还没有该视频的学习笔记。</p>
     <ul v-if="notes.length">
       <li v-for="note in notes" :key="note.noteId">
@@ -106,7 +106,7 @@ onMounted(load)
 .video-notes { border-top: 1px solid var(--line); padding: 18px 20px; }
 h3 { margin: 0 0 12px; font-size: 16px; }
 label { display: grid; gap: 6px; margin-bottom: 8px; font-size: 13px; }
-textarea { width: 100%; padding: 8px; border: 1px solid var(--line); border-radius: 6px; resize: vertical; font: inherit; }
+textarea { width: 100%; resize: vertical; }
 p { overflow-wrap: anywhere; color: var(--muted); font-size: 13px; white-space: pre-wrap; }
 ul { padding: 0; list-style: none; }
 li { border-top: 1px solid var(--line); padding: 8px 0; }

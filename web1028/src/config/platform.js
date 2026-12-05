@@ -7,7 +7,7 @@ export const roles = [
 const page = (role, slug, title, icon, group, owner, description, areas, extra = {}) => ({ role, path: `/${role}/${slug}`, title, icon, group, owner, description, areas, ...extra })
 export const pages = [
   page('student', 'home', '今日学习', 'home', '我的学习', 'A', '学习安排、最近进度与常用入口。', ['今日安排', '继续学习', '学习概览'], { home: true }),
-  page('student', 'course-content', '课程内容', 'book', '我的学习', 'A', '按照课程—章—小节目录进入视频学习，完成小节视频后可作答小节测验。', ['课程目录', '学习内容', '笔记与学习支持'], { tabs: ['视频学习', '小节测验', '学习笔记'], layout: 'split', action: '进入学习', related: '/student/player' }),
+  page('student', 'course-content', '我的课程', 'book', '我的学习', 'A', '按照课程—章—小节目录进入视频学习，完成小节视频后可作答小节测验。', ['课程目录', '学习内容', '笔记与学习支持'], { tabs: ['视频学习', '小节测验', '学习笔记'], layout: 'split', action: '进入学习', related: '/student/player' }),
   page('student', 'learning', '个性化路径', 'path', '我的学习', 'A', '按课程顺序查看学习节点与下一步安排。', ['课程学习路径', '节点详情与学习依据'], { action: '重新规划' }),
   page('student', 'resources', '资源中心', 'library', '我的学习', 'A', '查找已发布的学习资源，并进入对应片段。', ['资源筛选', '学习资源列表', '资源详情'], { tabs: ['全部资源', '推荐资源'], related: '/student/player' }),
   page('student', 'student-twin', '学生画像', 'chart', '我的学习', 'A', '查看学习表现、变化趋势与对应的学习证据。', ['能力概览与数值表', '学习趋势', '证据与解释'], { tabs: ['画像概览', '学习证据'] }),

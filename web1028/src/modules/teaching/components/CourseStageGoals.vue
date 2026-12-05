@@ -25,7 +25,14 @@ onMounted(()=>{reset();run(load)})
     <form @submit.prevent="save">
       <label>目标名称 <input v-model="title" required maxlength="150" :disabled="busy"></label>
       <label>截止日期 <input v-model="dueDate" type="date" required :min="today" :disabled="busy"></label>
-      <fieldset :disabled="busy"><legend>目标章节</legend><label v-for="chapter in chapters" :key="chapter.chapterId"><input type="checkbox" v-model="selected" :value="chapter.chapterId">{{chapter.title}}</label><p v-if="!chapters?.length">请先建立课程章节。</p></fieldset>
+      <fieldset :disabled="busy">
+        <legend>目标章节</legend>
+        <label v-for="chapter in chapters" :key="chapter.chapterId" class="chapter-option">
+          <input type="checkbox" v-model="selected" :value="chapter.chapterId">
+          <span>{{ chapter.title }}</span>
+        </label>
+        <p v-if="!chapters?.length">请先建立课程章节。</p>
+      </fieldset>
       <p>截止按北京时间当日结束计算，支持未来365天。系统不会替学生增加每日预算。</p>
       <button class="primary-button" :disabled="busy || !selected.length">{{revision===1?'发布阶段目标':'保存修改'}}</button>
       <button type="button" class="secondary-button" :disabled="busy" @click="reset">新建目标</button>
@@ -43,7 +50,7 @@ onMounted(()=>{reset();run(load)})
         <strong>{{student.name}}</strong>
         <p v-if="student.progress">{{labels[student.progress.status]}} · 视频 {{student.progress.completedVideos}}/{{student.progress.videoCount}} · 测验 {{student.progress.completedQuizzes}}/{{student.progress.quizCount}}<span v-if="student.progress.shortfallMinutes"> · 截止前预计缺少 {{student.progress.shortfallMinutes}} 分钟</span></p>
         <p v-else>目标已撤回或课程尚未发布，当前不参与学生排期。</p>
-        <router-link :to="`/teacher/students/${encodeURIComponent(student.studentId)}/portrait`">查看完整画像</router-link>
+        <router-link class="secondary-button" :to="`/teacher/students/${encodeURIComponent(student.studentId)}/portrait`">查看画像</router-link>
       </article>
       <button class="secondary-button" :disabled="busy || report.page<=1" @click="show({goalId:reportId},report.page-1)">上一页</button>
       <span>第 {{report.page}} 页</span>
@@ -52,5 +59,7 @@ onMounted(()=>{reset();run(load)})
   </section>
 </template>
 <style scoped>
-.stage-goals{min-width:0}p{color:var(--muted);font-size:13px;line-height:1.7}form>label,fieldset label{display:block;margin:12px 0}input:not([type=checkbox]){padding:8px;max-width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:6px}fieldset{min-width:0;border:1px solid var(--line)}article{padding:16px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}button{margin:6px 8px 6px 0}h3{font-size:16px}
+.stage-goals{min-width:0}p{color:var(--muted);font-size:13px;line-height:1.7}form>label{display:block;margin:12px 0}input:not([type=checkbox]){padding:8px;max-width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:6px}fieldset{min-width:0;border:1px solid var(--line)}article{padding:16px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}button{margin:6px 8px 6px 0}h3{font-size:16px}
+.chapter-option { display: grid; grid-template-columns: 16px minmax(0, 1fr); align-items: start; gap: 10px; margin: 12px 0; }
+.chapter-option span { overflow-wrap: anywhere; }
 </style>

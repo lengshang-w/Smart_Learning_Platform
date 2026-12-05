@@ -1,6 +1,15 @@
 <script setup>
+import { computed } from 'vue'
 import { useRoute } from 'vue-router'
-import LearningPortrait from '../../student/components/LearningPortrait.vue'
+import PortraitView from '../../student/views/PortraitView.vue'
+
 const route = useRoute()
+const returnLocation = computed(() => {
+  const page = typeof route.query.page === 'string' && /^\d{1,6}$/.test(route.query.page) ? route.query.page : undefined
+  return { path: '/teacher/results', query: { page } }
+})
 </script>
-<template><div class="page-container"><div class="page-heading"><div><p class="eyebrow">STUDENT LEARNING</p><h1>学生画像与证据</h1><p class="page-description">与学生端使用同一份计算结果和证据记录。</p></div><router-link to="/teacher/results" class="secondary-button">返回学生列表</router-link></div><LearningPortrait :key="route.params.studentId" :student-id="route.params.studentId" /></div></template>
+
+<template>
+  <PortraitView :key="route.params.studentId" :student-id="route.params.studentId" :return-to="returnLocation" />
+</template>

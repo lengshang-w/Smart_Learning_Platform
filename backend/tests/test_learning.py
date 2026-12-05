@@ -207,7 +207,7 @@ class LearningTests(unittest.TestCase):
                       ('legacy', 'demo-student', 1, '2026-10-31T00:00:00.000Z', 'video-evidence-v1.1', 'a'*64, json.dumps(legacy)))
         current = self.learning.portrait('demo-student')
         self.assertEqual(current['version'], 2)
-        self.assertEqual(current['ruleVersion'], 'learning-portrait-v2.4')
+        self.assertEqual(current['ruleVersion'], 'learning-portrait-v2.5')
         self.assertIsNone(current['radar'][0]['value'])
         with self.db.connection() as c:
             self.assertEqual(json.loads(c.execute("SELECT content_json FROM student_portrait_snapshots WHERE snapshot_id='legacy'").fetchone()[0]), legacy)

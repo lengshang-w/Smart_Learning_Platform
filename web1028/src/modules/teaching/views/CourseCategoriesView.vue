@@ -143,7 +143,7 @@ onMounted(loadCategories)
         <p v-else-if="!categories.length" class="muted">暂无课程类别。</p>
         <ul v-else>
           <li v-for="category in categories" :key="category.categoryId">
-            <button type="button" class="category-choice" :aria-pressed="selectedId === category.categoryId"
+            <button type="button" class="teacher-row category-choice" :aria-pressed="selectedId === category.categoryId"
               :disabled="busy" @click="selectCategory(category.categoryId)">
               <strong>{{ category.name }}</strong>
               <span>{{ category.knowledgeSetName || '尚未创建知识点集' }}</span>
@@ -182,7 +182,7 @@ onMounted(loadCategories)
           <template v-else>
             <label class="search">搜索知识点<input v-model="query" type="search" placeholder="输入中文名称或 ID"></label>
             <div v-if="visiblePoints.length" class="table-scroll">
-              <table>
+              <table class="teacher-data-table">
                 <thead><tr><th scope="col">中文名称</th><th scope="col">知识点 ID</th><th scope="col">加入时间</th></tr></thead>
                 <tbody>
                   <tr v-for="point in visiblePoints" :key="point.pointId">

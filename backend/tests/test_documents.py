@@ -27,6 +27,8 @@ from backend.app.modules.resources.oss import OssStore
 from backend.app.modules.teaching.service import TeachingService
 from backend.app.modules.teaching.errors import TeachingError
 from backend.app.modules.student.quiz_unlock import section_evidence
+from backend.app.modules.student.resource_catalog import catalog
+from test_teaching import seed_video
 
 
 def pdf_bytes(encrypted=False):
@@ -182,6 +184,46 @@ class DocumentTests(unittest.TestCase):
         with self.assertRaises(UploadError):self.service.download(doc,student,self.course,'wrong-section')
         with self.db.transaction() as c:c.execute("UPDATE course_memberships SET status='removed',left_at='2026-11-24T00:00:00.000Z' WHERE course_id=?",(self.course,))
         with self.assertRaises(UploadError):self.service.download(doc,student,self.course,self.section)
+
+    def test_resource_catalog_searches_documents_in_accessible_sections(self):
+        document = self.service.upload(io.BytesIO(pdf_bytes()), 'MatrixNotes.pdf', '矩阵辅导资料',
+                                       self.teacher, self.category, self.section)
+        self.upload()
+        seed_video(self.db, 'document-section-video', published=True)
+        self.teaching.bind_videos(self.section, ['document-section-video'], [])
+        publication = NS(read_published=lambda _: dict(video_knowledge_point_ids=['rank'],
+            video_knowledge_points=['矩阵的秩'], knowledge_point_source='formal'))
+        student = {'id': 'demo-student', 'role': 'student'}
+
+        def search(keyword='', point=''):
+            return catalog(self.db, publication, student['id'], kind='document', keyword=keyword,
+                           point=point, max_minutes=3, mode='all', page=1, page_size=12)
+
+        self.assertEqual(search()['total'], 0)
+        self.teaching.publish_course(self.course, self.teacher)
+        self.assertEqual(search()['total'], 0)
+        self.teaching.set_roster(self.course, [student['id']], self.teacher)
+        self.assertEqual(search()['knowledgePoints'], ['矩阵的秩'])
+        for keyword, point in [('', ''), ('辅导资料', ''), ('matrixnotes.PDF', ''), ('矩阵的秩', ''), ('', '矩阵的秩')]:
+            with self.subTest(keyword=keyword, point=point):
+                result = search(keyword, point)
+                self.assertEqual(result['total'], 1)
+                item = result['items'][0]
+                self.assertEqual(item['documentId'], document['documentId'])
+                self.assertNotIn('downloadUrl', item)
+                self.assertIn('downloadUrl', self.service.download(item['documentId'], student,
+                                                                   item['courseId'], item['sectionId']))
+        self.assertEqual(search(point='行列式')['total'], 0)
+        with patch('backend.app.modules.student.resource_catalog.weak_points',
+                   return_value=({'rank': dict(pointId='rank', name='矩阵的秩', percentage=50)},
+                                 'no_matching_resources')):
+            recommended = catalog(self.db, publication, student['id'], kind='document', keyword='',
+                                  point='', max_minutes=None, mode='recommended', page=1, page_size=12)
+        self.assertEqual(recommended['recommendationState'], 'ready')
+        self.assertEqual(recommended['items'][0]['documentId'], document['documentId'])
+        self.assertIn('小节', recommended['items'][0]['reason'])
+        self.teaching.set_roster(self.course, [], self.teacher)
+        self.assertEqual(search()['total'], 0)
 
     def test_pdf_cache_is_id_named_atomic_verified_and_reusable(self):
         doc=self.upload()['documentId']; path=self.service.cache_pdf(doc)

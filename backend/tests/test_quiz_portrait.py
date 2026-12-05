@@ -1,9 +1,11 @@
 import unittest,json
+from types import SimpleNamespace
 from unittest.mock import patch
 from fastapi.testclient import TestClient
 from fastapi import HTTPException
 from backend.app.core.auth import COOKIE
 from backend.app.modules.student.quiz_analytics import course_report
+from backend.app.modules.student.router import student_portrait
 import test_quiz_pathway as fixture
 
 
@@ -36,6 +38,10 @@ class QuizPortraitTests(unittest.TestCase):
         self.assertFalse(next(a for a in newer['radar'] if a['key']=='knowledge')['ready'])
 
     def test_teacher_scope_metrics_and_evidence(self):
+        before=course_report(self.db,self.cid,teacher=self.teacher)['sections'][0]
+        self.assertEqual(before['publishedQuiz']['quizId'],self.qid)
+        self.assertTrue(before['publishedQuiz']['title'])
+        self.assertEqual(before['submittedStudents'],0)
         self.submit(single=['choice-beta'])
         report=course_report(self.db,self.cid,teacher=self.teacher)
         self.assertEqual(report['quiz']['value'],.4)
@@ -47,6 +53,8 @@ class QuizPortraitTests(unittest.TestCase):
         self.enrollment.leave('demo-student',self.cid,1)
         self.assertFalse(course_report(self.db,self.cid,teacher=self.teacher)['quiz']['ready'])
         self.assertTrue(self.learning.portrait('demo-student')['quizSummary']['ready'])
+        self.teaching.unpublish_course(self.cid)
+        self.assertIsNone(course_report(self.db,self.cid,teacher=self.teacher)['sections'][0]['publishedQuiz'])
 
     def test_roster_missing_is_not_zero_and_submitted_mean(self):
         with self.db.transaction() as c:
@@ -63,6 +71,19 @@ class QuizPortraitTests(unittest.TestCase):
         self.assertEqual(report['sections'][0]['expectedStudents'],3)
         self.assertEqual(report['sections'][0]['submittedStudents'],2)
         self.assertEqual(report['sections'][0]['missingStudentIds'],['third'])
+
+    def test_teacher_portrait_exposes_name_only_for_an_accessible_student(self):
+        request = SimpleNamespace(app=self.app)
+        student_id = 'demo-student'
+        with self.db.connection() as connection:
+            name = connection.execute('SELECT name FROM users WHERE user_id=?', (student_id,)).fetchone()[0]
+        result = student_portrait(student_id, request, user={'id': self.teacher})
+        self.assertEqual(result['studentName'], name)
+        self.assertEqual(student_portrait(student_id, request, result['snapshotId'], user={'id': self.teacher})['studentName'], name)
+        self.enrollment.leave(student_id, self.cid, 1)
+        with self.assertRaises(HTTPException) as denied:
+            student_portrait(student_id, request, user={'id': self.teacher})
+        self.assertEqual(denied.exception.status_code, 404)
 
     def test_window_and_zero_are_not_missing(self):
         with patch('backend.app.modules.student.quizzes.utc_now',return_value='2020-01-01T00:00:00.000Z'):self.submit()

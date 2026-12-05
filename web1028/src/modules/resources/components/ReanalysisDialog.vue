@@ -57,7 +57,12 @@ onMounted(() => { dialog.value.showModal(); load() })
           <template v-if="mode === 'subset'">
             <input v-model="search" type="search" placeholder="搜索知识点名称或 ID" aria-label="搜索知识点">
             <p>已选 {{ selected.length }} 项。未选中的知识点不能用于标注；无合适候选时返回空标签，仍分析全片。</p>
-            <div class="point-list"><label v-for="point in visiblePoints" :key="point.pointId"><input v-model="selected" type="checkbox" :value="point.pointId">{{ point.name }} <small>{{ point.pointId }}</small></label></div>
+            <div class="point-list">
+              <label v-for="point in visiblePoints" :key="point.pointId">
+                <input v-model="selected" type="checkbox" :value="point.pointId">
+                <span>{{ point.name }} <small>{{ point.pointId }}</small></span>
+              </label>
+            </div>
             <p v-if="!visiblePoints.length">没有匹配的候选。</p>
           </template>
         </fieldset>
@@ -72,5 +77,9 @@ onMounted(() => { dialog.value.showModal(); load() })
 </template>
 
 <style scoped>
+.reanalysis-dialog fieldset { min-inline-size: 0; }
+.reanalysis-dialog .point-list { box-sizing: border-box; padding: 3px 8px; scrollbar-gutter: stable; }
+.reanalysis-dialog .point-list label { display: grid; grid-template-columns: 16px minmax(0, 1fr); align-items: start; gap: 8px; padding-block: 6px; }
+.reanalysis-dialog .point-list input { appearance: auto; box-sizing: border-box; display: block; width: 16px; height: 16px; margin: 2px 0 0; }
 .reanalysis-dialog{width:min(720px,calc(100vw - 32px));max-height:85vh;box-sizing:border-box;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:24px;color:var(--text);background:white}.reanalysis-dialog::backdrop{background:#0006}h2{margin-top:0;font-size:20px}p{font-size:13px;line-height:1.7;color:var(--muted)}fieldset{border:1px solid var(--line);border-radius:8px;margin:16px 0;padding:12px}fieldset>label{margin-right:16px}label{font-size:14px}input[type=search],textarea{box-sizing:border-box;width:100%;padding:10px;border:1px solid var(--line);border-radius:6px;margin-top:12px}input[type=checkbox],input[type=radio]{margin-right:6px}.point-list{max-height:240px;overflow:auto}.point-list label{display:block;padding:8px 0;overflow-wrap:anywhere}.point-list small{color:var(--muted)}.requirements{display:block}.boundary{background:#f5f7fb;padding:12px;border-radius:8px}.selection-heading,.actions{display:flex;align-items:center;justify-content:space-between;gap:12px}.selection-heading{font-size:13px}.actions{justify-content:flex-end}button{padding:8px 14px;border:1px solid var(--line);border-radius:6px;background:white;cursor:pointer}button:disabled{opacity:.5;cursor:default}.error{color:#b42318}
 </style>

@@ -24,7 +24,7 @@ function open(event) {
   <details class="panel path-history" @toggle="open">
     <summary>查看历史排期</summary>
     <p>展示生成排期时保存的任务和学习预算。</p>
-    <p v-if="error" role="alert">{{ error }} <button class="text-link" @click="load()">重试</button></p>
+    <p v-if="error" role="alert">{{ error }} <button class="secondary-button" @click="load()">重试</button></p>
     <p v-if="busy" role="status">正在读取历史排期…</p>
     <template v-if="data">
       <button class="secondary-button" :disabled="busy" @click="load()">刷新历史</button>

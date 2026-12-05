@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import { buildRadarSvg, radarData } from '../learning/radar.js'
-const props = defineProps({ metrics: { type: Array, default: () => [] }, version: { type: String, default: '' } })
+const props = defineProps({ metrics: { type: Array, default: () => [] }, version: { type: String, default: '' }, showDefaults: { type: Boolean, default: true } })
 const svg = computed(() => buildRadarSvg(props.metrics, { subtitle: `${props.version} · 统计窗口见各项明细` }))
 const readyCount = computed(() => radarData(props.metrics).filter(item => item.ready).length)
 function download() {
@@ -13,7 +13,7 @@ function download() {
 <template>
   <section class="panel radar-section" aria-label="五维学习画像雷达图">
     <div class="radar-image" v-html="svg"></div>
-    <div class="radar-guide"><span class="eyebrow">LEARNING PORTRAIT</span><h2>看清状态，也看清依据</h2><p class="radar-count"><strong>{{ readyCount }}</strong> / 5 项可计算</p><p>知识掌握和测验表现反映评估结果；投入与规律性描述学习行为；探究深度根据学生提交的结构化过程记录计算。</p><p>蓝色点为实测值，橙色点为默认展示值。虚线围合区域包含证据不足的维度。各维度独立解释，参数为课设拟定参数。</p><button class="secondary-button" @click="download">导出 SVG</button></div>
+    <div class="radar-guide"><span class="eyebrow">LEARNING PORTRAIT</span><h2>看清状态，也看清依据</h2><p class="radar-count"><strong>{{ readyCount }}</strong> / 5 项可计算</p><p>知识掌握和测验表现反映评估结果；投入与规律性描述学习行为；探究深度根据学生提交的结构化过程记录计算。</p><p v-if="showDefaults">蓝色点为实测值，橙色点为默认展示值。虚线围合区域包含证据不足的维度。各维度独立解释，参数为课设拟定参数。</p><p v-else>蓝色点为实测值，待验证维度留空。</p><button class="secondary-button" @click="download">导出 SVG</button></div>
   </section>
 </template>
 <style scoped>

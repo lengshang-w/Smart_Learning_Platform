@@ -31,7 +31,7 @@ watch(()=>props.courseId,()=>{studentId.value='';load()},{immediate:true})
   <p v-if="error" role="alert">{{ error }}</p><p v-if="!items.length">暂无成员关系。</p>
   <article v-for="item in items" :key="item.studentId" class="member-row">
    <div><strong>{{ item.name }}（{{ item.username }}）</strong><p>{{ item.studentId }} · {{ labels[item.status] }}{{ item.accountStatus==='disabled'?' · 账号已停用':'' }}</p></div>
-   <router-link v-if="item.status==='active'" :to="`/teacher/students/${encodeURIComponent(item.studentId)}/portrait`">查看画像与学习证据</router-link>
+   <router-link v-if="item.status==='active'" class="secondary-button" :to="`/teacher/students/${encodeURIComponent(item.studentId)}/portrait`">查看画像</router-link>
    <button v-if="item.status==='active'" class="secondary-button" :disabled="busy" @click="change(item,true)">移除成员</button>
    <button v-else class="secondary-button" :disabled="busy || item.accountStatus==='disabled'" @click="change(item)">重新添加</button>
   </article>

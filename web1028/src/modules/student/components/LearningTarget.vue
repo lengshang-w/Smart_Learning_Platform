@@ -1,11 +1,87 @@
 <script setup>
-import { onMounted,ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import { learningRequest } from '../learning/api.js'
-const minutes=ref(30),items=ref([]),error=ref(''),busy=ref(false)
-const emit=defineEmits(['changed'])
-async function load(){try{items.value=(await learningRequest('/api/student/learning-target')).items;if(items.value.length)minutes.value=items.value[0].minutes}catch(e){error.value=e.message}}
-async function save(){busy.value=true;error.value='';try{items.value=(await learningRequest('/api/student/learning-target',{minutes:minutes.value})).items;emit('changed')}catch(e){error.value=e.message}finally{busy.value=false}}
+
+const emit = defineEmits(['changed'])
+const formatDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai' })
+const today = ref(formatDate.format(new Date()))
+const items = ref([]), ready = ref(false), editing = ref(false), busy = ref(false)
+const minutes = ref(null), error = ref(''), saved = ref(false), input = ref(null), editButton = ref(null)
+const active = computed(() => items.value.find(item => item.effectiveDate <= today.value))
+const pending = computed(() => items.value.find(item => item.effectiveDate > today.value))
+
+async function load() {
+  error.value = ''
+  try {
+    items.value = (await learningRequest('/api/student/learning-target')).items
+    today.value = formatDate.format(new Date())
+    ready.value = true
+  } catch (failure) { error.value = failure.message }
+}
+async function startEdit() {
+  minutes.value = pending.value?.minutes ?? active.value?.minutes ?? null
+  editing.value = true
+  saved.value = false
+  await nextTick()
+  input.value?.focus()
+}
+async function closeEdit() {
+  editing.value = false
+  await nextTick()
+  editButton.value?.focus({ preventScroll: true })
+}
+async function save() {
+  busy.value = true
+  error.value = ''
+  try {
+    items.value = (await learningRequest('/api/student/learning-target', { minutes: minutes.value })).items
+    today.value = formatDate.format(new Date())
+    saved.value = true
+    await closeEdit()
+    emit('changed')
+  } catch (failure) { error.value = failure.message }
+  finally { busy.value = false }
+}
 onMounted(load)
 </script>
-<template><section class="panel target"><h2>我的每日学习时长目标</h2><p>这是你希望每天视频学习与测验活动的去重时长，用于画像中的学习投入与规律性评价，从明天生效。历史画像保留当时的评价口径。</p><form @submit.prevent="save"><label>每日目标（分钟） <input v-model.number="minutes" type="number" min="1" max="1440" step="1" required></label><button class="secondary-button" :disabled="busy">保存学习目标</button></form><p v-if="items.length">最新目标 {{ items[0].minutes }} 分钟／天，{{ items[0].effectiveDate }} 起生效。</p><p v-else>尚未设置目标，投入与规律性暂不可计算。</p><p>投入需至少一个完整观察日，规律性需至少五个完整计划日。平台采集服务未完整运行的日期会提示数据缺口；离线学习不计入。</p><p v-if="error" role="alert">{{ error }}</p></section></template>
-<style scoped>.target{padding:24px;margin:20px 0}.target form{display:flex;gap:16px;align-items:center;flex-wrap:wrap}.target input{width:95px;padding:8px;border:1px solid var(--line);border-radius:6px}.target p{font-size:13px;color:var(--muted);line-height:1.8}</style>
+
+<template>
+  <section class="target" aria-label="每日学习目标">
+    <div class="target-summary">
+      <div>
+        <h3>每日学习目标</h3>
+        <template v-if="ready">
+          <p v-if="active">当前 <strong>{{ active.minutes }} 分钟/天</strong></p>
+          <p v-else>{{ pending ? '当前尚无生效目标' : '尚未设置' }}</p>
+          <p v-if="pending">待生效 <strong>{{ pending.minutes }} 分钟/天</strong> · {{ pending.effectiveDate }} 起</p>
+        </template>
+        <p v-else-if="!error" role="status">正在读取学习目标…</p>
+        <p v-if="saved" role="status">学习目标已保存。</p>
+      </div>
+      <button v-if="ready && !editing" ref="editButton" type="button" class="tertiary-button" @click="startEdit">
+        {{ active || pending ? '修改学习目标' : '设置学习目标' }}
+      </button>
+    </div>
+    <form v-if="editing" @submit.prevent="save">
+      <label>每日目标（分钟） <input ref="input" v-model.number="minutes" type="number" min="1" max="1440" step="1" required :disabled="busy"></label>
+      <button type="submit" class="primary-button" :disabled="busy">保存学习目标</button>
+      <button type="button" class="secondary-button" :disabled="busy" @click="closeEdit">取消</button>
+      <p>新目标从次日生效，用于投入与规律性评分。</p>
+    </form>
+    <p v-if="error" role="alert">{{ error }} <button class="secondary-button" v-if="!ready" type="button" @click="load">重试</button></p>
+  </section>
+</template>
+
+<style scoped>
+.target { border-block: 1px solid var(--line); padding-block: 10px; margin: 12px 0; }
+.target-summary, form { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; }
+h3 { margin: 0 0 4px; font-size: .95rem; }
+p { margin: 4px 0; color: var(--muted); font-size: .84rem; }
+.target-summary { justify-content: flex-start; column-gap: 16px; }
+.target-summary > div { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.target-summary h3, .target-summary p { margin: 0; }
+.target-summary strong { color: var(--ink); }
+form { justify-content: flex-start; margin-top: 8px; }
+form p { flex-basis: 100%; }
+input { width: 95px; }
+</style>

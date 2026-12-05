@@ -60,11 +60,11 @@ defineExpose({ reload: search })
       <p v-if="notice" role="status">{{ notice }}</p>
       <p v-if="loading" role="status" class="muted">正在读取文档…</p>
       <p v-else-if="!items.length && !error" class="muted">当前条件下暂无已保存文档。</p>
-      <div v-if="items.length" class="document-table-wrap"><table>
-        <thead><tr><th scope="col">文档 ID</th><th scope="col">标题</th><th scope="col">大小</th><th v-if="!simple" scope="col">上传者</th><th scope="col">操作</th></tr></thead>
-        <tbody><tr v-for="item in items" :key="item.documentId"><td class="document-id">{{ item.documentId }}</td><td>{{ item.title }}</td><td class="file-size">{{ formatBytes(item.sizeBytes) }}</td><td v-if="!simple">{{ item.uploaderName || item.uploadedBy }}</td><td class="document-actions">
-          <button v-if="selectable" type="button" class="text-link" :disabled="excludedIds.includes(item.documentId)" @click="emit('select', item)">{{ excludedIds.includes(item.documentId) ? '已绑定' : '选择' }}</button>
-          <button type="button" class="text-link" :disabled="!!downloading" @click="download(item)">{{ downloading === item.documentId ? '获取中…' : '下载' }}</button>
+      <div v-if="items.length" class="document-table-wrap"><table class="teacher-data-table">
+        <thead><tr><th scope="col">文档标题</th><th scope="col">大小</th><th v-if="!simple" scope="col">上传者</th><th scope="col">操作</th></tr></thead>
+        <tbody><tr v-for="item in items" :key="item.documentId"><th scope="row">{{ item.title }}<small class="document-id">{{ item.documentId }}</small></th><td class="file-size">{{ formatBytes(item.sizeBytes) }}</td><td v-if="!simple">{{ item.uploaderName || item.uploadedBy }}</td><td class="document-actions">
+          <button v-if="selectable" type="button" class="secondary-button" :disabled="excludedIds.includes(item.documentId)" @click="emit('select', item)">{{ excludedIds.includes(item.documentId) ? '已绑定' : '选择' }}</button>
+          <button type="button" class="secondary-button" :disabled="!!downloading" @click="download(item)">{{ downloading === item.documentId ? '获取中…' : '下载 PDF' }}</button>
           <button v-if="managePending && item.pendingSectionId && item.uploadedBy === sessionUser?.id" type="button" class="text-link" :disabled="!!downloading" @click="retry(item)">重试小节绑定</button>
         </td></tr></tbody>
       </table></div>
@@ -74,5 +74,8 @@ defineExpose({ reload: search })
 </template>
 
 <style scoped>
+.document-id { display: block; margin-top: 4px; color: var(--muted); font-weight: 400; }
+.document-table-wrap .teacher-data-table :is(th, td) { background: var(--surface); }
+.document-actions > button + button { margin-inline-start: 4px; }
 .document-browser{min-width:0}.document-filters{display:flex;align-items:end;flex-wrap:wrap;gap:12px;margin:14px 0 20px}.document-filters label{display:grid;gap:7px;font-size:13px;flex:1;min-width:180px}.document-filters input,.document-filters select{width:100%;min-width:0;box-sizing:border-box;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--surface,#fff);color:var(--ink);font:inherit}.document-table-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:13px;text-align:left}th{color:var(--muted);font-weight:500;white-space:nowrap;background:#f7f9fc}td,th{padding:13px 12px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.document-id{font-family:monospace;font-size:12px;min-width:130px;max-width:240px}.file-size{white-space:nowrap}.document-actions{white-space:nowrap}.text-link{background:none;border:0;color:#246be4;font:inherit;cursor:pointer;padding:5px}.text-link:disabled{opacity:.5;cursor:default}.document-pagination{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:18px;font-size:12px;color:var(--muted)}.document-pagination>div{display:flex;gap:8px}.muted{font-size:13px;color:var(--muted);line-height:1.7}.document-error{color:#a22;font-size:13px;margin:12px 0}@media(max-width:550px){.document-filters label{min-width:100%;flex-basis:100%}.document-pagination{flex-wrap:wrap}td,th{padding:11px 8px}}
 </style>

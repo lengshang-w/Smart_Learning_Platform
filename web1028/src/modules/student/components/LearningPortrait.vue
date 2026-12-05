@@ -8,10 +8,11 @@ import LearningTarget from './LearningTarget.vue'
 import { learningRequest } from '../learning/api.js'
 import { formatTime } from '../playback/controller.js'
 const props = defineProps({ studentId: { type: String, default: '' } })
+const emit = defineEmits(['student-name'])
 const portrait = ref(null), evidence = ref(null), versions = ref([]), selected = ref(''), detail = ref(null)
 const error = ref(''), busy = ref(false), page = ref(1), detailError = ref('')
 const detailPanel = ref(null)
-const isLegacy = computed(() => portrait.value && !['learning-portrait-v2.0','learning-portrait-v2.1','learning-portrait-v2.2','learning-portrait-v2.3','learning-portrait-v2.4'].includes(portrait.value.ruleVersion))
+const isLegacy = computed(() => portrait.value && !['learning-portrait-v2.0','learning-portrait-v2.1','learning-portrait-v2.2','learning-portrait-v2.3','learning-portrait-v2.4','learning-portrait-v2.5'].includes(portrait.value.ruleVersion))
 const metricState = item => item.ready ? item.value.toFixed(1) : item.isDefault ? item.displayValue.toFixed(1) + '（默认）' : '待验证'
 let loadVersion = 0, detailVersion = 0
 const base = props.studentId ? `/api/teacher/students/${encodeURIComponent(props.studentId)}` : '/api/student'
@@ -26,7 +27,8 @@ async function load() {
     const [e, h] = await Promise.all([learningRequest(`${base}/evidence?page=${page.value}&pageSize=10`), learningRequest(`${base}/portrait-history`)])
     if (turn !== loadVersion) return
     portrait.value = p; evidence.value = e; versions.value = h.items
-  } catch (e) { if (turn === loadVersion) { error.value = e.message; portrait.value = null; evidence.value = null; versions.value = []; detail.value = null; ++detailVersion } }
+    if (props.studentId) emit('student-name', p.studentName || '')
+  } catch (e) { if (turn === loadVersion) { error.value = e.message; portrait.value = null; evidence.value = null; versions.value = []; detail.value = null; ++detailVersion; if (props.studentId) emit('student-name', '') } }
   finally { if (turn === loadVersion) busy.value = false }
 }
 async function showDetail(id) {

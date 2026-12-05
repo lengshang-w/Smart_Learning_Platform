@@ -32,13 +32,13 @@ async function save(){
     <label><input type="checkbox" v-model="cancel">取消／归档这个自主目标</label>
     <template v-if="!cancel">
      <label>新截止日期 <input type="date" v-model="due" :min="today" required></label>
-     <button v-if="goal.estimatedFinishDate && goal.estimatedFinishDate>=today" type="button" @click="due=goal.estimatedFinishDate">采用预计完成日期</button>
+     <button class="secondary-button" v-if="goal.estimatedFinishDate && goal.estimatedFinishDate>=today" type="button" @click="due=goal.estimatedFinishDate">采用预计完成日期</button>
      <p>勾选需要保留的章节；缩小范围不会删除学习记录。</p>
      <label v-for="ch in course?.chapters || []" :key="ch.chapterId"><input type="checkbox" v-model="chapters" :value="ch.chapterId">{{ch.title}}</label>
     </template>
    </fieldset>
-   <button type="submit" :disabled="busy || (!cancel && !chapters.length) || goal.revision!==baseRevision">预览调整影响</button>
-   <button type="button" :disabled="busy" @click="emit('close')">放弃调整</button>
+   <button class="secondary-button" type="submit" :disabled="busy || (!cancel && !chapters.length) || goal.revision!==baseRevision">预览调整影响</button>
+   <button class="secondary-button" type="button" :disabled="busy" @click="emit('close')">放弃调整</button>
   </form>
   <section v-if="preview" class="preview" aria-label="调整影响预览">
    <p v-if="preview.cancelled">确认后取消此自主目标。课程仍可学习；重叠的教师要求继续有效。</p>
@@ -55,5 +55,5 @@ async function save(){
  </section>
 </template>
 <style scoped>
-.adjustment{border:1px solid var(--line);border-radius:12px;padding:20px;margin:18px 0}.adjustment p{font-size:13px;line-height:1.8;overflow-wrap:anywhere}fieldset{min-width:0}label{display:block;margin:10px 0}button{margin:8px 8px 8px 0}input[type=date]{max-width:100%;padding:8px}.preview{background:#f4f7fb;padding:16px;margin-top:16px;border-radius:8px}
+.adjustment{border:1px solid var(--line);border-radius:12px;padding:20px;margin:18px 0}.adjustment p{font-size:13px;line-height:1.8;overflow-wrap:anywhere}fieldset{min-width:0}label{display:block;margin:10px 0}button{margin:8px 8px 8px 0}.preview{background:#f4f7fb;padding:16px;margin-top:16px;border-radius:8px}
 </style>

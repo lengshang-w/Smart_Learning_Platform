@@ -1,10 +1,81 @@
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { learningRequest } from '../../student/learning/api.js'
-const data = ref(null), error = ref(''), busy = ref(false), page = ref(1)
-async function load() { busy.value = true; error.value = ''; try { data.value = await learningRequest(`/api/teacher/students?page=${page.value}`) } catch (e) { data.value = null; error.value = e.message } finally { busy.value = false } }
-function next(step) { page.value += step; load() }
-onMounted(load)
+
+const route = useRoute()
+const router = useRouter()
+const data = ref(null), error = ref(''), busy = ref(false)
+const pageSize = 12
+const page = computed(() => Math.min(100000, Math.max(1, Number.parseInt(route.query.page, 10) || 1)))
+let requestVersion = 0
+
+async function load() {
+  const turn = ++requestVersion
+  busy.value = true
+  error.value = ''
+  try {
+    const result = await learningRequest(`/api/teacher/students?page=${page.value}&pageSize=${pageSize}`)
+    if (turn === requestVersion) data.value = result
+  } catch (failure) {
+    if (turn === requestVersion) { data.value = null; error.value = failure.message }
+  } finally {
+    if (turn === requestVersion) busy.value = false
+  }
+}
+
+function changePage(step) {
+  const next = page.value + step
+  router.replace({ query: next > 1 ? { page: next } : {} })
+}
+
+function portraitLocation(studentId) {
+  return { path: `/teacher/students/${encodeURIComponent(studentId)}/portrait`,
+    query: page.value > 1 ? { page: page.value } : {} }
+}
+
+watch(page, load, { immediate: true })
+onBeforeUnmount(() => { requestVersion++ })
 </script>
-<template><div class="page-container"><div class="page-heading"><div><p class="eyebrow">LEARNING INSIGHTS</p><h1>学生学情</h1><p class="page-description">查看自己课程有效成员的完整画像与学习证据。</p></div><button class="secondary-button" @click="load" :disabled="busy">刷新</button></div><p v-if="error" role="alert">{{ error }}</p><p v-if="busy" role="status">正在读取…</p><section v-if="data" class="panel student-list"><p>{{ data.scopeNote }}</p><div class="table-scroll"><table><thead><tr><th>学生</th><th>有效学习时长</th><th>主动完成视频</th><th>证据</th><th>操作</th></tr></thead><tbody><tr v-for="s in data.items" :key="s.studentId"><td><strong>{{ s.name }}</strong><small>{{ s.username }}</small></td><td>{{ (s.studyDurationMs / 60000).toFixed(1) }} 分钟</td><td>{{ s.completedVideoCount }}</td><td>{{ s.evidenceCount }} 条</td><td><router-link :to="`/teacher/students/${encodeURIComponent(s.studentId)}/portrait`" class="text-link">查看画像与证据</router-link></td></tr></tbody></table></div><p v-if="!data.items.length">您的课程中暂无有效学生成员。</p><div class="pagination"><button class="secondary-button" :disabled="page <= 1 || busy" @click="next(-1)">上一页</button><span>第 {{ page }} 页 · 共 {{ data.total }} 人</span><button class="secondary-button" :disabled="page * 20 >= data.total || busy" @click="next(1)">下一页</button></div></section></div></template>
-<style scoped>.student-list{padding:24px}.student-list p{color:var(--muted);font-size:13px;line-height:1.8}.table-scroll{overflow:auto}table{width:100%;border-collapse:collapse;font-size:13px;min-width:560px}th,td{padding:18px 12px;text-align:left;border-bottom:1px solid var(--line)}th{color:var(--muted);font-weight:500}small{display:block;color:var(--muted);margin-top:7px}.pagination{display:flex;gap:15px;align-items:center;justify-content:flex-end;margin-top:22px;font-size:12px}</style>
+
+<template>
+  <div class="page-container">
+    <header class="page-heading">
+      <div><h1>教学查看</h1><p class="page-description">查看所教课程有效成员的个人学习表现。</p></div>
+      <button type="button" class="secondary-button" :disabled="busy" @click="load">刷新</button>
+    </header>
+    <p v-if="error" role="alert">{{ error }} <button type="button" class="secondary-button" @click="load">重试</button></p>
+    <p v-else-if="busy" role="status">正在读取学生名单…</p>
+    <section v-else-if="data" class="panel student-list" aria-label="学生列表">
+      <div class="section-heading"><h2>学生列表</h2><span>{{ data.total }} 人</span></div>
+      <p v-if="!data.total">您的课程中暂无有效学生成员。</p>
+      <p v-else-if="!data.items.length">本页暂无学生。</p>
+      <div v-else class="table-scroll">
+        <table class="teacher-data-table">
+          <thead><tr><th scope="col">学生</th><th scope="col">有效学习时长</th><th scope="col">主动完成视频</th><th scope="col">学习证据</th><th scope="col">操作</th></tr></thead>
+          <tbody><tr v-for="student in data.items" :key="student.studentId">
+            <th scope="row">{{ student.name }}<small>{{ student.username }}</small></th>
+            <td>{{ (student.studyDurationMs / 60000).toFixed(1) }} 分钟</td>
+            <td>{{ student.completedVideoCount }}</td><td>{{ student.evidenceCount }} 条</td>
+            <td><router-link :to="portraitLocation(student.studentId)" class="secondary-button">查看画像</router-link></td>
+          </tr></tbody>
+        </table>
+      </div>
+      <div v-if="data.total > data.pageSize || page > 1" class="teacher-actions pagination">
+        <button type="button" class="secondary-button" :disabled="page <= 1" @click="changePage(-1)">上一页</button>
+        <span>第 {{ page }} 页</span>
+        <button type="button" class="secondary-button" :disabled="page * data.pageSize >= data.total" @click="changePage(1)">下一页</button>
+      </div>
+    </section>
+  </div>
+</template>
+
+<style scoped>
+.student-list { padding: 16px; }
+.student-list h2 { font-size: 16px; }
+.student-list p, small { color: var(--muted); font-size: 13px; font-weight: 400; }
+.table-scroll { overflow: auto; padding: 2px; }
+table { min-width: 560px; }
+small { display: block; margin-top: 3px; }
+.pagination { justify-content: flex-end; margin-top: 14px; font-size: 13px; }
+</style>

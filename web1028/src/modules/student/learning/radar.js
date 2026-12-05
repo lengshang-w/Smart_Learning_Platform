@@ -35,7 +35,7 @@ export function buildRadarSvg(metrics, { title = '五维学习画像', subtitle 
   }).join('')
   const note = hasArea
     ? hasDefaults ? `${count}/5 项可计算 · 虚线围合区域包含橙色默认值。` : '各轴均为 0–100 分；不计算综合总分，不用面积排名。'
-    : '缺失维度留空 · 蓝色为实测值，橙色为默认展示值。'
+    : hasDefaults ? '缺失维度留空 · 蓝色为实测值，橙色为默认展示值。' : '待验证维度留空 · 蓝色为实测值。'
   const descriptions = axes.map(axis => {
     const value = axis.value === null ? '待验证' : axis.value.toFixed(1)
     return `${axis.label}：${value}${axis.isDefault ? '，默认值·证据不足' : ''}`

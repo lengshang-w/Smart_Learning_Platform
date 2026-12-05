@@ -1,45 +1,76 @@
 <script setup>
-defineProps({
-  schedule: { type: Object, required: true },
-  today: { type: String, required: true },
-})
-const label = day => day.slice(5).replace('-', ' 月 ') + ' 日'
+import { computed } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { formatTime } from '../playback/controller.js'
+
+const props = defineProps({ schedule: { type: Object, required: true }, today: { type: String, required: true }, pendingCount: { type: Number, default: 0 } })
+const route = useRoute(), router = useRouter()
+const days = computed(() => props.schedule.days || [])
+const selectedIndex = computed(() => Math.max(0, days.value.findIndex(day => day.dayKey === route.query.date)))
+const selected = computed(() => days.value[selectedIndex.value])
+const pageStart = computed(() => Math.floor(selectedIndex.value / 7) * 7)
+const visibleDays = computed(() => days.value.slice(pageStart.value, pageStart.value + 7))
 const minutes = items => Math.round(items.reduce((total, item) => total + item.plannedMinutes, 0) * 10) / 10
-const deadline = value => value?.slice(5, 16).replace('T', ' ')
-const timecode = ms => {
-  const seconds = Math.floor(ms / 1000)
-  return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
+const dateLabel = key => key === props.today ? '今天' : key.slice(5).replace('-', ' 月 ') + ' 日'
+const waiting = computed(() => selected.value?.items.filter(item => item.previewOnly) || [])
+const showToday = computed(() => selected.value?.dayKey === props.today)
+function select(key) {
+  router.push({ query: { ...route.query, date: key === props.today ? undefined : key } })
 }
 </script>
 
 <template>
   <section class="panel week-schedule" aria-labelledby="week-schedule-heading">
-    <h2 id="week-schedule-heading">阶段排期</h2>
-    <p>每门课按目录推进。可排视频每连续让位 5 次，优先权加 1，分到时长后重新计数。同级目标优先考虑较早的截止日期。48 小时内截止或已逾期的教师任务、已解锁的测验仍优先。测验预计每题 2 分钟。</p>
-    <details v-for="day in schedule.days" :key="day.dayKey" :open="day.dayKey === today">
-      <summary>{{ label(day.dayKey) }}{{ day.dayKey === today ? '（今天）' : '' }} · {{ day.items.length }} 项 · {{ minutes(day.items) }} / {{ day.budgetMinutes }} 分钟</summary>
-      <ul v-if="day.items.length">
-        <li v-for="item in day.items" :key="item.taskKey">
-          <strong>{{ item.title }}</strong><span v-if="item.goalRefs?.length">目标来源：{{item.goalRefs.map(g=>(g.source==='teacher'?'教师：':'自主：')+g.title).join('；')}}</span>
-          <span>
-            {{ item.sectionTitle || item.courseTitle }} · {{ Number(item.plannedMinutes.toFixed(1)) }} 分钟
-            <template v-if="item.videoId"> · 视频 {{ timecode(item.plannedStartMs) }}–{{ timecode(item.plannedEndMs) }}</template>
-            <template v-if="item.competitionBonus"> · 已连续让位 {{ item.competitionLosses }} 次，优先权 +{{ item.competitionBonus }}</template>
-            <template v-if="item.quizId"> · 测验</template><template v-if="item.weeklyGoal"> · 阶段目标</template>
-            <template v-if="item.previewOnly"> · 完成前序内容后开放</template>
-          </span>
-          <span :class="{ late: item.overdue }">{{ item.overdue ? '已逾期 · ' : '' }}截止 {{ deadline(item.deadlineAt) }}</span>
-        </li>
-      </ul>
-      <p v-else>这一天暂无安排。</p>
-    </details>
-    <details v-if="schedule.unscheduled.length" class="overflow">
+    <header>
+      <div><h2 id="week-schedule-heading">阶段排期</h2><p>今天是可执行待办，未来日期是预计安排。</p></div>
+      <div v-if="days.length > 7" class="page-buttons">
+        <button class="secondary-button" :disabled="pageStart === 0" @click="select(days[pageStart - 7].dayKey)">上一组日期</button>
+        <button class="secondary-button" :disabled="pageStart + 7 >= days.length" @click="select(days[pageStart + 7].dayKey)">下一组日期</button>
+      </div>
+    </header>
+    <nav v-if="visibleDays.length" class="date-strip" aria-label="排期日期">
+      <button v-for="day in visibleDays" :key="day.dayKey" class="date control-choice" :aria-pressed="day.dayKey === selected?.dayKey" @click="select(day.dayKey)">
+        <strong>{{ dateLabel(day.dayKey) }}</strong>
+        <small v-if="day.dayKey === today">可做 {{ pendingCount }} 项</small>
+        <small v-else>{{ day.items.length ? '预排 ' + day.items.length + ' 项' : '暂无安排' }}</small>
+      </button>
+    </nav>
+    <template v-if="selected">
+      <template v-if="showToday">
+        <slot name="today" />
+        <details v-if="waiting.length" class="schedule-details">
+          <summary>等待前序内容 {{ waiting.length }} 项</summary>
+          <ul class="forecast">
+            <li v-for="item in waiting" :key="item.taskKey">
+              <strong>{{ item.title }}</strong>
+              <span>{{ item.courseTitle }} · 预计 {{ Number(item.plannedMinutes.toFixed(1)) }} 分钟 · 完成前序内容后开放</span>
+            </li>
+          </ul>
+        </details>
+      </template>
+      <template v-else>
+        <h3>{{ dateLabel(selected.dayKey) }}预计安排</h3>
+        <p>预计 {{ minutes(selected.items) }} 分钟 · 当日预算 {{ selected.budgetMinutes }} 分钟。计划随学习进度更新。</p>
+        <p v-if="!selected.items.length">这一天暂无安排。</p>
+        <ul v-else class="forecast">
+          <li v-for="item in selected.items" :key="item.taskKey">
+            <strong>{{ item.title }}</strong>
+            <span>{{ item.courseTitle }} · 预计 {{ Number(item.plannedMinutes.toFixed(1)) }} 分钟
+              <template v-if="item.videoId && Number.isFinite(item.plannedStartMs) && Number.isFinite(item.plannedEndMs)"> · {{ formatTime(item.plannedStartMs) }}–{{ formatTime(item.plannedEndMs) }}</template>
+              <template v-if="item.goalRefs?.length"> · {{ item.goalRefs.map(goal => goal.title).join('、') }}</template>
+              <template v-if="item.goalDueDate"> · 目标截止 {{ item.goalDueDate }}</template>
+            </span>
+          </li>
+        </ul>
+      </template>
+    </template>
+    <slot v-else name="today" />
+    <details v-if="schedule.unscheduled?.length" class="schedule-details">
       <summary>规划期内未排入 {{ schedule.unscheduled.length }} 项</summary>
-      <ul>
+      <ul class="forecast">
         <li v-for="(item, index) in schedule.unscheduled" :key="index">
-          <strong>{{ item.courseTitle }} · {{ item.title }}</strong>
-          <span>{{ item.weeklyGoal ? '阶段目标 · ' : '' }}<template v-if="item.remainingMinutes">尚需约 {{ item.remainingMinutes }} 分钟 · </template>截止 {{ deadline(item.deadlineAt) }}</span>
-          <span v-if="item.reason">{{ item.reason }}</span>
+          <strong>{{ item.title }}</strong>
+          <span>{{ item.courseTitle }} · 尚需约 {{ item.remainingMinutes }} 分钟<template v-if="item.reason"> · {{ item.reason }}</template></span>
         </li>
       </ul>
     </details>
@@ -47,14 +78,16 @@ const timecode = ms => {
 </template>
 
 <style scoped>
-.week-schedule { padding: 24px; margin: 20px 0; }
-h2 { margin: 0; font-size: 19px; }
-p, li span { font-size: 13px; color: var(--muted); }
-details { padding: 10px 0; border-top: 1px solid var(--line); }
-summary { cursor: pointer; font-weight: 600; }
-ul { padding-left: 20px; margin-bottom: 0; overflow-wrap: anywhere; }
-li { margin: 8px 0; font-size: 14px; }
-li span { display: block; }
-.overflow summary { color: #925313; }
-.late { color: #a33; }
+.week-schedule { padding: 20px; margin-bottom: 16px; min-width: 0; }
+header, .page-buttons { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; flex-wrap: wrap; }
+h2 { margin: 0; font-size: 1.25rem; }
+h3 { margin: 16px 0 7px; font-size: 1rem; }
+p, .forecast span { font-size: .83rem; color: var(--muted); }
+.date-strip { display: grid; grid-template-columns: repeat(7, minmax(84px, 1fr)); gap: 7px; overflow-x: auto; padding: 3px 3px 10px; margin-top: 10px; }
+.date { flex-direction: column; align-items: flex-start; text-align: left; }
+.date small { display: block; margin-top: 4px; color: var(--muted); }
+.forecast { list-style: none; padding: 0; }
+.forecast li { display: grid; gap: 4px; border-top: 1px solid var(--line); padding: 10px 0; overflow-wrap: anywhere; }
+.schedule-details { margin-top: 12px; padding-top: 9px; border-top: 1px solid var(--line); }
+summary { cursor: pointer; }
 </style>

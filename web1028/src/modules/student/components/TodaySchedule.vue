@@ -1,63 +1,125 @@
 <script setup>
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { getLearningPath, checkLearningTask } from '../learning-plan/api.js'
-import { playbackLocation } from '../playback/api.js'
-import TaskExecution from './TaskExecution.vue'
+import { useTaskQuiz } from '../learning-plan/taskActions.js'
+import LearningTaskList from './LearningTaskList.vue'
 import DeadlineReminders from './DeadlineReminders.vue'
 
-const props = defineProps({ target: { type: Object, default: null } })
+const props = defineProps({ target: { type: Object, default: null }, resumeVideoId: { type: String, default: '' }, resumeCourseId: { type: String, default: '' }, resumeSectionId: { type: String, default: '' } })
+const route = useRoute(), router = useRouter()
 const plan = ref(null), error = ref(''), busy = ref(false)
+const { openQuiz, starting, quizError } = useTaskQuiz()
+const expanded = computed(() => route.query.tasks === 'all')
 let alive = true, timer
-const items = computed(() => (plan.value?.tasks || []).filter(t => {
-  if (t.scheduleDay !== plan.value.dayKey && t.checkedDay !== plan.value.dayKey) return false
-  if (props.target) return t.videoId === props.target.videoId && t.courseId === props.target.courseId && t.sectionId === props.target.sectionId && props.target.source === 'course'
-  return true
+const items = computed(() => (plan.value?.tasks || []).filter(task => {
+  if (task.scheduleDay !== plan.value.dayKey && task.checkedDay !== plan.value.dayKey) return false
+  if (!props.target) return true
+  return task.videoId === props.target.videoId && task.courseId === props.target.courseId &&
+    task.sectionId === props.target.sectionId && props.target.source === 'course'
 }))
+const pending = computed(() => items.value.filter(item => !item.checked))
+const handled = computed(() => items.value.filter(item => item.checked))
+const nextTask = computed(() => pending.value[0] || null)
+const preview = computed(() => {
+  const resume = props.resumeVideoId
+  if (!resume) return pending.value.slice(1, 4)
+  return pending.value.filter(item => item.videoId !== resume ||
+    item.courseId !== props.resumeCourseId || item.sectionId !== props.resumeSectionId).slice(0, 3)
+})
+const urgent = computed(() => (plan.value?.deadlines || []).filter(item => !item.completed && ['soon', 'overdue'].includes(item.urgency)))
+
 async function run(action) {
   if (busy.value) return
   busy.value = true
-  try { const result = await action(); if (alive) { plan.value = result; error.value = '' } }
-  catch (e) {
-    if (alive) error.value = e.message
-    if (e.status === 409) { try { const result = await getLearningPath(); if (alive) plan.value = result } catch {} }
+  try {
+    const result = await action()
+    if (alive) { plan.value = result; error.value = '' }
+  } catch (failure) {
+    if (alive) error.value = failure.message
+    if (failure.status === 409) {
+      const result = await getLearningPath().catch(() => null)
+      if (alive && result) plan.value = result
+    }
   } finally { if (alive) busy.value = false }
 }
 const reload = () => run(getLearningPath)
 function wake() { if (document.visibilityState === 'visible') reload() }
-function toggle(item, event) {
-  const checked = event.target.checked
-  event.target.checked = item.checked
-  run(() => checkLearningTask(item.taskKey, checked, plan.value.revision))
+function toggle(item, checked) { run(() => checkLearningTask(item.taskKey, checked, plan.value.revision)) }
+function expand() {
+  router.replace({ query: { ...route.query, tasks: expanded.value ? undefined : 'all' } })
 }
-const location = item => item.videoId ? playbackLocation({ ...item, source: 'course' }) : { path: '/student/course-content', query: { courseId: item.courseId } }
-onMounted(() => { reload(); timer = setInterval(wake, props.target ? 15000 : 60000); document.addEventListener('visibilitychange', wake) })
+onMounted(() => {
+  reload()
+  timer = setInterval(wake, props.target ? 15000 : 60000)
+  document.addEventListener('visibilitychange', wake)
+})
 watch(() => props.target, reload)
 onBeforeUnmount(() => { alive = false; clearInterval(timer); document.removeEventListener('visibilitychange', wake) })
 defineExpose({ reload })
 </script>
+
 <template>
-  <section v-if="!target || items.length || error" class="panel today-schedule" aria-label="今日安排" :aria-busy="busy">
-    <header><div><p class="eyebrow">TODAY'S PLAN</p><h2>{{ target ? '当前视频的今日安排' : '今日安排' }}</h2></div><router-link to="/student/learning">查看完整学习路径 →</router-link></header>
-    <p v-if="error" role="alert">安排读取或保存失败：{{ error }} <button @click="reload" :disabled="busy">重试</button></p>
-    <template v-if="plan">
-      <DeadlineReminders v-if="!target" :plan="plan" />
-      <p v-if="!target" class="today-summary">{{ plan.dayKey }} · 每日排期预算 {{ plan.budgetMinutes }} 分钟（{{plan.budgetSource}}） · 今日有效学习 <strong>{{ (plan.today.effectiveMs / 60000).toFixed(1) }} 分钟</strong> · 还差 {{ (plan.today.remainingMs / 60000).toFixed(1) }} 分钟</p>
-      <p v-if="!target">安排 {{ plan.today.scheduledMinutes }} 分钟 · {{ plan.today.pendingCount }} 项待处理 · {{ plan.today.checkedCount }} 项已勾选。勾选不会增加学习时长，也不代表掌握。</p>
-      <p v-if="!items.length">今天暂无安排，可先加入课程，或查看完整学习路径。</p>
-      <article v-for="item in items" :key="item.taskKey" :class="{ checked: item.checked }">
-        <label v-if="!item.quizId && !item.confirmedCompletion"><input type="checkbox" :checked="item.checked" :disabled="busy" @change="toggle(item, $event)"><strong>{{ item.title }}</strong></label>
-        <strong v-else>{{ item.title }}<template v-if="item.quizId"> · 测验</template></strong>
-        <p>{{ item.courseTitle }} · 安排 {{ Number(item.plannedMinutes.toFixed(1)) }} 分钟 <template v-if="item.checked">· {{ item.confirmedCompletion ? (item.quizId ? '已提交' : '已完成') : '已勾选' }}</template></p>
-        <p v-if="item.deadlineAt">截止 {{ item.deadlineAt.slice(0, 16).replace('T', ' ') }}</p>
-        <TaskExecution :item="item" />
-        <router-link v-if="!target && item.quizId && !item.checked" to="/student/learning">前往学习路径作答 →</router-link>
-        <router-link v-else-if="!target && !item.checked" :to="location(item)">{{ item.videoId ? (item.execution.positionMs > 0 ? '继续学习 →' : '开始学习 →') : '查看复习资料 →' }}</router-link>
-      </article>
-      <p class="note">有效时长取已保存的视频与测验活动区间的并集，约每15秒同步。视频位置跨课程共享，任务时长按课程、小节和视频分别统计。</p>
-    </template>
-    <p v-else-if="busy" role="status">正在读取今日安排…</p>
-  </section>
+  <template v-if="!target">
+    <div class="today-hero">
+      <slot :next-task="nextTask" :starting="starting" :open-quiz="openQuiz" :loading-plan="busy && !plan" />
+      <section class="panel today-progress">
+        <h2>今日进度</h2>
+        <template v-if="plan?.today">
+          <p class="minutes"><strong>{{ (plan.today.effectiveMs / 60000).toFixed(1) }}</strong> 分钟有效学习</p>
+          <p>{{ pending.length }} 项待办 · {{ handled.length }} 项已处理</p>
+          <small>已安排 {{ plan.today.scheduledMinutes }} 分钟 · 预算 {{ plan.budgetMinutes }} 分钟</small>
+        </template>
+        <p v-else>{{ busy ? '正在读取…' : '暂无法读取今日进度' }}</p>
+      </section>
+    </div>
+    <details v-if="urgent.length" class="panel reminders">
+      <summary>{{ urgent.length }} 项教师任务即将截止或已逾期</summary>
+      <DeadlineReminders :plan="{ ...plan, deadlines: urgent }" />
+    </details>
+    <section class="panel today-schedule" aria-label="今日待办" :aria-busy="busy">
+      <header>
+        <h2>今日待办</h2>
+        <div class="actions">
+          <button v-if="items.length" type="button" class="secondary-button" aria-controls="today-tasks" :aria-expanded="expanded" @click="expand">
+            {{ expanded ? '收起完整待办' : '查看全部 ' + items.length + ' 项' }}
+          </button>
+          <router-link class="secondary-button" to="/student/learning">查看阶段排期</router-link>
+        </div>
+      </header>
+      <p v-if="error || quizError" role="alert">{{ error || quizError }} <button class="secondary-button" v-if="error" @click="reload">重试</button></p>
+      <div id="today-tasks">
+        <p v-if="!plan && busy" role="status">正在读取今日安排…</p>
+        <template v-if="plan">
+          <p v-if="!pending.length">今天暂无待处理的安排。</p>
+          <p v-else-if="!expanded && !preview.length">当前待办已在上方的继续学习卡片中显示。</p>
+          <LearningTaskList :items="expanded ? pending : preview" :cards="!expanded" :compact="!expanded"
+            :busy="busy || starting" :from="route.fullPath" @toggle="toggle" @quiz="openQuiz" />
+          <details v-if="expanded && handled.length" open>
+            <summary>已处理 {{ handled.length }} 项</summary>
+            <LearningTaskList :items="handled" :busy="busy || starting" :from="route.fullPath" @toggle="toggle" />
+          </details>
+        </template>
+      </div>
+    </section>
+  </template>
+  <details v-else-if="items.length || error" class="panel today-schedule">
+    <summary>当前视频的今日安排<template v-if="items.length"> · {{ items[0].plannedMinutes.toFixed(1) }} 分钟</template></summary>
+    <p v-if="error" role="alert">{{ error }} <button class="secondary-button" @click="reload">重试</button></p>
+    <LearningTaskList :items="items" :busy="busy" playback @toggle="toggle" />
+  </details>
 </template>
+
 <style scoped>
-.today-schedule{padding:24px;margin:24px 0;min-width:0}.today-schedule header{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}.today-schedule h2{margin:8px 0;font-size:20px}.today-schedule p{font-size:13px;color:var(--muted);line-height:1.8}.today-schedule article{border-top:1px solid var(--line);padding:18px 0;overflow-wrap:anywhere}.today-schedule label{display:flex;gap:12px;align-items:center;cursor:pointer}.today-schedule input{width:18px;height:18px;flex-shrink:0;accent-color:var(--brand)}.checked strong{color:var(--muted);text-decoration:line-through}.today-schedule a{font-size:13px}.today-summary strong{color:var(--ink)}.today-schedule .note{font-size:12px}.today-schedule :focus-visible{outline:2px solid var(--brand);outline-offset:3px}
+.today-hero { display: grid; grid-template-columns: minmax(0, 2fr) minmax(230px, 1fr); gap: 16px; }
+.today-progress, .today-schedule, .reminders { padding: 20px; min-width: 0; }
+.today-schedule, .reminders { margin: 16px 0; }
+header, .actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+header { justify-content: space-between; margin-bottom: 12px; }
+h2 { font-size: 1.1rem; margin: 0; }
+.today-progress strong { font-size: 1.85rem; line-height: 1; color: var(--ink); }
+p, small { font-size: .86rem; color: var(--muted); }
+.minutes { margin-bottom: 6px; }
+summary { cursor: pointer; }
+@media (max-width: 720px) { .today-hero { grid-template-columns: 1fr; } }
 </style>

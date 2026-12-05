@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { teachingRequest } from '../../teaching/api.js'
 import { resourceRequest } from '../api.js'
@@ -9,6 +9,7 @@ const selectionMemory = teacherSelection('question-create')
 const route = useRoute(), router = useRouter()
 const target = ref(null), targetError = ref(''), maxScore = ref(''), requestId = ref(crypto.randomUUID())
 const successDialog = ref(null)
+const previewHeading = ref(null), stemInput = ref(null)
 const courseTarget = computed(() => !!route.query.sectionId)
 async function loadTarget() {
   if (!courseTarget.value) return
@@ -101,9 +102,17 @@ function validate() {
   if (explanation.value.trim().length > 5000) return '解析不能超过 5000 字。'
   return ''
 }
-function preview() {
+async function preview() {
   error.value = validate()
-  if (!error.value) previewing.value = true
+  if (error.value) return
+  previewing.value = true
+  await nextTick()
+  previewHeading.value?.focus()
+}
+async function editPreview() {
+  previewing.value = false
+  await nextTick()
+  stemInput.value?.focus()
 }
 async function confirm() {
   if (busy.value) return
@@ -143,24 +152,23 @@ onMounted(async () => {
   <div class="page-container question-create">
     <header class="page-heading"><div><h1>新建题目</h1><p class="page-description">核对后确认入库，正式题目内容不可修改。</p></div><button type="button" class="secondary" @click="courseTarget ? returnToQuiz() : backToLibrary()">{{ courseTarget ? '返回测验' : '返回正式资源库' }}</button></header>
     <dialog ref="successDialog" class="success-dialog"><p>题目已入库并添加到原小节测验。</p><div class="actions"><button class="secondary" @click="returnToQuiz">返回</button><button class="secondary" @click="continueCreating">继续新建题目</button></div></dialog>
-    <p v-if="target" class="muted">新题目将添加到《{{ target.courseName }}》／{{ target.sectionTitle }}／{{ target.quiz?.title || '小节测验' }}。</p>
+    <p v-if="target" class="muted">添加到 {{ target.courseName }} / {{ target.sectionTitle }} / {{ target.quiz?.title || '小节测验' }}</p>
     <p v-if="targetError" class="error" role="alert">{{ targetError }}</p>
     <section class="panel editor">
-      <label for="question-category">课程类别</label>
-      <select id="question-category" :value="categoryId" :disabled="busy || courseTarget" @change="chooseCategory($event.target.value)"><option value="">请选择课程类别</option><option v-for="category in categories" :key="category.categoryId" :value="category.categoryId">{{ category.name }}</option></select>
-      <label v-if="courseTarget" for="quiz-score">本次测验分值</label>
-      <input v-if="courseTarget" id="quiz-score" v-model.number="maxScore" type="number" min="0.0001" step="any" :disabled="busy" required />
+      <div class="question-setup">
+        <label>课程类别<select :value="categoryId" :disabled="busy || courseTarget" @change="chooseCategory($event.target.value)"><option value="">请选择课程类别</option><option v-for="category in categories" :key="category.categoryId" :value="category.categoryId">{{ category.name }}</option></select></label>
+        <label v-if="categoryId && categoryDetail">题型<select :value="questionType" :disabled="busy" @change="chooseType($event.target.value)"><option value="">请选择题型</option><option value="single_choice">单选题</option><option value="multiple_choice">多选题</option></select></label>
+        <label v-if="courseTarget">本次测验分值<input v-model.number="maxScore" type="number" min="0.0001" step="any" :disabled="busy" required /></label>
+      </div>
       <template v-if="categoryId && categoryDetail">
-        <label for="question-type">题型</label>
-        <select id="question-type" :value="questionType" :disabled="busy" @change="chooseType($event.target.value)"><option value="">请选择题型</option><option value="single_choice">单选题</option><option value="multiple_choice">多选题</option></select>
         <template v-if="questionType && !previewing">
-          <label for="question-stem">题干</label><textarea id="question-stem" v-model="stem" rows="4" maxlength="2000" :disabled="busy" placeholder="输入完整题干"></textarea>
+          <label for="question-stem">题干</label><textarea id="question-stem" ref="stemInput" v-model="stem" rows="4" maxlength="2000" :disabled="busy" placeholder="输入完整题干"></textarea>
           <div class="section-head"><h2>选项</h2><button type="button" :disabled="busy || options.length >= 12" @click="addOption">新增选项</button></div>
           <p class="muted">选择正确答案。最多 12 个选项。</p>
           <div v-for="(option, index) in options" :key="option.optionId" class="option-row">
             <input :type="questionType === 'single_choice' ? 'radio' : 'checkbox'" name="correct-option" :checked="correctIds.includes(option.optionId)" :disabled="busy" :aria-label="`选项 ${optionLabel(index)} 为正确答案`" @change="markCorrect(option.optionId)">
             <span>{{ optionLabel(index) }}.</span><input v-model="option.text" :aria-label="`选项 ${optionLabel(index)} 内容`" maxlength="1000" :disabled="busy" placeholder="输入选项内容">
-            <button type="button" :disabled="busy || options.length <= (questionType === 'multiple_choice' ? 3 : 2)" @click="removeOption(option.optionId)">删除</button>
+            <button type="button" class="tertiary-button danger" :disabled="busy || options.length <= (questionType === 'multiple_choice' ? 3 : 2)" @click="removeOption(option.optionId)">删除</button>
           </div>
           <p v-if="notice" role="status" class="notice">{{ notice }}</p>
           <div class="section-head point-head"><h2>知识点</h2><span class="muted">已选 {{ pointIds.length }} 个</span></div>
@@ -174,13 +182,13 @@ onMounted(async () => {
           <div class="actions"><button type="button" class="primary" :disabled="busy" @click="preview">预览题目</button></div>
         </template>
         <section v-else-if="questionType" class="preview" aria-label="题目预览">
-          <h2>题目预览</h2><p class="muted">{{ typeLabel }} · {{ categoryDetail.name }}</p>
+          <h2 ref="previewHeading" tabindex="-1">题目预览</h2><p class="muted">{{ typeLabel }} · {{ categoryDetail.name }}</p>
           <p class="stem">{{ stem.trim() }}</p>
           <ol class="preview-options"><li v-for="(option, index) in options" :key="option.optionId" :class="{ correct: correctIds.includes(option.optionId) }"><span>{{ optionLabel(index) }}.</span> {{ option.text.trim() }} <strong v-if="correctIds.includes(option.optionId)">正确答案</strong></li></ol>
           <p v-if="outsidePoints.length" class="notice">对绑定的课程位置，题目知识超过了范围 · {{ outsidePoints.map(point => point.name).join('、') }}</p>
           <p><strong>知识点：</strong>{{ points.filter(point => pointIds.includes(point.pointId)).map(point => point.name).join('、') }}</p>
           <p><strong>解析：</strong>{{ explanation.trim() || '未提供' }}</p>
-          <div class="actions"><button type="button" :disabled="busy" @click="previewing = false">返回修改</button><button type="button" class="primary" :disabled="busy" @click="confirm">{{ busy ? '正在入库…' : '确认入库' }}</button></div>
+          <div class="actions"><button type="button" class="tertiary-button" :disabled="busy" @click="editPreview">返回修改</button><button type="button" class="primary-button" :disabled="busy" @click="confirm">{{ busy ? '正在入库…' : '确认入库' }}</button></div>
         </section>
       </template>
       <p v-if="error" role="alert" class="error">{{ error }}</p>
@@ -189,10 +197,12 @@ onMounted(async () => {
 </template>
 
 <style scoped>
+.question-setup { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+.question-setup label { display: grid; gap: 6px; flex: 1 1 140px; min-width: 0; max-width: 220px; font-size: 13px; }
 .success-dialog{width:min(440px,calc(100vw - 40px));padding:24px;border:1px solid var(--line);border-radius:14px;background:#fff;color:var(--ink);box-shadow:0 20px 64px #24213a26}
 .success-dialog::backdrop{background:#27283f55}
 .success-dialog p{margin:0;font-size:14px;line-height:1.8}
 .success-dialog .actions{flex-wrap:wrap}
 
-.question-create{max-width:1200px}.question-create>p{margin-bottom:16px}.page-heading{display:flex;justify-content:space-between;align-items:center;gap:16px}.muted{color:var(--muted);font-size:13px}.editor{padding:24px;display:grid;gap:12px}.editor>label{font-weight:650;font-size:13px;margin-top:8px}.editor>select,.editor>input,.editor>textarea{width:100%;max-width:680px}.editor input:not([type=checkbox]):not([type=radio]),.editor select,.editor textarea{padding:10px;border:1px solid var(--line);border-radius:7px;background:white;font:inherit}.section-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:16px}.section-head h2,.preview h2{font-size:17px;margin:0}.option-row{display:flex;align-items:center;gap:10px}.option-row>input:not([type=checkbox]):not([type=radio]){flex:1;min-width:0}.option-row button,.section-head button,.actions button,.secondary{padding:9px 12px;border:1px solid var(--line);background:white;border-radius:7px}.option-row button:disabled,.section-head button:disabled{opacity:.45}.point-head{margin-top:22px}.point-list{max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:10px;display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:6px}.point-list label{display:flex;align-items:center;gap:7px;font-size:13px}.actions{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}.actions .primary{background:#2364ad;border-color:#2364ad;color:white}.preview{display:grid;gap:12px;margin-top:16px}.preview p{margin:0;line-height:1.7}.stem{font-weight:650;white-space:pre-wrap}.preview-options{list-style:none;padding:0;margin:0;display:grid;gap:8px}.preview-options li{padding:10px;background:#f7f9fc;border-radius:7px}.preview-options li.correct{background:#e9f6ed}.preview-options li span{display:inline-block;min-width:24px}.preview-options strong{margin-left:12px;color:#19713b;font-size:12px}.notice{color:#925c00;font-size:13px}.error{color:#a22;font-size:13px}@media(max-width:650px){.editor{padding:16px}.page-heading{align-items:flex-start;flex-direction:column}.option-row{flex-wrap:wrap}.option-row>input:not([type=checkbox]):not([type=radio]){flex-basis:70%}}
+.question-create{max-width:1200px}.question-create>p{margin-bottom:16px}.page-heading{display:flex;justify-content:space-between;align-items:center;gap:16px}.muted{color:var(--muted);font-size:13px}.editor{padding:24px;display:grid;gap:12px}.editor>label{font-weight:650;font-size:13px;margin-top:8px}.editor>select,.editor>input,.editor>textarea{width:100%;max-width:680px}.section-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:16px}.section-head h2,.preview h2{font-size:17px;margin:0}.option-row{display:flex;align-items:center;gap:10px}.option-row>input:not([type=checkbox]):not([type=radio]){flex:1;min-width:0}.point-head{margin-top:22px}.point-list{max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:10px;display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:6px}.point-list label{display:flex;align-items:center;gap:7px;font-size:13px}.actions{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}.preview{display:grid;gap:12px;margin-top:16px}.preview p{margin:0;line-height:1.7}.stem{font-weight:650;white-space:pre-wrap}.preview-options{list-style:none;padding:0;margin:0;display:grid;gap:8px}.preview-options li{padding:10px;background:#f7f9fc;border-radius:7px}.preview-options li.correct{background:#e9f6ed}.preview-options li span{display:inline-block;min-width:24px}.preview-options strong{margin-left:12px;color:#19713b;font-size:12px}.notice{color:#925c00;font-size:13px}.error{color:#a22;font-size:13px}@media(max-width:650px){.editor{padding:16px}.page-heading{align-items:flex-start;flex-direction:column}.option-row{flex-wrap:wrap}.option-row>input:not([type=checkbox]):not([type=radio]){flex-basis:70%}}
 </style>

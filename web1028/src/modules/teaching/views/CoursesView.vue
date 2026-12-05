@@ -25,7 +25,7 @@ const loading = ref(false), error = ref('')
 const actionBusy = ref(false), actionError = ref('')
 const pickerOpen = ref(false)
 const pointsDialog = ref(null), publishedPoints = ref(null)
-const editor = ref(null)
+const editor = ref(null), editTitleInput = ref(null), chapterTitleInput = ref(null)
 const editable = computed(() => tree.value && tree.value.status !== 'published')
 let treeRequest = 0
 
@@ -190,9 +190,23 @@ async function viewPublishedPoints(videoId) {
   }
 }
 
-function editItem(kind, item) {
+async function editItem(kind, item) {
   editor.value = { kind, id: kind === 'course' ? item.courseId : kind === 'chapter' ? item.chapterId : item.sectionId,
     title: item.name || item.title, sortOrder: item.sortOrder }
+  await nextTick()
+  editTitleInput.value?.focus()
+}
+async function toggleChapterForm() {
+  showNewChapter.value = !showNewChapter.value
+  await nextTick()
+  chapterTitleInput.value?.focus()
+}
+async function toggleSectionForm(chapterId) {
+  showNewSection.value = sectionChapterId.value !== chapterId || !showNewSection.value
+  if (sectionChapterId.value !== chapterId) newSectionTitle.value = ''
+  sectionChapterId.value = chapterId
+  await nextTick()
+  if (showNewSection.value) document.getElementById('new-section-title')?.focus()
 }
 async function saveEdit() {
   const e = editor.value
@@ -240,17 +254,17 @@ onMounted(async () => {
 
 <template>
   <div class="page-container">
-    <div class="page-heading"><div><p class="eyebrow">TEACHER WORKSPACE</p><h1>课程组织</h1><p class="page-description">建立课程—章—小节目录，为小节绑定正式视频并发布。</p></div></div>
+    <header class="page-heading"><h1>课程组织</h1></header>
 
     <section class="panel course-bar">
-      <label>课程类别
-        <select :value="categoryId" :disabled="loading || actionBusy" @change="selectCategory($event.target.value)">
-          <option value="">{{ loading ? '正在加载课程类别…' : '请选择课程类别' }}</option>
-          <option v-for="category in categories" :key="category.categoryId" :value="category.categoryId">{{ category.name }}</option>
-          <option v-if="hasUncategorized" :value="uncategorized">未归类课程</option>
-        </select>
-      </label>
-      <div class="course-options">
+      <div class="course-selectors">
+        <label>课程类别
+          <select :value="categoryId" :disabled="loading || actionBusy" @change="selectCategory($event.target.value)">
+            <option value="">{{ loading ? '正在加载课程类别…' : '请选择课程类别' }}</option>
+            <option v-for="category in categories" :key="category.categoryId" :value="category.categoryId">{{ category.name }}</option>
+            <option v-if="hasUncategorized" :value="uncategorized">未归类课程</option>
+          </select>
+        </label>
         <label>已有课程
           <select :value="courseId" :disabled="!categoryId || loading || actionBusy" @change="selectCourse($event.target.value)">
             <option value="">选择已有课程</option>
@@ -272,31 +286,32 @@ onMounted(async () => {
     <p v-if="error" role="alert" class="status-error">{{ error }}</p>
     <template v-if="tree && !showNewCourse">
       <section class="panel course-publication">
-        <div><strong>{{ statusLabel[tree.status] }} · 课程版本 V{{ tree.publishedVersion }}</strong><p>发布课程会校验并发布全部小节；修改目录和视频前请先下架，测验可直接维护。</p></div>
-        <button class="secondary-button" :disabled="actionBusy" @click="changeCoursePublication">{{ editable ? '发布课程（全部小节）' : '下架课程并编辑' }}</button>
+        <div><h2>{{ tree.name }} <span class="badge" :class="tree.status">{{ statusLabel[tree.status] }}</span></h2>
+          <p>课程版本 V{{ tree.publishedVersion }} · {{ editable ? '发布时将校验全部小节。' : '目录和资源可在下架后编辑，测验可直接维护。' }}</p></div>
         <button v-if="editable" class="secondary-button" :disabled="actionBusy" @click="editItem('course', tree)">编辑课程名称</button>
+        <button :class="editable ? 'primary-button' : 'secondary-button'" :disabled="actionBusy" @click="changeCoursePublication">{{ editable ? '发布课程' : '下架课程并编辑' }}</button>
       </section>
-      <form v-if="editor" class="panel edit-form" @submit.prevent="saveEdit"><label>{{ editor.kind === 'course' ? '课程名称' : '标题' }}<input v-model="editor.title" required maxlength="128" /></label><label v-if="editor.kind !== 'course'">排序位置<input v-model.number="editor.sortOrder" type="number" min="1" step="1" required /></label><span v-if="editor.kind !== 'course'" class="sub">与现有位置重复时交换顺序。</span><button class="primary-button" :disabled="actionBusy">保存修改</button><button type="button" class="secondary-button" @click="editor = null">取消</button></form>
+      <form v-if="editor" class="panel edit-form" @submit.prevent="saveEdit"><label>{{ editor.kind === 'course' ? '课程名称' : editor.kind === 'chapter' ? '章标题' : '小节标题' }}<input ref="editTitleInput" v-model="editor.title" required maxlength="128" /></label><label v-if="editor.kind !== 'course'">排序位置<input v-model.number="editor.sortOrder" type="number" min="1" step="1" required /></label><span v-if="editor.kind !== 'course'" class="sub">与现有位置重复时交换顺序。</span><button class="primary-button" :disabled="actionBusy">保存修改</button><button type="button" class="tertiary-button" @click="editor = null">取消</button></form>
 
-      <div class="course-tabs" role="tablist">
-        <button v-for="t in TABS" :key="t" role="tab" :class="{ selected: tab === t }" @click="tab = t">{{ t }}</button>
+      <div class="teacher-tabs course-tabs" role="tablist" aria-label="课程组织功能">
+        <button v-for="t in TABS" :key="t" type="button" role="tab" :aria-selected="tab === t" @click="tab = t">{{ t }}</button>
       </div>
 
       <!-- 课程资源绑定 -->
       <div v-if="tab === '课程资源绑定'" class="binding-layout">
         <section class="panel tree-panel">
-          <div class="section-heading"><h2>课程目录</h2><button v-if="editable" class="text-link" @click="showNewChapter = !showNewChapter">+ 添加章</button></div>
-          <div v-if="editable && showNewChapter" class="inline-add"><input v-model="newChapterTitle" placeholder="章标题，如：第 1 章" maxlength="128" @keyup.enter="createChapter" /><button class="secondary-button" :disabled="!newChapterTitle.trim() || actionBusy" @click="createChapter">添加</button></div>
+          <div class="section-heading"><h2>课程目录</h2><button v-if="editable" class="secondary-button" :aria-expanded="showNewChapter" @click="toggleChapterForm">添加章</button></div>
+          <div v-if="editable && showNewChapter" class="inline-add"><input ref="chapterTitleInput" v-model="newChapterTitle" aria-label="章标题" placeholder="如第 1 章" maxlength="128" @keyup.enter="createChapter" /><button class="primary-button" :disabled="!newChapterTitle.trim() || actionBusy" @click="createChapter">添加</button></div>
           <ul class="tree">
             <li v-for="chapter in tree.chapters" :key="chapter.chapterId" class="chapter">
-              <div class="chapter-head"><AppIcon name="layers" :size="16" /><strong>{{ chapter.title }}</strong><button v-if="editable" class="text-link" @click="editItem('chapter', chapter)">编辑</button><button v-if="editable" class="text-link" @click="sectionChapterId = chapter.chapterId; showNewSection = !showNewSection">+ 小节</button></div>
-              <div v-if="editable && showNewSection && sectionChapterId === chapter.chapterId" class="inline-add"><input v-model="newSectionTitle" placeholder="小节标题" maxlength="128" @keyup.enter="createSection" /><button class="secondary-button" :disabled="!newSectionTitle.trim() || actionBusy" @click="createSection">添加</button></div>
+              <div class="chapter-head"><AppIcon name="layers" :size="16" /><strong>{{ chapter.title }}</strong><button v-if="editable" class="tertiary-button" @click="editItem('chapter', chapter)">编辑</button><button v-if="editable" class="tertiary-button" :aria-expanded="showNewSection && sectionChapterId === chapter.chapterId" @click="toggleSectionForm(chapter.chapterId)">添加小节</button></div>
+              <div v-if="editable && showNewSection && sectionChapterId === chapter.chapterId" class="inline-add"><input id="new-section-title" v-model="newSectionTitle" aria-label="小节标题" placeholder="小节标题" maxlength="128" @keyup.enter="createSection" /><button class="primary-button" :disabled="!newSectionTitle.trim() || actionBusy" @click="createSection">添加</button></div>
               <ul>
                 <li v-for="section in chapter.sections" :key="section.sectionId">
-                  <button class="section-row" :class="{ selected: sectionId === section.sectionId }" @click="selectSection(section.sectionId)">
+                  <button class="teacher-row section-row" :class="{ selected: sectionId === section.sectionId }" :aria-current="sectionId === section.sectionId ? 'location' : undefined" @click="selectSection(section.sectionId)">
                     <AppIcon name="book" :size="15" /><span>{{ section.title }}</span>
                     <small class="badge" :class="section.status">{{ statusLabel[section.status] }}</small>
-                  </button><button v-if="editable" class="text-link" @click="editItem('section', section)">编辑标题 / 排序</button>
+                  </button>
                 </li>
               </ul>
             </li>
@@ -305,8 +320,10 @@ onMounted(async () => {
 
         <section class="panel binding-panel">
           <template v-if="selectedSection">
-            <div class="section-heading"><div><h2>{{ selectedSection.title }}</h2><p class="sub">状态：{{ statusLabel[selectedSection.status] }} · 发布版本 V{{ selectedSection.publishedVersion }}</p></div></div>
-            <div class="binding-toolbar video-toolbar"><h3>视频资源</h3><div class="actions">
+            <header class="section-heading binding-heading"><div><h2>{{ selectedSection.title }} <span class="badge" :class="selectedSection.status">{{ statusLabel[selectedSection.status] }}</span></h2><p v-if="selectedSection.publishedVersion" class="sub">发布版本 V{{ selectedSection.publishedVersion }}</p></div>
+              <button v-if="editable" class="secondary-button" @click="editItem('section', selectedSection)">编辑标题与排序</button>
+            </header>
+            <div class="binding-toolbar video-toolbar"><h3><AppIcon name="video" :size="16" />视频资源</h3><div class="teacher-actions">
               <button class="secondary-button" :disabled="actionBusy || !editable || !tree.categoryId" @click="uploadToSection">上传视频</button>
               <button class="secondary-button" :disabled="actionBusy || !editable" @click="openPicker">选择已有视频</button>
             </div></div>
@@ -316,14 +333,14 @@ onMounted(async () => {
             <ul v-else class="video-list">
               <li v-for="videoId in selectedSection.videoIds" :key="videoId">
                 <div class="video-info"><strong>{{ videoTitle(videoId) }}</strong><small>{{ formatTime(videoMeta(videoId)?.durationMs) }}</small></div>
-                <button class="text-link" @click="viewPublishedPoints(videoId)">查看正式知识点</button>
                 <label class="required-toggle"><input type="checkbox" :checked="selectedSection.requiredVideoIds.includes(videoId)" :disabled="actionBusy || !editable" @change="toggleRequired(videoId)" />{{ selectedSection.requiredVideoIds.includes(videoId) ? '必学' : '选学' }}</label>
-                <button class="text-link danger" :disabled="actionBusy || !editable" @click="removeVideo(videoId)">移除</button>
+                <div class="teacher-actions"><button class="secondary-button" @click="viewPublishedPoints(videoId)">查看知识点</button>
+                  <button class="tertiary-button danger" :disabled="actionBusy || !editable" @click="removeVideo(videoId)">移除</button></div>
               </li>
             </ul>
             <SectionDocuments :key="selectedSection.sectionId" :course-id="courseId" :section-id="selectedSection.sectionId"
               :category-id="tree.categoryId || ''" :documents="selectedSection.documents || []" :editable="editable" :refresh="loadTree" />
-            <div class="binding-toolbar"><h3>测验资源</h3>
+            <div class="binding-toolbar"><h3><AppIcon name="list" :size="16" />测验资源</h3>
               <router-link class="secondary-button" :to="{ path: `/teacher/sections/${selectedSection.sectionId}/quiz`, query: { courseId } }">{{ selectedSection.quizTitle ? '查看／编辑测验' : '创建测验' }}</router-link>
             </div>
             <p class="sub">{{ selectedSection.quizTitle || '尚未配置小节测验' }}</p>
@@ -362,16 +379,15 @@ onMounted(async () => {
 
 .point-add-form{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin:20px 0}.point-add-form label{display:grid;gap:8px;flex:1;min-width:180px;font-size:13px}.point-add-form input{padding:10px 12px;border:1px solid var(--line);border-radius:8px;font:inherit}.point-catalog{padding-left:26px;columns:2;column-gap:32px}.point-catalog li{padding:8px 4px;break-inside:avoid;font-size:14px;line-height:1.6}@media(max-width:700px){.point-catalog{columns:1}}
 .course-publication{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:20px;margin-bottom:16px}.course-publication p{font-size:12px;color:var(--muted);margin:8px 0 0}.course-publication>div{margin-right:auto}.edit-form{display:flex;align-items:end;flex-wrap:wrap;gap:12px;padding:20px;margin-bottom:16px}.edit-form label{display:grid;gap:8px;font-size:13px}.edit-form input{padding:10px;border:1px solid var(--line);border-radius:8px;font:inherit}
-.course-bar { padding: 20px; display: grid; gap: 16px; margin-bottom: 18px; }
+.course-bar { padding: 16px; margin-bottom: 16px; }
+.course-selectors { display: grid; grid-template-columns: repeat(2, minmax(0, 320px)) auto; justify-content: start; align-items: end; gap: 12px; }
 .course-bar label { font-size: 13px; display: grid; gap: 8px; }
-.course-bar select, .course-bar input, .inline-add input, .form-panel textarea { padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; font: inherit; background: white; color: var(--ink); }
-.course-bar > label, .course-options > label, .new-course > label { width: min(100%, 320px); }
-.course-bar select:disabled { background: #f6f6fa; color: var(--muted); }
-.course-options, .new-course { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
-.new-course { padding: 16px 0 0; border-top: 1px solid var(--line); }
+.course-selectors label { min-width: 0; }
+.course-selectors select { width: 100%; }
+.course-selectors button { justify-self: start; }
+.new-course { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin-top: 12px; padding: 12px 0 0; border-top: 1px solid var(--line); }
+.new-course > label { width: min(100%, 320px); }
 .course-tabs { display: flex; gap: 6px; margin-bottom: 16px; border-bottom: 1px solid var(--line); }
-.course-tabs button { border: 0; background: transparent; padding: 11px 16px; font: inherit; font-size: 13px; color: var(--muted); border-bottom: 2px solid transparent; }
-.course-tabs button.selected { color: var(--brand); border-bottom-color: var(--brand); font-weight: 600; }
 .binding-layout { display: grid; grid-template-columns: minmax(240px, 1fr) minmax(0, 2fr); gap: 16px; align-items: start; }
 .tree-panel, .binding-panel, .form-panel { padding: 20px; }
 .section-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -381,7 +397,8 @@ onMounted(async () => {
 .tree { list-style: none; margin: 10px 0 0; padding: 0; }
 .chapter { margin-top: 12px; }
 .chapter-head { display: flex; align-items: center; gap: 8px; font-size: 14px; padding: 6px 4px; }
-.chapter-head .text-link { margin-left: auto; }
+.chapter-head strong { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.chapter-head button { flex-shrink: 0; }
 .tree ul { list-style: none; padding: 0 0 0 12px; margin: 4px 0; }
 .section-row { width: 100%; display: flex; align-items: center; gap: 8px; text-align: left; border: 1px solid transparent; background: transparent; border-radius: 7px; padding: 9px 10px; font: inherit; font-size: 13px; color: var(--ink); cursor: pointer; }
 .section-row:hover { background: #f6f6fc; }
@@ -392,22 +409,22 @@ onMounted(async () => {
 .badge.closed { background: #fdeaea; color: #c0392b; }
 .inline-add { display: flex; gap: 8px; padding: 4px 0 4px 4px; }
 .inline-add input { flex: 1; min-width: 0; }
-.binding-toolbar { display: flex; align-items: center; justify-content: space-between; margin: 16px 0 10px; }
-.binding-toolbar h3 { font-size: 14px; font-weight: 600; }
+.binding-heading { flex-wrap: wrap; margin-bottom: 16px; }
+.binding-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin: 16px 0 10px; }
+.binding-toolbar h3, .binding-heading h2, .course-publication h2 { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; }
 .video-toolbar h3 { font-size: 15px; }
 .video-empty { font-size: 12px; }
-.video-list .text-link { font-size: 14px; text-decoration: none; }
 .video-list { list-style: none; margin: 0; padding: 0; }
-.video-list li { display: flex; align-items: center; gap: 14px; padding: 13px 4px; border-bottom: 1px solid var(--line); }
+.video-list li { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 10px 4px; border-bottom: 1px solid var(--line); }
 .video-info { flex: 1; min-width: 0; }
 .video-info strong { display: block; font-size: 14px; overflow-wrap: anywhere; }
 .video-info small { color: var(--muted); font-size: 12px; }
 .required-toggle { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--muted); }
-.actions { display: flex; gap: 8px; }
 .form-panel textarea { width: 100%; min-height: 200px; resize: vertical; }
 .form-panel .section-heading { margin-bottom: 10px; }
 .text-link { border: 0; background: transparent; padding: 0; color: var(--brand); font: inherit; font-size: 12px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .text-link.danger { color: #c0392b; }
 .status-error { color: #c0392b; font-size: 13px; margin: 10px 0; }
 @media (max-width: 900px) { .binding-layout { grid-template-columns: 1fr; } }
+@media (max-width: 560px) { .course-selectors { grid-template-columns: minmax(0, 1fr); } }
 </style>

@@ -52,14 +52,17 @@ def calculate(service, student, start, end):
         paper = json.loads(attempt['paper_snapshot_json'])
         answers = {answer['question_id']: answer for answer in json.loads(attempt['answers_json'])}
         for question in paper['items']:
-            points = question['knowledgePoints']
-            if len(points) != 1:
-                continue  # Current objective-question schema has no per-point grading.
-            point = points[0]
-            key = (paper['courseId'], point['pointId'], question['questionId'])
-            distinct[key] = dict(attemptId=attempt['attempt_id'], quizId=attempt['quiz_id'],
+            point_ids = dict.fromkeys(point['pointId'] for point in question['knowledgePoints'])
+            if not point_ids:
+                continue
+            # The whole-question score is evidence for each linked point.
+            evidence = dict(attemptId=attempt['attempt_id'], quizId=attempt['quiz_id'],
                 questionId=question['questionId'], title=question['stem'], submittedAt=attempt['submitted_at'],
-                score=answers[question['questionId']]['score'], maxScore=question['maxScore'])
+                score=answers[question['questionId']]['score'], maxScore=question['maxScore'],
+                knowledgePointCount=len(point_ids))
+            for point_id in point_ids:
+                key = (paper['courseId'], point_id, question['questionId'])
+                distinct[key] = evidence
     grouped = defaultdict(list)
     for (course, point, _), evidence in distinct.items():
         if start < evidence['submittedAt'] <= end:

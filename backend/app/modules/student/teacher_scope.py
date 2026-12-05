@@ -9,7 +9,8 @@ VISIBLE_STUDENT = """u.role='student' AND EXISTS (
 
 def require_student(db, teacher, student):
     with db.connection() as c:
-        allowed = c.execute(f'SELECT 1 FROM users u WHERE u.user_id=? AND {VISIBLE_STUDENT}',
+        allowed = c.execute(f'SELECT u.name FROM users u WHERE u.user_id=? AND {VISIBLE_STUDENT}',
                             (student, teacher)).fetchone()
     if not allowed:
         raise HTTPException(404, '学生不存在或已不在您有权查看的课程成员中')
+    return allowed[0]

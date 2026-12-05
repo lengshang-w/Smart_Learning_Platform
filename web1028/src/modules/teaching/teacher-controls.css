@@ -1,0 +1,136 @@
+.teacher-controls {
+  --teacher-height: 36px;
+  --teacher-radius: 8px;
+  --teacher-border: #cbd4e3;
+  --teacher-focus: #4e46bd;
+  --teacher-hover: #3e359f;
+  --teacher-quiet: #f3f5f9;
+  --muted: #59667e;
+}
+
+.teacher-controls :is(button, a.primary-button, a.secondary-button, a.link-button):not(.teacher-row):not([role='tab']) {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: var(--action-height, var(--teacher-height));
+  padding: var(--action-padding, 6px 12px);
+  border: 1px solid var(--action-border, var(--teacher-border));
+  border-radius: var(--action-radius, var(--teacher-radius));
+  background: var(--action-background, var(--surface));
+  color: var(--action-ink, var(--ink));
+  font: inherit;
+  font-size: 13px;
+  font-weight: var(--action-weight, 400);
+  line-height: 1.35;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+.teacher-controls :is(.primary-button, .primary, .confirm-button) {
+  --action-background: var(--teacher-focus);
+  --action-ink: #fff;
+  --action-border: transparent;
+  --action-weight: 600;
+  --action-hover: var(--teacher-hover);
+}
+.teacher-controls :is(.tertiary-button, button.text-link) {
+  --action-background: transparent;
+  --action-border: transparent;
+  --action-padding: 5px 8px;
+  --action-height: 32px;
+}
+.teacher-controls .danger { --action-ink: #9e3f34; }
+.teacher-controls :is(.icon-button, .close-button, .close-picker) {
+  --action-height: 32px;
+  --action-padding: 0;
+  min-width: 32px;
+  flex-shrink: 0;
+}
+.teacher-controls .is-round { --action-radius: 50%; }
+.teacher-controls :is(button, a.primary-button, a.secondary-button, a.link-button):not(.teacher-row):not([role='tab']):hover:not(:disabled) {
+  background: var(--action-hover, var(--teacher-quiet));
+  border-color: var(--action-border, #8f9cb1);
+}
+.teacher-controls :is(button, a.primary-button, a.secondary-button, a.link-button):not(.teacher-row):not([role='tab']):active:not(:disabled) {
+  box-shadow: inset 0 0 0 1px rgb(32 43 68 / .15);
+}
+.teacher-controls button:not(.teacher-row):not([role='tab']):disabled {
+  opacity: 1;
+  background: #f1f3f7;
+  border-color: #e0e5ee;
+  color: #626c80;
+  cursor: not-allowed;
+}
+.teacher-controls .teacher-tabs { display: flex; flex-wrap: wrap; gap: 6px; border-bottom: 1px solid var(--line); }
+.teacher-controls .teacher-tabs [role='tab'] {
+  padding: 8px 12px;
+  min-height: var(--teacher-height);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.teacher-controls .teacher-tabs [aria-selected='true'] { border-bottom-color: var(--teacher-focus); color: var(--teacher-focus); font-weight: 600; }
+
+.teacher-controls :is(input:not([type]), input[type='text'], input[type='search'], input[type='number'], input[type='date'], select, textarea):not([type='hidden']) {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  min-height: var(--teacher-height);
+  padding: 6px 10px;
+  border: 1px solid var(--teacher-border);
+  border-radius: var(--teacher-radius);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.teacher-controls :is(input, select, textarea):disabled { background: #f1f3f7; cursor: not-allowed; }
+.teacher-controls :is(input[type='checkbox'], input[type='radio']):not([hidden]) {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--teacher-focus);
+  vertical-align: middle;
+}
+.teacher-controls input[type='file'] { max-width: 100%; color: var(--ink); font: inherit; font-size: 13px; }
+.teacher-controls input[type='file']::file-selector-button {
+  margin-inline-end: 8px;
+  min-height: var(--teacher-height);
+  padding: 6px 12px;
+  border: 1px solid var(--teacher-border);
+  border-radius: var(--teacher-radius);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+.teacher-controls :is(a, button, input, select, textarea, summary):focus-visible { outline: 2px solid var(--teacher-focus); outline-offset: 2px; }
+.teacher-controls summary { cursor: pointer; }
+.teacher-controls :is(summary.control-disclosure, .portrait-content summary) { display: flex; align-items: center; gap: 8px; list-style: none; }
+.teacher-controls :is(summary.control-disclosure, .portrait-content summary)::-webkit-details-marker { display: none; }
+.teacher-controls :is(summary.control-disclosure, .portrait-content summary)::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+}
+.teacher-controls details[open] > summary.control-disclosure::before,
+.teacher-controls .portrait-content details[open] > summary::before { transform: rotate(45deg); }
+.teacher-controls .teacher-data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.teacher-controls .teacher-data-table :is(th, td) { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--line); }
+.teacher-controls .teacher-data-table thead th { background: var(--teacher-quiet); color: var(--muted); font-weight: 500; }
+.teacher-controls .teacher-data-table tbody th { color: var(--ink); font-weight: 600; }
+.teacher-controls .teacher-data-table .resource-id { overflow-wrap: anywhere; color: var(--muted); font-size: 12px; }
+.teacher-controls .teacher-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+/* The course profile uses the smaller, title-adjacent help control. */
+.teacher-controls .profile-title .icon-button { --action-height: 28px; min-width: 28px; }
