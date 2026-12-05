@@ -2,7 +2,7 @@
 export const roles = [
   { id: 'student', label: '学生端', short: '学', home: '/student/home', tagline: '让每一步学习，都有方向。', description: '从课程出发，连接学习资源、个性化路径与学习反馈。', sections: ['我的学习', '学习支持'] },
   { id: 'teacher', label: '教师端', short: '教', home: '/teacher/home', tagline: '连接教学内容与学习反馈。', description: '组织课程、准备资源，在同一个工作区查看教学进展。', sections: ['教学工作', '资源制作'] },
-  { id: 'admin', label: '管理员端', short: '管', home: '/admin/home', tagline: '在一个工作区，管理平台。', description: '创建不同角色的账号，查看分析任务与模型调用记录。', sections: ['平台管理'] },
+  { id: 'admin', label: '管理员端', short: '管', home: '/admin/home', tagline: '在一个工作区，管理平台。', description: '创建和管理不同角色的账号。', sections: ['平台管理'] },
 ]
 const page = (role, slug, title, icon, group, owner, description, areas, extra = {}) => ({ role, path: `/${role}/${slug}`, title, icon, group, owner, description, areas, ...extra })
 export const pages = [
@@ -24,14 +24,13 @@ export const pages = [
   page('teacher', 'document-intake', '上传文档', 'book', '资源制作', 'C', '选择课程类别，上传 PDF 并保存到资源库。', ['文档上传', '已保存文档', '知识库更新']),
   page('teacher', 'questions', '新建题目', 'edit', '资源制作', 'C', '选择类别，录入并确认单选或多选题。', ['类别与知识点', '题目编辑', '预览确认']),
   page('teacher', 'resources', '正式资源库', 'library', '资源制作', 'C', '按课程类别浏览正式视频、片段、文档和题目。', ['课程类别', '正式视频与片段', '正式文档', '正式题目'], { tabs: ['视频与片段', '文档', '题目'] }),
-  page('admin', 'home', '平台概览', 'home', '平台管理', 'B', '平台概览位置已预留，指标与权限范围待确认。', ['平台概览', '运行信息', '管理入口'], { home: true, proposed: true }),
+  page('admin', 'home', '平台概览', 'home', '平台管理', 'B', '进入账号与角色管理。', ['账号与角色'], { home: true }),
   page('admin', 'accounts', '账号与角色', 'users', '平台管理', 'B', '创建学生、教师和管理员账号，查看账号及所属角色。', ['新建账号', '账号列表']),
-  page('admin', 'tasks', '任务与调用记录', 'list', '平台管理', 'B/C', '查看视频分析任务和模型调用的状态、时间与错误码。', ['后台任务', '调用记录与失败原因'], { tabs: ['处理任务', '调用记录'] }),
 ]
 export const findPage = path => pages.find(item => item.path === path)
 export const rolePages = role => pages.filter(item => item.role === role && !item.contextual)
 export const homeLinks = {
   student: ['/student/course-content', '/student/learning', '/student/resources', '/student/student-twin'],
   teacher: ['/teacher/courses', '/teacher/results', '/teacher/portraits', '/teacher/video-intake'],
-  admin: ['/admin/accounts', '/admin/tasks'],
+  admin: ['/admin/accounts'],
 }

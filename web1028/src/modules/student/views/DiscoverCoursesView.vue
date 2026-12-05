@@ -46,7 +46,7 @@ onMounted(() => run())
       <article v-for="course in visible" :key="course.courseId">
         <div><h2>{{ course.name }}</h2><p>{{ [course.teacher, status(course)].filter(Boolean).join(' · ') }}</p></div>
         <router-link v-if="course.membership === 'joined'" class="secondary-button" :to="courseLocation(course.courseId)">进入课程</router-link>
-        <button v-else-if="course.requestStatus === 'pending'" class="secondary-button" :disabled="busy" @click="apply(course, true)">撤回申请</button>
+        <button v-else-if="course.requestStatus === 'pending'" class="secondary-button danger-button" :disabled="busy" @click="apply(course, true)">撤回申请</button>
         <button v-else class="secondary-button" :disabled="busy || course.status !== 'published'" @click="apply(course)">{{ course.status === 'published' ? '申请加入' : '暂未开放申请' }}</button>
       </article>
     </section>

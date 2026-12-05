@@ -42,3 +42,8 @@ export async function logout() {
   clearTeacherSelections()
   currentUser.value = null
 }
+
+export async function changePassword(currentPassword, newPassword) {
+  await request('change-password', { currentPassword, newPassword })
+  // The login navigation guard clears the session after the dialog requests the redirect.
+}

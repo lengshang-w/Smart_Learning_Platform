@@ -172,7 +172,7 @@ const statuses = { completed: '已完成', blocked: '内容暂不可用', overdu
             <div class="goal-actions">
               <button v-if="goal.source === 'teacher' && goal.status !== 'completed'" class="secondary-button" type="button" :disabled="busy" @click="explain(goal)">复制延期沟通说明</button>
               <button v-if="goal.goalId && goal.source === 'student'" class="secondary-button" type="button" :disabled="busy" @click="edit(goal)">调整目标</button>
-              <button v-if="goal.source === 'student'" class="tertiary-button" type="button" :disabled="busy" @click="goal.goalId ? edit(goal, true) : emit('change-goal', goal.courseId, false)">{{ goal.status === 'completed' ? '归档' : '取消目标' }}</button>
+              <button v-if="goal.source === 'student'" class="secondary-button danger-button" type="button" :disabled="busy" @click="goal.goalId ? edit(goal, true) : emit('change-goal', goal.courseId, false)">{{ goal.status === 'completed' ? '归档' : '取消目标' }}</button>
             </div>
           </li>
         </ul>

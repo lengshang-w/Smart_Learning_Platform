@@ -135,7 +135,7 @@ async function save() {
     <article v-for="(segment, index) in segments" :key="segment.draftSegmentId || segment" class="edit-segment">
       <div class="segment-heading"><h4>片段 {{ index + 1 }}</h4><div>
         <button type="button" @click="seekToStart(segment)">定位播放到起点</button>
-        <button type="button" :disabled="segments.length <= 1" @click="remove(index)">删除</button>
+        <button type="button" class="secondary-button danger-button" :disabled="segments.length <= 1" @click="remove(index)">删除</button>
         <button v-if="index < segments.length - 1" type="button" :disabled="ranges[index]?.endMs !== ranges[index + 1]?.startMs" @click="merge(index)">与下一段合并</button>
       </div></div>
       <div class="time-fields"><label>起点<input v-model="segment.startInput" placeholder="00:00:00.000" /></label><button type="button" @click="usePlayerTime(segment, 'startInput')">取当前播放位置</button>

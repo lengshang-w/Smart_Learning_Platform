@@ -41,7 +41,7 @@ onMounted(()=>{reset();run(load)})
     <article v-for="item in items" :key="item.goalId">
       <h3>{{item.title}}</h3><p>{{item.chapterIds.length}} 章 · 截止 {{item.dueDate}} · {{item.status==='active'?'有效':'已撤回'}} · 第 {{item.revision}} 版</p>
       <button v-if="item.status==='active'" class="secondary-button" :disabled="busy" @click="edit(item)">修改目标</button>
-      <button v-if="item.status==='active'" class="secondary-button" :disabled="busy" @click="cancel(item)">撤回目标</button>
+      <button v-if="item.status==='active'" class="secondary-button danger-button" :disabled="busy" @click="cancel(item)">撤回目标</button>
       <button class="secondary-button" :disabled="busy" @click="show(item)">查看学生进度</button>
     </article>
     <section v-if="report" aria-label="阶段目标学生进度">

@@ -41,7 +41,6 @@
   --action-padding: 5px 8px;
   --action-height: 32px;
 }
-.teacher-controls .danger { --action-ink: #9e3f34; }
 .teacher-controls :is(.icon-button, .close-button, .close-picker) {
   --action-height: 32px;
   --action-padding: 0;
@@ -131,6 +130,8 @@
 .teacher-controls .teacher-data-table tbody th { color: var(--ink); font-weight: 600; }
 .teacher-controls .teacher-data-table .resource-id { overflow-wrap: anywhere; color: var(--muted); font-size: 12px; }
 .teacher-controls .teacher-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.teacher-controls .teacher-data-table .people-actions { text-align: right; }
+.teacher-controls .people-actions .teacher-actions { justify-content: flex-end; }
 
 /* The course profile uses the smaller, title-adjacent help control. */
 .teacher-controls .profile-title .icon-button { --action-height: 28px; min-width: 28px; }

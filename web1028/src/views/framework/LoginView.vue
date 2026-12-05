@@ -7,7 +7,7 @@ import { loginDestination } from '../../auth/policy'
 import AppIcon from '../../components/AppIcon.vue'
 const route = useRoute()
 const router = useRouter()
-const selectedRole = ref('student')
+const selectedRole = ref(route.query.passwordChanged === '1' && route.query.role === 'teacher' ? 'teacher' : 'student')
 const username = ref('')
 const password = ref('')
 const error = ref('')
@@ -30,6 +30,7 @@ async function submit() {
  <main class="login-page">
   <section class="login-story"><div class="brand"><span class="brand-mark">智</span><span><strong>智学<span class="brand-dot">.</span></strong><small>智能学习平台</small></span></div><div class="login-story-body"><p class="eyebrow">CONNECTED LEARNING</p><h1>让教与学，<br>在这里相遇。</h1><p>连接课程、知识与学习反馈，<br>从属于你的工作区开始。</p><div class="login-illustration" aria-hidden="true"><span><AppIcon name="book" :size="76" /></span><i><AppIcon name="spark" :size="32" /></i></div></div><p class="login-story-footer">智学 · 多模块协同学习平台</p></section>
   <section class="login-form-side"><div class="login-card"><span class="login-kicker">欢迎来到智学</span><h2>登录你的工作区</h2><p class="login-description">选择账号所属身份，使用对应账号登录。</p>
+   <p v-if="route.query.passwordChanged === '1'" class="login-description" role="status">密码已修改，请使用新密码登录。</p>
    <form @submit.prevent="submit" :aria-busy="submitting">
     <fieldset class="login-roles" :disabled="submitting"><legend>登录身份</legend><label v-for="item in roles" :key="item.id" :class="{ selected: selectedRole === item.id }"><input v-model="selectedRole" type="radio" name="role" :value="item.id" /><AppIcon :name="item.id === 'student' ? 'book' : item.id === 'teacher' ? 'users' : 'layers'" :size="21" /><span>{{ item.label }}</span></label></fieldset>
     <label class="login-field">账号<input v-model="username" name="username" autocomplete="username" maxlength="80" placeholder="请输入账号" required :disabled="submitting" /></label>

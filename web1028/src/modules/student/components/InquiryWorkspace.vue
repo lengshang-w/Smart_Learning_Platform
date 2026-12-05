@@ -75,7 +75,7 @@ onMounted(load)
         </fieldset>
         <p v-if="form.courseId && !courseAvailable">该课程暂不可提交探究记录，草稿仍可查看。</p>
         <button class="primary-button" :disabled="busy || !courseAvailable" type="submit">{{ busy ? '正在提交…' : '提交探究记录' }}</button>
-        <button class="secondary-button" type="button" :disabled="busy || !hasDraft" @click="reset">清空当前草稿</button>
+        <button class="secondary-button danger-button" type="button" :disabled="busy || !hasDraft" @click="reset">清空当前草稿</button>
       </form>
       <ul><li v-for="task in catalog.tasks" :key="task.taskId">{{ task.title }} · 第{{ task.revision }}版 <button class="secondary-button" type="button" :disabled="busy || hasDraft" @click="edit(task)">补充记录</button></li></ul>
       <p v-if="!catalog.tasks.length">还没有提交探究记录。</p>

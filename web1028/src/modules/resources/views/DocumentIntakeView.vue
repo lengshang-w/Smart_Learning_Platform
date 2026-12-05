@@ -138,7 +138,7 @@ onBeforeUnmount(() => { alive = false; ++generation })
       <p v-if="error" class="error" role="alert">{{ error }}</p>
       <button v-if="recoverId" class="secondary-button" :disabled="busy" @click="recover(recoverId)">恢复上传登记</button>
       <div v-if="pendingInCategory.length" class="pending-uploads"><h3>待恢复的上传</h3><div v-for="item in pendingInCategory" :key="item.uploadId" class="pending-row">
-        <strong>{{ item.title }}</strong><div class="teacher-actions"><button class="secondary-button" :disabled="busy" @click="recover(item.uploadId)">恢复登记</button><button class="tertiary-button danger" :disabled="busy" @click="abandon(item.uploadId)">放弃上传</button></div>
+        <strong>{{ item.title }}</strong><div class="teacher-actions"><button class="secondary-button" :disabled="busy" @click="recover(item.uploadId)">恢复登记</button><button class="secondary-button danger-button" :disabled="busy" @click="abandon(item.uploadId)">放弃上传</button></div>
       </div><p class="muted">确认上传未完成时可放弃后重传，系统会先核验对象。</p></div>
       <p v-if="pendingError" class="error">上传恢复列表：{{ pendingError }} <button class="text-link" @click="loadPending">重试</button></p>
     </section>

@@ -7,7 +7,7 @@ import { assistantViews } from './modules/assistant'
 import { refreshSession } from './auth/session'
 import { routeDecision } from './auth/policy'
 import { installNavigationRecovery } from './navigation'
-const moduleViews = { '/admin/accounts': () => import('./modules/admin/AccountsView.vue'), '/admin/tasks': () => import('./modules/admin/ActivityView.vue'), ...studentViews, ...teachingViews, ...resourceViews, ...assistantViews }
+const moduleViews = { '/admin/home': () => import('./modules/admin/AdminHomeView.vue'), '/admin/accounts': () => import('./modules/admin/AccountsView.vue'), ...studentViews, ...teachingViews, ...resourceViews, ...assistantViews }
 const router = createRouter({
   history: createWebHashHistory(),
   scrollBehavior: (to, from, saved) => saved || (

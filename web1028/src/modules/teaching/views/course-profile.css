@@ -95,6 +95,9 @@
 }
 .course-profile-page details[open] > .profile-disclosure::before { transform: rotate(45deg); }
 .course-profile-page .profile-disclosure:hover { text-decoration: underline; text-underline-offset: 3px; }
+.course-profile-page .profile-progress-disclosure { width: fit-content; }
+.course-profile-page .profile-progress-disclosure::before { order: 1; margin-inline-end: 2px; }
+.course-profile-page .profile-progress-disclosure + p { margin-top: 8px; }
 .course-profile-page .profile-summary { font-size: .95rem; font-weight: 600; }
 .course-profile-page .profile-evidence-list { margin: 8px 0; padding-left: 1.15rem; }
 .course-profile-page .profile-table .profile-evidence-list { min-width: 180px; max-width: 300px; }

@@ -112,6 +112,59 @@ class AuthService:
         with self.lock:
             self.sessions.pop(token, None)
 
+    def _revoke_account_sessions(self, account_id):
+        self.sessions = {token: session for token, session in self.sessions.items() if session[0] != account_id}
+
+    def change_password(self, token, body):
+        if not isinstance(body, dict):
+            raise HTTPException(400, '请填写当前密码和新密码')
+        current, new = body.get('currentPassword'), body.get('newPassword')
+        if not isinstance(current, str) or not 1 <= len(current) <= 128:
+            raise HTTPException(400, '请填写当前密码')
+        if not isinstance(new, str) or not 8 <= len(new) <= 128 or not new.strip():
+            raise HTTPException(400, '新密码须为 8–128 个字符')
+
+        with self.lock:
+            user = self.user(token)
+            if user['role'] not in ('student', 'teacher'):
+                raise HTTPException(403, '当前账号无权使用此功能')
+            account_id = user['id']
+            failure_key = ('password-change', account_id)
+            count, until = self.failures.get(failure_key, (0, self.now() + 300))
+            if count >= 10:
+                raise HTTPException(429, '尝试次数过多，请在 5 分钟后重试')
+            with self.database.connection() as connection:
+                record = connection.execute('SELECT password_salt, password_hash FROM users WHERE user_id=?', (account_id,)).fetchone()
+            if not hmac.compare_digest(password_hash(current, record['password_salt']), record['password_hash']):
+                self.failures[failure_key] = (count + 1, until)
+                raise HTTPException(400, '当前密码不正确')
+            if current == new:
+                raise HTTPException(400, '新密码须与当前密码不同')
+
+            salt = secrets.token_hex(16)
+            hashed = password_hash(new, salt)
+            with self.database.transaction() as connection:
+                connection.execute('UPDATE users SET password_salt=?, password_hash=?, updated_at=? WHERE user_id=?',
+                                   (salt, hashed, utc_now(), account_id))
+            self.failures.pop(failure_key, None)
+            self._revoke_account_sessions(account_id)
+
+    def set_account_status(self, admin_id, account_id, status):
+        with self.lock:
+            with self.database.transaction() as connection:
+                if not connection.execute("SELECT 1 FROM users WHERE user_id=? AND role='admin' AND status='active'", (admin_id,)).fetchone():
+                    raise HTTPException(403, '当前账号无权管理账号状态')
+                if account_id == admin_id and status == 'disabled':
+                    raise HTTPException(409, '不能停用当前登录的管理员账号')
+                account = connection.execute('SELECT user_id AS id, username, name, role, status FROM users WHERE user_id=?', (account_id,)).fetchone()
+                if account is None:
+                    raise HTTPException(404, '账号不存在')
+                if account['status'] != status:
+                    connection.execute('UPDATE users SET status=?, updated_at=? WHERE user_id=?', (status, utc_now(), account_id))
+            if status == 'disabled':
+                self._revoke_account_sessions(account_id)
+            return {**public_user(account), 'status': status}
+
 
 def session_user(request: Request):
     return request.app.state.auth_service.user(request.cookies.get(COOKIE))

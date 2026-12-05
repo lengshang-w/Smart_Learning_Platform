@@ -1,5 +1,6 @@
 import secrets
 import sqlite3
+from typing import Literal
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -16,6 +17,10 @@ class NewAccount(BaseModel):
     name: StrictStr
     role: StrictStr
     password: StrictStr
+
+
+class AccountStatus(BaseModel):
+    status: Literal['active', 'disabled']
 
 
 @router.get('/accounts')
@@ -53,6 +58,12 @@ def create_account(body: NewAccount, request: Request):
             raise HTTPException(409, '账号已存在，请使用其他账号')
         raise
     return {'account': user}
+
+
+@router.patch('/accounts/{account_id}/status')
+def change_account_status(account_id: str, body: AccountStatus, request: Request, admin=Depends(require_roles('admin'))):
+    account = request.app.state.auth_service.set_account_status(admin['id'], account_id, body.status)
+    return {'account': account}
 
 
 @router.get('/activity')

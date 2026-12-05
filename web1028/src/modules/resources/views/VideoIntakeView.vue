@@ -285,7 +285,7 @@ onBeforeUnmount(() => { categoryGeneration += 1; clearInterval(taskTimer) })
       <div class="section-title"><h2>待处理上传</h2><button class="secondary-button" :disabled="busy" @click="refresh">刷新</button></div>
       <p>OSS 已保存但登记失败时先恢复登记；结果未确认时不会自动重传或删除。</p>
       <p v-if="!pending.length">暂无待处理上传</p>
-      <div v-for="job in pending" :key="job.uploadId" class="record"><div><strong>{{ job.title }}</strong><p>{{ pendingLabel(job.state) }} · {{ new Date(job.createdAt).toLocaleString() }}</p></div><div><button :disabled="busy" @click="recover(job)">恢复登记</button><button :disabled="busy" @click="abandon(job)">明确放弃</button></div></div>
+      <div v-for="job in pending" :key="job.uploadId" class="record"><div><strong>{{ job.title }}</strong><p>{{ pendingLabel(job.state) }} · {{ new Date(job.createdAt).toLocaleString() }}</p></div><div><button :disabled="busy" @click="recover(job)">恢复登记</button><button class="secondary-button danger-button" :disabled="busy" @click="abandon(job)">明确放弃</button></div></div>
     </section>
     </div>
     <div v-show="stage === stages[1]">

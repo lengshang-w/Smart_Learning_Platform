@@ -114,7 +114,7 @@ async function editItem(item, remove = false) {
           <div v-if="data.editable" class="teacher-actions item-actions">
             <label>分值 <input v-model.number="scores[item.questionId]" type="number" min="0.0001" step="any" :disabled="saving" /></label>
             <button type="button" class="secondary-button" :disabled="saving || scores[item.questionId] === item.maxScore" @click="editItem(item)">保存分值</button>
-            <button type="button" class="tertiary-button danger" :disabled="saving" @click="editItem(item, true)">移除题目</button>
+            <button type="button" class="secondary-button danger-button" :disabled="saving" @click="editItem(item, true)">移除题目</button>
           </div>
           <span v-else>{{ score(item.maxScore) }} 分</span>
         </header>

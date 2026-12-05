@@ -8,6 +8,7 @@ const router = useRouter()
 const data = ref(null), error = ref(''), busy = ref(false)
 const pageSize = 12
 const page = computed(() => Math.min(100000, Math.max(1, Number.parseInt(route.query.page, 10) || 1)))
+const pageCount = computed(() => Math.max(1, Math.ceil((data.value?.total ?? 0) / pageSize)))
 let requestVersion = 0
 
 async function load() {
@@ -61,11 +62,11 @@ onBeforeUnmount(() => { requestVersion++ })
           </tr></tbody>
         </table>
       </div>
-      <div v-if="data.total > data.pageSize || page > 1" class="teacher-actions pagination">
+      <nav v-if="data.total || page > 1" class="teacher-actions pagination" aria-label="学生列表分页">
+        <span>第 {{ page }} 页 / 共 {{ pageCount }} 页</span>
         <button type="button" class="secondary-button" :disabled="page <= 1" @click="changePage(-1)">上一页</button>
-        <span>第 {{ page }} 页</span>
-        <button type="button" class="secondary-button" :disabled="page * data.pageSize >= data.total" @click="changePage(1)">下一页</button>
-      </div>
+        <button type="button" class="secondary-button" :disabled="page >= pageCount" @click="changePage(1)">下一页</button>
+      </nav>
     </section>
   </div>
 </template>

@@ -225,22 +225,27 @@ onBeforeUnmount(() => { requestVersion += 1 })
         <div class="profile-table-scroll">
           <table class="profile-table">
             <thead><tr><th scope="col">学生</th><th scope="col">参与状态</th><th scope="col">有效学习时长</th><th scope="col">必学完成</th>
-              <th scope="col">学习进度</th><th scope="col">测验得分率</th><th scope="col">详情</th></tr></thead>
+              <th scope="col">学习进度</th><th scope="col">测验得分率</th><th scope="col">学生画像</th></tr></thead>
             <tbody><tr v-for="student in courseStudents" :key="student.studentId">
               <th scope="row">{{ student.name }}</th>
               <td>{{ student.started ? '已参与' : '未参与' }}</td>
               <td>{{ minutes(student.studyDurationMs) }}</td>
-              <td>{{ student.completedRequiredItems == null ? '暂无必学项' : `${student.completedRequiredItems} / ${student.requiredItemCount}` }}</td>
-              <td>{{ metricValue(student.completion) }}</td>
-              <td>{{ metricValue(student.quiz, percent, '暂无成绩') }}</td>
               <td>
-                <details v-if="student.pendingItems?.length">
-                  <summary class="profile-disclosure">剩余 {{ student.pendingItems.length }} 项</summary>
+                <details v-if="student.completedRequiredItems != null && student.pendingItems?.length">
+                  <summary class="profile-disclosure profile-progress-disclosure" :aria-label="`${student.name}必学完成 ${student.completedRequiredItems} / ${student.requiredItemCount}，查看未完成必学视频`">
+                    <span>{{ student.completedRequiredItems }} / {{ student.requiredItemCount }}</span>
+                  </summary>
+                  <p class="profile-muted">未完成必学视频 · {{ student.pendingItems.length }} 项</p>
                   <ul class="profile-evidence-list">
                     <li v-for="item in student.pendingItems" :key="item.sectionId + ':' + item.videoId">{{ item.sectionTitle }} · {{ item.title }}</li>
                   </ul>
                 </details>
-                <router-link class="profile-object-link" :to="'/teacher/students/' + encodeURIComponent(student.studentId) + '/portrait'">查看学生画像</router-link>
+                <span v-else>{{ student.completedRequiredItems == null ? '暂无必学项' : `${student.completedRequiredItems} / ${student.requiredItemCount}` }}</span>
+              </td>
+              <td>{{ metricValue(student.completion) }}</td>
+              <td>{{ metricValue(student.quiz, percent, '暂无成绩') }}</td>
+              <td>
+                <router-link class="secondary-button" :to="'/teacher/students/' + encodeURIComponent(student.studentId) + '/portrait'">查看学生画像</router-link>
               </td>
             </tr></tbody>
           </table>

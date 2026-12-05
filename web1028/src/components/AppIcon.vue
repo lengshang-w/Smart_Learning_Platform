@@ -15,6 +15,7 @@ const paths = {
  edit: 'm14 3 7 7M3 21l6-1L22 7l-5-5L4 15ZM3 21l1-6 5 5',
  list: 'M8 5h13M8 12h13M8 19h13M3 5h.01M3 12h.01M3 19h.01',
  arrow: 'M4 12h16m-6-6 6 6-6 6', chevron: 'm9 5 7 7-7 7', menu: 'M3 6h18M3 12h18M3 18h18',
+ trash: 'M5 7h16M10 7V4h6v3M7 7l1 14h10l1-14M11 11v6m4-6v6',
  layers: 'm12 2 10 6-10 6L2 8Zm-10 11 10 6 10-6M2 18l10 6 10-6',
  empty: 'M8 3h8l5 7v10H3V10Zm-5 7h6l1 3h4l1-3h6', lock: 'M6 10V7a6 6 0 0 1 12 0v3M4 10h16v11H4Zm8 5v2',
 }

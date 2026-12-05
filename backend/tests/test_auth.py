@@ -1,14 +1,89 @@
 import json
 from pathlib import Path
 import tempfile
+from types import SimpleNamespace
 import unittest
 
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
+from backend.app.admin_routes import AccountStatus, change_account_status
 from backend.app.core.auth import AuthService, COOKIE, DEMO_ACCOUNTS
 from backend.app.core.config import Settings
 from backend.app.core.database import Database
 from backend.app.main import create_app
+
+
+class AccountStatusTests(unittest.TestCase):
+    def test_admin_disable_and_reenable_preserves_account_and_invalidates_old_sessions(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            database = Database(Settings(root, root / 'platform.sqlite3'))
+            database.initialize()
+            auth = AuthService(database)
+            auth.initialize()
+            request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(auth_service=auth)))
+            login = {'username': 'student', 'password': 'Student123!', 'role': 'student'}
+            _, first_token = auth.login(login, 'first-client')
+            _, second_token = auth.login(login, 'second-client')
+
+            def change(actor, target='demo-student', status='disabled'):
+                return change_account_status(target, AccountStatus(status=status), request, admin={'id': actor})['account']
+
+            for actor, target, code in [('demo-teacher', 'demo-student', 403),
+                                        ('demo-admin', 'demo-admin', 409), ('demo-admin', 'missing', 404)]:
+                with self.subTest(actor=actor, target=target), self.assertRaises(HTTPException) as failure:
+                    change(actor, target)
+                self.assertEqual(failure.exception.status_code, code)
+
+            self.assertEqual(change('demo-admin')['status'], 'disabled')
+            with self.assertRaises(HTTPException):
+                auth.login(login, 'first-client')
+            self.assertEqual(change('demo-admin', status='active')['status'], 'active')
+            for token in (first_token, second_token):
+                with self.assertRaises(HTTPException):
+                    auth.user(token)
+            user, new_token = auth.login(login, 'first-client')
+            self.assertEqual(user['id'], 'demo-student')
+            self.assertEqual(auth.user(new_token), user)
+
+
+class PasswordChangeTests(unittest.TestCase):
+    def test_student_and_teacher_can_change_password_and_revoke_only_their_sessions(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            database = Database(Settings(root, root / 'platform.sqlite3'))
+            database.initialize()
+            auth = AuthService(database)
+            auth.initialize()
+
+            def login(role, password=None):
+                return auth.login({'username': role, 'role': role, 'password': password or role.capitalize() + '123!'}, role)[1]
+
+            admin_token = login('admin')
+            for role in ('student', 'teacher'):
+                with self.subTest(role=role):
+                    token, other_token = login(role), login(role)
+                    old, new = role.capitalize() + '123!', 'NewPass456!'
+                    for rejected in ({'currentPassword': 'incorrect', 'newPassword': new},
+                                     {'currentPassword': old, 'newPassword': 'short'},
+                                     {'currentPassword': old, 'newPassword': old}):
+                        with self.assertRaises(HTTPException) as failure:
+                            auth.change_password(token, rejected)
+                        self.assertEqual(failure.exception.status_code, 400)
+                    self.assertEqual(auth.user(token)['role'], role)
+                    auth.change_password(token, {'currentPassword': old, 'newPassword': new})
+                    for revoked in (token, other_token):
+                        with self.assertRaises(HTTPException) as failure:
+                            auth.user(revoked)
+                        self.assertEqual(failure.exception.status_code, 401)
+                    with self.assertRaises(HTTPException):
+                        login(role)
+                    self.assertEqual(auth.user(login(role, new))['id'], 'demo-' + role)
+            with self.assertRaises(HTTPException) as failure:
+                auth.change_password(admin_token, {'currentPassword': 'Admin123!', 'newPassword': 'NewPass456!'})
+            self.assertEqual(failure.exception.status_code, 403)
+            self.assertEqual(auth.user(admin_token)['role'], 'admin')
 
 
 class AuthTests(unittest.TestCase):

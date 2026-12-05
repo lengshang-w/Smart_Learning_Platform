@@ -1,0 +1,20 @@
+:is(.student-workspace, .teacher-controls, .admin-workspace) .danger-button {
+  --danger-background: #fbe1df;
+  --danger-hover: #f8d4d1;
+  --danger-border: #ecbcb8;
+  --danger-ink: #963e36;
+  --action-background: var(--danger-background);
+  --action-hover: var(--danger-hover);
+  --action-border: var(--danger-border);
+  --action-ink: var(--danger-ink);
+}
+
+:is(.student-workspace, .admin-workspace) button.danger-button:not(:disabled) {
+  background: var(--danger-background);
+  border-color: var(--danger-border);
+  color: var(--danger-ink);
+}
+
+:is(.student-workspace, .admin-workspace) button.danger-button:hover:not(:disabled) {
+  background: var(--danger-hover);
+}

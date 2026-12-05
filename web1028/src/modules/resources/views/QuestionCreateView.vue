@@ -168,7 +168,7 @@ onMounted(async () => {
           <div v-for="(option, index) in options" :key="option.optionId" class="option-row">
             <input :type="questionType === 'single_choice' ? 'radio' : 'checkbox'" name="correct-option" :checked="correctIds.includes(option.optionId)" :disabled="busy" :aria-label="`选项 ${optionLabel(index)} 为正确答案`" @change="markCorrect(option.optionId)">
             <span>{{ optionLabel(index) }}.</span><input v-model="option.text" :aria-label="`选项 ${optionLabel(index)} 内容`" maxlength="1000" :disabled="busy" placeholder="输入选项内容">
-            <button type="button" class="tertiary-button danger" :disabled="busy || options.length <= (questionType === 'multiple_choice' ? 3 : 2)" @click="removeOption(option.optionId)">删除</button>
+            <button type="button" class="secondary-button danger-button" :disabled="busy || options.length <= (questionType === 'multiple_choice' ? 3 : 2)" @click="removeOption(option.optionId)">删除</button>
           </div>
           <p v-if="notice" role="status" class="notice">{{ notice }}</p>
           <div class="section-head point-head"><h2>知识点</h2><span class="muted">已选 {{ pointIds.length }} 个</span></div>

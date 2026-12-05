@@ -104,7 +104,7 @@ onMounted(() => {
         <router-link v-else-if="pending" :to="watchVideo(pending, pending.chapterId, pending.sectionId)" class="primary-button">继续本课程</router-link>
         <details>
           <summary>课程操作</summary>
-          <button class="secondary-button" :disabled="leaving" @click="leave">退出课程</button>
+          <button class="secondary-button danger-button" :disabled="leaving" @click="leave">退出课程</button>
         </details>
       </div>
     </header>

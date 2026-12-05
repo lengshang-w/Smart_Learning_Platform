@@ -289,7 +289,7 @@ onMounted(async () => {
         <div><h2>{{ tree.name }} <span class="badge" :class="tree.status">{{ statusLabel[tree.status] }}</span></h2>
           <p>课程版本 V{{ tree.publishedVersion }} · {{ editable ? '发布时将校验全部小节。' : '目录和资源可在下架后编辑，测验可直接维护。' }}</p></div>
         <button v-if="editable" class="secondary-button" :disabled="actionBusy" @click="editItem('course', tree)">编辑课程名称</button>
-        <button :class="editable ? 'primary-button' : 'secondary-button'" :disabled="actionBusy" @click="changeCoursePublication">{{ editable ? '发布课程' : '下架课程并编辑' }}</button>
+        <button :class="editable ? 'primary-button' : 'secondary-button danger-button'" :disabled="actionBusy" @click="changeCoursePublication">{{ editable ? '发布课程' : '下架课程并编辑' }}</button>
       </section>
       <form v-if="editor" class="panel edit-form" @submit.prevent="saveEdit"><label>{{ editor.kind === 'course' ? '课程名称' : editor.kind === 'chapter' ? '章标题' : '小节标题' }}<input ref="editTitleInput" v-model="editor.title" required maxlength="128" /></label><label v-if="editor.kind !== 'course'">排序位置<input v-model.number="editor.sortOrder" type="number" min="1" step="1" required /></label><span v-if="editor.kind !== 'course'" class="sub">与现有位置重复时交换顺序。</span><button class="primary-button" :disabled="actionBusy">保存修改</button><button type="button" class="tertiary-button" @click="editor = null">取消</button></form>
 
@@ -335,7 +335,7 @@ onMounted(async () => {
                 <div class="video-info"><strong>{{ videoTitle(videoId) }}</strong><small>{{ formatTime(videoMeta(videoId)?.durationMs) }}</small></div>
                 <label class="required-toggle"><input type="checkbox" :checked="selectedSection.requiredVideoIds.includes(videoId)" :disabled="actionBusy || !editable" @change="toggleRequired(videoId)" />{{ selectedSection.requiredVideoIds.includes(videoId) ? '必学' : '选学' }}</label>
                 <div class="teacher-actions"><button class="secondary-button" @click="viewPublishedPoints(videoId)">查看知识点</button>
-                  <button class="tertiary-button danger" :disabled="actionBusy || !editable" @click="removeVideo(videoId)">移除</button></div>
+                  <button class="secondary-button danger-button" :disabled="actionBusy || !editable" @click="removeVideo(videoId)">移除</button></div>
               </li>
             </ul>
             <SectionDocuments :key="selectedSection.sectionId" :course-id="courseId" :section-id="selectedSection.sectionId"
@@ -423,7 +423,6 @@ onMounted(async () => {
 .form-panel textarea { width: 100%; min-height: 200px; resize: vertical; }
 .form-panel .section-heading { margin-bottom: 10px; }
 .text-link { border: 0; background: transparent; padding: 0; color: var(--brand); font: inherit; font-size: 12px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
-.text-link.danger { color: #c0392b; }
 .status-error { color: #c0392b; font-size: 13px; margin: 10px 0; }
 @media (max-width: 900px) { .binding-layout { grid-template-columns: 1fr; } }
 @media (max-width: 560px) { .course-selectors { grid-template-columns: minmax(0, 1fr); } }
