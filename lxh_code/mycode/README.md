@@ -11,7 +11,7 @@ python update.py
 
 也可在仓库根目录运行 `python lxh_code/mycode/update.py`。程序扫描脚本所在目录，每份 PDF 的状态保存在同目录的 `<文件名>.pdf.knowledge.json`，记录文件哈希、是否已构建和入库知识 ID。已有 PDF 被跳过，新增或内容变化的 PDF 独立构建后合并进 `knowledge_base/knowledge.txt`，然后生成知识点向量。现有库通过来源和已归档 PDF 的哈希接管，无须重建。合并前自动备份；构建或向量生成失败时保留原知识库和未完成状态，重新运行可复用构建缓存。更新完成后重启已运行的平台后端。更新流程不读取或改写资源 JSON、资源向量。
 
-默认读取现有 `knowledge_base/knowledge.txt` 和 `published_video.example.json`。不会重新解析 PDF，也不会改写已构建的知识库正文。
+默认读取现有 `knowledge_base/knowledge.txt` 和终期演示资源 JSON。直接使用现有知识库正文进行检索。
 
 加载流程：读取知识点、正文与来源 → Qwen3 Embedding 仅编码知识点名称；不生成额外的图片或公式说明。资源库仍只嵌入五个指定字段。两个库均保存归一化向量，每次查询全量遍历计算余弦相似度，不构建 HNSW 索引。
 
@@ -52,7 +52,7 @@ Copy-Item mycode/config.example.py mycode/config.py
 
 `config.py` 含本地凭证，已加入本目录 `.gitignore`；分享代码时请先清除密钥。程序不会将密钥写入结果和日志。
 
-默认资源为 `published_video.example.json`。支持以下三种输入：
+默认资源为 [终期演示资源](../../backend/data/final_demo_20261207/published-videos.json)，含 6 个视频的 29 个片段。支持以下三种输入：
 
 - 一个发布视频对象：`{"video_id":"...", "segments":[...]}`。
 - 多个发布视频对象组成的数组。

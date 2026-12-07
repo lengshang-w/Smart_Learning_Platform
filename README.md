@@ -1,98 +1,129 @@
 # 智学 · 智能学习平台
 
-2026-11-24：教师“更新知识库”已接入完整增量更新，PDF 默认本地保存，知识库与助手统一使用正式知识点，回答展示 PDF/章节参考资料。见[知识库更新与知识点约束](docs/lxh/知识库更新与知识点约束1124.md)。
+智学将教学长视频整理为可定位的片段，支持教师审核、课程组织与发布，以及学生学习、测验、画像和学习路径。智能助手结合教材知识库与正式视频片段回答学生提问。平台使用 Vue 3、FastAPI 和 SQLite。
 
-2026-11-16 学生端更新：正式测验、真实薄弱点、习惯预算、今日安排、截止提醒、测验画像和教师课程学情接口已接入。启动与新增迁移、接口分工、验证及限制见 [第五周更新总览与组员接入](docs/zrj/第五周更新总览与组员接入_20261116.md)。
+## 在新电脑上运行演示
 
-全组共用框架：**Vue 3 + Vite 前端、Python + FastAPI 后端、SQLite 数据库**。
+以下步骤以 Windows PowerShell 为例。先安装 Git 和 Conda（如 Miniforge 或 Miniconda），然后在能运行 `conda` 的终端操作。首次安装依赖、构建前端和下载模型需要联网。SQLite 随 Python 使用，启动时无需额外的数据库服务。
 
-第四周 A 端材料（截至 2026-11-10）：[工作总结](docs/zrj/第四周A端工作总结_20261110.md) · [文档索引与交接](docs/zrj/第四周A端文档索引与交接_20261110.md)。汇总当前章目录、成员生命周期、画像及完成率实现，区分早期阶段记录和后续待办。
-
-2026-11-09：A 的 7 张目标表已接入 `0008_a_target_tables`，账号、学习事实、续播、画像和两端课程进度已适配。已有数据库升级前先停止旧服务、演练迁移；操作、历史数据兼容规则及回滚说明见 [A 七表迁移说明](docs/zrj/A七表迁移说明_20261109.md)。B/C 的统一目标表迁移仍需单独协作。
-
-当前交接入口：[工作交接文档（2026-11-01）](docs/_backup/工作交接文档_20261101.md) · [更新说明（2026-11-01）](docs/_backup/更新说明_20261101.md)。包含启动方式、已验证范围和下一步任务；当前 Git 状态以实际仓库为准。
-2026-11-01 已将原 Node 登录、会话及生产页面服务迁移到 Python。Node 仅用于 Vue 开发、构建和前端测试；构建后只运行 Python 即可提供整个站点。
-
-## 当前目录与范围
-
-| 目录 | 用途 |
-|---|---|
-| `main.py` / `index.html` | 根目录统一启动入口 / 浏览器快捷入口 |
-| `environment.yml` | 平台前后端、智能助手和知识库构建的完整 Conda 环境 |
-| `web1028/` | 当前三端 Vue 框架及 C 视频资源界面 |
-| `backend/` | 唯一业务服务：登录、角色鉴权、数据库、视频上传/分析/审核/播放、静态页面 |
-| `docs/` | 全组需求、第三周分工、接口与迁移说明 |
-| `web/` | 早期学生端 mock 原型，保留参考，不是当前运行入口 |
-
-C 的视频接口已在仓库实现；实际 OSS 和模型调用依赖本机配置。A 已接入视频留痕、续播、首页、画像和教师学情读取；B 已提供课程组织、正式绑定与知识点映射。学生智能助手已复用 `lxh_code/mycode` 的双库 RAG，教师小节测验已接入 C 的正式题库，支持查看、同类别选题与分值配置，见[智能助手与小节测验接入说明](docs/智能助手与小节测验接入说明.md)。教师在「新建题目」确认入库后，题目即可用于同类别的小节测验。
-
-后续增量（2026-11-01）：A 的正式播放器已接入 SQLite 学习证据、历史位置恢复、主动完成、学生画像与证据详情。教师入口复用同一画像；未接入的数据按缺失状态展示。最新接口、B 适配点及验证边界见 [A 学习留痕与画像交接](docs/zrj/A学习留痕与画像交接_20261101.md)；原播放器基础见 [学生播放接入说明](docs/zrj/A学生正式视频播放接入_20261101.md)。
-
-## 统一入口（推荐，仓库根目录）
-
-首次配置完整环境（保留原助手环境名称 `learning`，需先安装 Conda）：
+### 1. 克隆演示分支并安装完整环境
 
 ```powershell
+git clone --branch feature/complete-demo https://github.com/lengshang-w/Smart_Learning_Platform.git
+cd Smart_Learning_Platform
 conda env create -f environment.yml
 conda activate learning
+```
+
+请在仓库根目录执行后续命令。如果已有名为 `learning` 的环境，可运行 `conda env update -n learning -f environment.yml` 再激活。环境包含 Python 3.12、Node.js、pnpm、后端、智能助手和 MinerU。首次启动由 `main.py` 按 pnpm 锁文件安装并构建前端。
+
+### 2. 恢复演示数据和知识库
+
+在新克隆的仓库中执行一次。
+
+```powershell
+$demo = 'backend/data/final_demo_20261207'
+Expand-Archive -LiteralPath "$demo/platform_snapshot.zip" -DestinationPath .
+Expand-Archive -LiteralPath "$demo/knowledge_snapshot.zip" -DestinationPath .
+```
+
+| 文件 | 恢复内容 |
+| --- | --- |
+| [平台数据快照](backend/data/final_demo_20261207/platform_snapshot.zip) | 演示 SQLite 数据库、6 份正式视频发布 JSON 和 3 份可在平台下载的本地 PDF |
+| [知识库快照](backend/data/final_demo_20261207/knowledge_snapshot.zip) | 606 个知识段、64 个正式知识点、教材来源和页码、7 份 PDF 缓存及增量更新状态 |
+| [助手视频资源](backend/data/final_demo_20261207/published-videos.json) | 6 个视频的 29 个正式片段。助手配置模板直接读取此文件 |
+
+两个压缩包都附有文件哈希清单。平台数据库解压至 `.runtime/final_demo_20261207/platform.sqlite3`，试用期间的操作写入这个文件。再次启动时沿用已恢复的数据即可。已有本地演示数据时可使用独立克隆，前两份历史数据库和旧导入包无需参与本次恢复。[知识库快照说明](backend/data/final_demo_20261207/知识库快照说明.md)
+
+### 3. 配置自己的百炼 API Key
+
+```powershell
+if (!(Test-Path -LiteralPath 'backend/.env')) {
+    Copy-Item -LiteralPath 'backend/.env.example' -Destination 'backend/.env'
+}
+if (!(Test-Path -LiteralPath 'lxh_code/mycode/config.py')) {
+    Copy-Item -LiteralPath 'lxh_code/mycode/config.example.py' -Destination 'lxh_code/mycode/config.py'
+}
+```
+
+编辑 `backend/.env` 中的以下字段。
+
+```dotenv
+DATABASE_PATH=.runtime/final_demo_20261207/platform.sqlite3
+DOCUMENT_STORAGE=local
+OSS_ACCESS_KEY_ID=
+OSS_ACCESS_KEY_SECRET=
+DASHSCOPE_API_KEY=
+DASHSCOPE_BASE_URL=
+```
+
+| 配置 | 用途 |
+| --- | --- |
+| `DATABASE_PATH` | 指向解压后的演示 SQLite 数据库。 |
+| `DOCUMENT_STORAGE=local` | 将新上传的 PDF 保存在本机。如果是oss则保存在OSS |
+| `OSS_ACCESS_KEY_ID`、`OSS_ACCESS_KEY_SECRET` | 阿里云 OSS 的访问标识和密钥，用于播放 OSS 视频、上传视频和下载历史 OSS 文档。按本指南验收时留空。 |
+| `DASHSCOPE_API_KEY` | 你自己的百炼 API Key，用于调用助手的聊天模型。助手默认使用 `qwen3.8-flash`。 |
+| `DASHSCOPE_BASE_URL` | 百炼控制台提供的 OpenAI 兼容地址，以 `/compatible-mode/v1` 结尾。使用与 API Key 对应的地域和业务空间地址。 |
+
+平台启动时加载 `backend/.env`。若终端已设置同名环境变量，以终端的值为准。课程、测验和画像页面可以先在百炼配置留空的情况下验收。[百炼 OpenAI 兼容接口说明](https://help.aliyun.com/zh/model-studio/compatibility-of-openai-with-dashscope)
+
+### 4. 下载模型并启动
+
+助手问答依赖两个模型。本地 **嵌入模型（Embedding）** 将知识点名称、视频片段描述和从学生问题提取的查询转换为向量，用来检索相关教材段落和视频片段。百炼聊天模型根据检索结果生成回答。恢复知识库快照后可以复用教材正文，问答时仍需要能加载本地嵌入模型。
+
+```powershell
+python lxh_code/mycode/main.py --download-only
 python main.py
 ```
 
-如果已经按 `lxh_code/mycode/environment.yml` 创建了 `learning` 环境，第一条改为
-`conda env update -n learning -f environment.yml`，然后激活并启动。请在仓库根目录执行环境命令，以便解析 requirements 的相对路径。
+下载命令会将 `Qwen/Qwen3-Embedding-0.6B` 保存到 `lxh_code/mycode/models/`，权重约 1.2 GB，CPU 也可运行。跳过预下载时，首次提问会自动下载模型并生成检索向量，完成后才能回答。连接 Hugging Face 失败时，检查网络，或在 `lxh_code/mycode/config.py` 中设置可访问的兼容 `hf_endpoint`。首次解析新增 PDF 时，MinerU 还会准备本地解析模型。[Embedding 模型页](https://huggingface.co/Qwen/Qwen3-Embedding-0.6B) · [教材构建说明](lxh_code/mycode/CONSTRUCT.md)
 
-保持终端开启，双击根目录 `index.html`，或访问 `http://127.0.0.1:8000/`。
-`main.py` 在首次运行或前端源码、配置更新后自动安装锁定的前端依赖并构建，随后启动原 FastAPI 应用；页面和 API 共用 8000 端口。首次构建需要网络，之后构建产物未过期时不运行 Node 工具。
-根目录 `index.html` 是跳转入口，每次打开会使用新的启动地址，避免恢复上一次的旧页面；实际 Vue 应用仍在 `web1028/`，由 Python 服务提供页面。
-启动时按源码与构建文件的内容指纹检查更新，缺少页面文件或内容不一致时自动重新构建，不依赖文件修改时间。HTML 入口始终返回当前内容，不使用旧的条件缓存响应。
+保持终端运行，浏览器打开 <http://127.0.0.1:8000/>，或双击仓库根目录的 `index.html`。可通过 <http://127.0.0.1:8000/api/health> 检查后端。若端口被占用，可用 `python main.py --port 8001` 并在浏览器直接访问相应端口。按 Ctrl+C 停止。
 
-可选参数：`python main.py --build` 强制构建；`--skip-build` 使用已有构建或只运行 API；`--port 8001` 更换端口（此时直接访问对应 URL，根目录 HTML 固定跳转到 8000）。
-按 `Ctrl+C` 停止服务。构建完成的部署环境可用 `--skip-build` 省去 Node 工具链；没有构建产物时，API 可用，根页面提示尚未构建。
+## 验收示例
 
-`environment.yml` 引用现有 requirements，覆盖后端、助手和 MinerU 教材解析依赖；前端业务依赖由 pnpm 锁文件管理。完整环境含 PyTorch 和解析工具，安装量较大；CUDA 版本未强制绑定，已有 GPU 环境更新前请核对自己的 PyTorch 安装需求。环境文件不包含云服务密钥或模型权重；智能助手已接入统一 Python 服务，首次提问时加载，无需另开助手服务。
+| 登录角色 | 演示账号 | 建议页面和操作 |
+| --- | --- | --- |
+| 学生 | `student / Student123!` | 从「我的课程」进入《线性代数与空间解析几何》，查看已有学习记录、学生画像和学习路径。 |
+| 学生 | `student_c1 / Student123!` | 进入《线性代数C》，查看「2.8 用初等变换求逆矩阵」的完成情况和测验记录。 |
+| 教师 | `teacher_c / Teacher123!` | 打开「课程画像」，选择《线性代数C》，查看 10 人班级和 2.8 小节的测验提交与知识点统计。 |
+| 教师 | `teacher / Teacher123!` | 在正式资源库选择线性代数类，浏览正式视频片段，检验《线性代数1》《线性代数2》《线性代数8》的本地 PDF 下载，或上传新的本地 PDF。 |
 
-数据库首次启动自动创建 `.runtime/platform.sqlite3` 并执行迁移，无需手动安装 SQLite 服务。真实上传、视频分析需另行将 `backend/.env.example` 复制为 `backend/.env` 并填写 OSS、模型配置；已有配置无需覆盖。
+使用任一演示学生账号打开智能助手，可以提问「为什么对增广矩阵做初等行变换能求出逆矩阵？能推荐一个讲解片段吗？」查看回答中的教材引用和片段推荐。两者应分别指向实际的教材章节和已发布视频片段。
 
-## 前端热更新开发（Windows PowerShell，仓库根目录）
+**无 OSS 凭据时的验收范围**。课程和片段信息、既有学习与测验记录、本地 PDF 上传与下载均可验收。配置百炼并下载嵌入模型后，也可验收助手问答。播放视频或推荐片段、上传或重新理解 OSS 视频、下载 4 份历史 OSS PDF，需要对应的 OSS 访问权限。验收包里的 7 份 PDF 缓存可供更新知识库时核对原件。若追加新 PDF，可在教师端上传后点击「更新知识库」，新增内容会用使用者自己的百炼配置生成。
+
+## 开发与项目资料
+
+- [前端开发](web1028/README.md) · [后端配置与接口](backend/README.md) · [智能助手](lxh_code/mycode/README.md)
+- [智能助手与小节测验接入](docs/智能助手与小节测验接入说明.md) · [知识库更新与正式知识点](docs/lxh/知识库更新与知识点约束1124.md)
+- [章目录、正式知识点与完成率](docs/zrj/A章目录与正式知识点对接_20261110.md) · [课程成员生命周期](docs/zrj/课程成员生命周期_20261110.md) · [FastAPI 框架迁移](docs/FastAPI框架迁移说明_20261101.md)
+
+### 本地开发与前端热更新
+
+修改前端源码时，可以分别启动 FastAPI 后端和 Vite 开发服务器。Vite 会在保存前端代码后更新页面，并将 API 请求转发到本机 8000 端口。两个终端都在仓库根目录执行。
+
+终端一运行后端。
 
 ```powershell
-python -m venv backend/.venv
-backend/.venv/Scripts/python.exe -m pip install -r backend/requirements-dev.txt
-backend/.venv/Scripts/python.exe -m backend
+conda activate learning
+python -m backend
 ```
 
-另一个终端：
+终端二运行前端。依赖安装命令在首次开发或锁文件变更后执行。
 
 ```powershell
-cd web1028
-pnpm install --frozen-lockfile
-pnpm dev
+conda activate learning
+pnpm --dir web1028 install --frozen-lockfile
+pnpm --dir web1028 dev
 ```
 
-访问 `http://127.0.0.1:5188/`；Vite 将 `/api/*` 转发到 Python 的 8000 端口。后端不启动时登录不可用。后端文档：`http://127.0.0.1:8000/docs`。
+打开 <http://127.0.0.1:5188/>。按上面的新机验收步骤运行时，仍使用统一入口 `python main.py`。
 
-## 构建后仅用 Python 运行
-
-```powershell
-# 仓库根目录，首次先安装 web1028 的依赖
-pnpm --dir web1028 build
-backend/.venv/Scripts/python.exe -m backend --port 8000
-```
-
-访问 `http://127.0.0.1:8000/`。可用 `--port 5188` 保持旧访问地址，但需先停止占用该端口的旧服务/Vite。构建产物须在 Python 启动前生成。`npm start` / `pnpm preview` 的旧 Node 启动方式已删除。
-
-演示账号：学生 `student / Student123!`、教师 `teacher / Teacher123!`、管理员 `admin / Admin123!`。角色必须与账号匹配。账号哈希存入 `.runtime/platform.sqlite3`；会话有效期 8 小时，重启后重新登录。仅供本地演示。
-
-## 验证
-
-2026-11-10 更新：[课程成员生命周期](docs/zrj/课程成员生命周期_20261110.md)：撤回申请、退出、移除与重新加入，含 0010 成员表迁移和学习会话隔离说明。
-
-2026-11-10 更新：[章目录、section_videos、完成率与 C 正式知识点对接](docs/zrj/A章目录与正式知识点对接_20261110.md)，含迁移方式、兼容字段及待 B/C 完成的范围。
+### 测试与构建
 
 ```powershell
-backend/.venv/Scripts/python.exe -m unittest discover -s backend/tests -v
+python -m unittest discover -s backend/tests -v
 pnpm --dir web1028 test
 pnpm --dir web1028 build
 ```
-
-启动、旧账号迁移、三端接口约定、AI 能力边界与验证记录见 [FastAPI 框架迁移说明](docs/FastAPI框架迁移说明_20261101.md)。[后端说明](backend/README.md)包含 OSS、模型与数据库配置。
