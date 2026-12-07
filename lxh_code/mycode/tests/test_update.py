@@ -250,6 +250,21 @@ class UpdateTests(unittest.TestCase):
             self.update()
         self.assertFalse(self.settings.knowledge_path.exists())
 
+    def test_registered_update_ignores_stray_pdf_and_removes_its_old_evidence(self):
+        self.pdf('registered.pdf')
+        self.pdf('stray.pdf')
+        self.update()
+        self.builder.reset_mock()
+        result = self.update(document_metadata={'registered.pdf': {
+            'document_id': 'registered', 'category_id': 'linear-algebra',
+            'original_filename': '课堂讲义.pdf'}})
+        self.builder.assert_not_called()
+        self.assertEqual(result['skipped'], 1)
+        self.assertTrue((self.root / 'stray.pdf').is_file())
+        self.assertEqual(
+            [s['source'] for p in load_knowledge(self.settings.knowledge_path) for s in p['sources']],
+            ['registered.pdf'])
+
 
 if __name__ == "__main__":
     unittest.main()

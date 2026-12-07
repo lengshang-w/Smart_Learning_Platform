@@ -11,17 +11,18 @@ from .uploads import UploadError
 from lxh_code.mycode.llm import ModelError
 
 
-def update_assistant_knowledge(root, database=None, progress=None):
+def registered_documents(database):
+    with database.connection() as connection:
+        return {row['document_id'] + '.pdf': dict(row) for row in connection.execute(
+            'SELECT document_id,category_id,original_filename,file_sha256 FROM documents ORDER BY document_id')}
+
+
+def update_assistant_knowledge(root, database, metadata, progress=None):
     settings = replace(import_module('lxh_code.mycode.config').Settings(),
                        knowledge_path=root / 'knowledge_base/knowledge.txt', cache_dir=root / 'cache')
     settings.validate()
-    metadata = {}
-    if database:
-        with database.connection() as connection:
-            metadata = {row['document_id'] + '.pdf': dict(row) for row in connection.execute(
-                'SELECT document_id,category_id,original_filename FROM documents')}
     candidates = import_module('lxh_code.mycode.vocabulary').load_candidates(
-        database.settings.database_path if database else None)
+        database.settings.database_path)
     return import_module('lxh_code.mycode.update').update_knowledge(
         root, settings, candidates=candidates, document_metadata=metadata, progress=progress)
 
@@ -29,10 +30,7 @@ def update_assistant_knowledge(root, database=None, progress=None):
 class KnowledgeUpdateService:
     def __init__(self, documents, assistant, updater=None):
         self.documents, self.assistant = documents, assistant
-        self.updater = updater or (lambda root: update_assistant_knowledge(
-            root, documents.db, lambda done, total, name: self._set(
-                pendingCount=total, processedCount=done,
-                message=f'正在更新知识库：{done + 1}/{total} 份 PDF')))
+        self.updater = updater
         self.guard = threading.Lock()
         self.thread = None
         self.stopping = threading.Event()
@@ -80,8 +78,8 @@ class KnowledgeUpdateService:
 
     def _run(self, lock):
         try:
-            with self.documents.db.connection() as c:
-                ids = [row[0] for row in c.execute('SELECT document_id FROM documents ORDER BY document_id')]
+            metadata = registered_documents(self.documents.db)
+            ids = [record['document_id'] for record in metadata.values()]
             self._set(totalCount=len(ids))
             ready, failed = 0, []
             for document_id in ids:
@@ -101,7 +99,13 @@ class KnowledgeUpdateService:
                 raise InterruptedError()
             self._set(phase='updating_knowledge', message='PDF 已就绪，正在执行助手知识库更新')
             root = self.documents.db.settings.repository_root / 'lxh_code/mycode'
-            result = self.assistant.update_knowledge(root, self.updater)
+            def update(path):
+                return update_assistant_knowledge(
+                    path, self.documents.db, metadata, lambda done, total, name: self._set(
+                        pendingCount=total, processedCount=done,
+                        message=f'正在更新知识库：{done + 1}/{total} 份 PDF'))
+
+            result = self.assistant.update_knowledge(root, self.updater or update)
             # Only whitelisted counters leave the backend, never local config/paths.
             counters = {key:result[key] for key in ('built','adopted','skipped','paragraphs','knowledge_points')
                         if isinstance(result,dict) and key in result}

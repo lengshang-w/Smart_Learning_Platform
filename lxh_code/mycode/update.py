@@ -127,23 +127,30 @@ def update_knowledge(root, settings, *, builder=None, embedder=None, batch_chars
         return _update_locked(root, settings, builder, embedder, batch_chars,
                               ocr_mode, rebuild_embeddings,
                               load_candidates() if candidates is None else candidates,
-                              document_metadata or {}, progress)
+                              document_metadata, progress)
 
 
 def _update_locked(root, settings, builder, embedder, batch_chars, ocr_mode, rebuild_embeddings,
                    candidates, document_metadata, progress):
     knowledge_path = Path(settings.knowledge_path).resolve()
     out = knowledge_path.parent
-    pdfs = sorted((p for p in root.iterdir() if p.is_file() and p.suffix.lower() == ".pdf"),
-                  key=lambda p: p.name)
+    metadata_by_name = document_metadata or {}
+    if document_metadata is None:
+        pdfs = sorted(p for p in root.iterdir() if p.is_file() and p.suffix.lower() == ".pdf")
+    else:
+        pdfs = [root / name for name in sorted(metadata_by_name)]
+        for pdf in pdfs:
+            expected = metadata_by_name[pdf.name].get("file_sha256")
+            if not pdf.is_file() or (expected and pdf_hash(pdf) != expected):
+                raise ValueError(f"已登记 PDF 缺失或哈希不符：{pdf.name}")
     if not pdfs:
-        raise ValueError(f"目录中没有 PDF：{root}")
+        raise ValueError("没有可用于更新的 PDF")
     existing = load_knowledge(knowledge_path) if knowledge_path.exists() else []
     existing_ids = {item["knowledge_id"] for item in existing}
     target_name = Path(os.path.relpath(knowledge_path, root)).as_posix()
     records, pending, adopted = [], [], 0
     for pdf in pdfs:
-        metadata = document_metadata.get(pdf.name, {})
+        metadata = metadata_by_name.get(pdf.name, {})
         scoped = [p for p in candidates if p['category_id'] == metadata['category_id']] if metadata.get('category_id') else candidates
         if not scoped:
             raise ValueError(f'{pdf.name} 所属类别没有正式知识点')
@@ -207,14 +214,18 @@ def _update_locked(root, settings, builder, embedder, batch_chars, ocr_mode, reb
         paragraphs = [assign_point(p, scoped) for p in paragraphs]
         if not paragraphs or any(s["source"] != pdf.name for p in paragraphs for s in p["sources"]):
             raise ValueError(f"{pdf.name} 没有有效知识段，或知识段来源不属于该 PDF")
-        metadata = document_metadata.get(pdf.name, {})
+        metadata = metadata_by_name.get(pdf.name, {})
         if metadata:
             for paragraph in paragraphs:
                 for source in paragraph['sources']:
                     source.update(document_id=metadata['document_id'], filename=metadata['original_filename'])
         additions.extend(paragraphs)
         workspaces.append((workspace, paragraphs))
-    merged = merge_paragraphs(existing, additions, {entry[0].name for entry in pending})
+    replaced_sources = {entry[0].name for entry in pending}
+    if document_metadata is not None:
+        replaced_sources.update(
+            s['source'] for p in existing for s in p['sources'] if s['source'] not in metadata_by_name)
+    merged = merge_paragraphs(existing, additions, replaced_sources)
     if any(not is_canonical(p, candidates) for p in merged):
         raise ValueError('旧知识库含未重新标注的内容，请恢复对应原始 PDF 后重新更新')
     if not merged:
@@ -243,6 +254,8 @@ def _update_locked(root, settings, builder, embedder, batch_chars, ocr_mode, reb
                 shutil.copy2(source, backup / name)
         documents = read_json(out / "parsed.json") if (out / "parsed.json").exists() else {"documents": []}
         documents = documents.get("documents", [documents])
+        if document_metadata is not None:
+            documents = [doc for doc in documents if doc["source"] in metadata_by_name]
         replaced = {s['source'] for workspace, paragraphs in workspaces if (workspace / 'parsed.json').exists()
                     for p in paragraphs for s in p['sources']}
         documents = [doc for doc in documents if doc["source"] not in replaced]
@@ -269,7 +282,7 @@ def main(argv=None):
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8")
-    parser = argparse.ArgumentParser(description="扫描本目录 PDF，增量合并知识库并生成知识点向量；不处理资源库")
+    parser = argparse.ArgumentParser(description="使用已登记并同步的 PDF 更新平台知识库")
     parser.add_argument("--batch-chars", type=int, default=6000)
     parser.add_argument("--ocr-mode", choices=("auto", "txt", "ocr"), default="auto")
     parser.add_argument("--max-output-tokens", type=int)
@@ -278,13 +291,23 @@ def main(argv=None):
     if args.batch_chars < 1000 or (args.max_output_tokens is not None and args.max_output_tokens < 512):
         parser.error("--batch-chars 至少为 1000，--max-output-tokens 至少为 512")
     try:
+        if __package__ == "mycode":
+            sys.path.insert(0, str(ROOT.parents[1]))
+        from dotenv import load_dotenv
+        from backend.app.core.config import REPOSITORY_ROOT, Settings as DatabaseSettings
+        from backend.app.core.database import Database
+        from backend.app.modules.resources.knowledge_update import registered_documents
         from .config import Settings
+        load_dotenv(REPOSITORY_ROOT / "backend/.env", override=False)
+        database = Database(DatabaseSettings.from_environment())
         settings = Settings()
         if args.max_output_tokens is not None:
             settings = replace(settings, max_output_tokens=args.max_output_tokens)
         settings.validate()
         result = update_knowledge(ROOT, settings, batch_chars=args.batch_chars, ocr_mode=args.ocr_mode,
-                                  rebuild_embeddings=args.rebuild_embeddings)
+                                  rebuild_embeddings=args.rebuild_embeddings,
+                                  document_metadata=registered_documents(database),
+                                  candidates=load_candidates(database.settings.database_path))
         print(f"更新完成：新建/更新 {result['built']} 份，接管 {result['adopted']} 份，跳过 {result['skipped']} 份；"
               f"共 {result['paragraphs']} 段、{result['knowledge_points']} 个知识点，向量 {result['vector_shape']}。")
         print(f"知识库：{result['knowledge_path']}\n已运行的平台后端请重启以加载最新知识库。")

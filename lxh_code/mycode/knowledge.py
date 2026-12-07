@@ -1,6 +1,7 @@
 """知识提炼、带来源合并、正式知识点分配；解析依赖延迟加载。"""
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -269,6 +270,13 @@ def build_parsed(pdfs, out, pages="", ocr_mode="auto", rebuild=False):
     from mineru.parser import parse, ParseResult
     from mineru.parser.writer import FileBasedDataWriter
     from mineru.render import render_content_list
+
+    class NativePathWriter(FileBasedDataWriter):
+        def write(self, path, data):
+            # MinerU emits slash-separated asset names. Windows extended paths
+            # require native separators even in the relative asset name.
+            super().write(os.path.normpath(path), data)
+
     documents = []
     for pdf in pdfs:
         file_hash = hashlib.sha256(pdf.read_bytes()).hexdigest()
@@ -287,7 +295,7 @@ def build_parsed(pdfs, out, pages="", ocr_mode="auto", rebuild=False):
                         "如仍复现，可用 --pages 缩小范围定位问题页。原始错误：Unsupported warp settings"
                     ) from exc
                 raise
-            result.save(FileBasedDataWriter(str(raw)))
+            result.save(NativePathWriter(str(raw)))
             write_json(marker, {"sha256": file_hash, "mineru": mineru_version})
         restored = ParseResult.from_json((raw / "middle_json.json").read_text(encoding="utf-8"))
         items = render_content_list(restored.middle_json)
