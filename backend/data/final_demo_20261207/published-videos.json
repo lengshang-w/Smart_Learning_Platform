@@ -1,0 +1,831 @@
+[
+  {
+    "category_id": "linear-algebra-test",
+    "content_version": 1,
+    "course_id": null,
+    "duration_ms": 713248,
+    "knowledge_point_source": "category",
+    "published_at": "2026-11-25T13:16:21.017Z",
+    "published_by": "demo-teacher",
+    "result_id": "db7368ce-af16-46ad-945d-087fc4566f92",
+    "schema_version": 1,
+    "segments": [
+      {
+        "content_version": 1,
+        "duration_ms": 164040,
+        "end_ms": 174720,
+        "knowledge_point_ids": [
+          "ad7cce35-1bf9-4314-b663-65fa42dd04bc"
+        ],
+        "knowledge_points": [
+          "逆矩阵的定义与性质"
+        ],
+        "presentation_modes": [
+          "口头讲解为主",
+          "文字要点展示"
+        ],
+        "published_at": "2026-11-25T13:16:21.017Z",
+        "segment_id": "eb42e37a-e6fc-5414-9ea3-36007c6a0bd6",
+        "start_ms": 10680,
+        "summary": "讲解逆矩阵的四条基本性质，包括逆矩阵的逆、数乘矩阵的逆、乘积矩阵的逆以及转置矩阵的逆，并强调前半句关于可逆性判定的重要意义。",
+        "teaching_roles": [
+          "概念解释",
+          "方法讲解"
+        ],
+        "title": "逆矩阵的性质讲解",
+        "video_id": "104f4304-ee99-4518-8593-6dc068a4d33c"
+      },
+      {
+        "content_version": 1,
+        "duration_ms": 73600,
+        "end_ms": 248320,
+        "knowledge_point_ids": [
+          "ad7cce35-1bf9-4314-b663-65fa42dd04bc"
+        ],
+        "knowledge_points": [
+          "逆矩阵的定义与性质"
+        ],
+        "presentation_modes": [
+          "公式与符号演算"
+        ],
+        "published_at": "2026-11-25T13:16:21.017Z",
+        "segment_id": "32e45d80-d9cc-5dcd-a95c-88ca10f83ac6",
+        "start_ms": 174720,
+        "summary": "以乘积矩阵的逆为例，利用逆矩阵定义进行推导证明，验证(AB)^{-1} = B^{-1}A^{-1}。",
+        "teaching_roles": [
+          "推导证明"
+        ],
+        "title": "逆矩阵性质的证明",
+        "video_id": "104f4304-ee99-4518-8593-6dc068a4d33c"
+      },
+      {
+        "content_version": 1,
+        "duration_ms": 170680,
+        "end_ms": 419000,
+        "knowledge_point_ids": [
+          "2dfd8143-d95e-4990-9576-040062bb4266",
+          "ad7cce35-1bf9-4314-b663-65fa42dd04bc"
+        ],
+        "knowledge_points": [
+          "矩阵可逆性的判定",
+          "逆矩阵的定义与性质"
+        ],
+        "presentation_modes": [
+          "公式与符号演算"
+        ],
+        "published_at": "2026-11-25T13:16:21.017Z",
+        "segment_id": "c0ea5bf2-497b-54f7-b6a8-75ab25373e27",
+        "start_ms": 248320,
+        "summary": "通过构造恒等式证明满足特定多项式的矩阵及其线性组合的可逆性，并求出逆矩阵；同时证明两个矩阵不能同时可逆。",
+        "teaching_roles": [
+          "例题演示",
+          "推导证明"
+        ],
+        "title": "例1：矩阵多项式与可逆性",
+        "video_id": "104f4304-ee99-4518-8593-6dc068a4d33c"
+      },
+      {
+        "content_version": 1,
+        "duration_ms": 36760,
+        "end_ms": 455760,
+        "knowledge_point_ids": [
+          "2dfd8143-d95e-4990-9576-040062bb4266"
+        ],
+        "knowledge_points": [
+          "矩阵可逆性的判定"
+        ],
+        "presentation_modes": [
+          "公式与符号演算"
+        ],
+        "published_at": "2026-11-25T13:16:21.017Z",
+        "segment_id": "b02c4868-0676-5a1b-85b5-91dadd1695de",
+        "start_ms": 419000,
+        "summary": "已知B^2=B且A=I+B，代入计算A乘以给定表达式等于单位阵，从而证明A可逆并给出其逆矩阵。",
+        "teaching_roles": [
+          "例题演示"
+        ],
+        "title": "例2：幂等矩阵的逆",
+        "video_id": "104f4304-ee99-4518-8593-6dc068a4d33c"
+      },
+      {
+        "content_version": 1,
+        "duration_ms": 116240,
+        "end_ms": 572000,
+        "knowledge_point_ids": [
+          "eb763cbf-e7d1-4eef-b2cd-0394a641cbb6",
+          "ad7cce35-1bf9-4314-b663-65fa42dd04bc"
+        ],
+        "knowledge_points": [
+          "矩阵方程的求解",
+          "逆矩阵的定义与性质"
+        ],
+        "presentation_modes": [
+          "公式与符号演算"
+        ],
+        "published_at": "2026-11-25T13:16:21.017Z",
+        "segment_id": "bece6333-7a59-5aaf-bde2-44f5238322db",
+        "start_ms": 455760,
+        "summary": "对比一般情况与可逆情况，说明当系数矩阵可逆时，可由AB=O推出A=O或B=O，由AX=AY推出X=Y。",
+        "teaching_roles": [
+          "应用拓展",
+          "易错辨析"
+        ],
+        "title": "逆矩阵在矩阵方程中的应用",
+        "video_id": "104f4304-ee99-4518-8593-6dc068a4d33c"
+      },
+      {
+        "content_version": 1,
+        "duration_ms": 39000,
+        "end_ms": 611000,
+        "knowledge_point_ids": [
+          "7c89cafe-e863-4886-9be8-4a545af444f6",
+          "c1b20e54-e891-4deb-9b67-460d42c2eca1"
+        ],
+        "knowledge_points": [
+          "非齐次线性方程组有解的条件",
+          "齐次线性方程组有非零解的条件"
+        ],
+        "presentation_modes": [
+          "文字要点展示"
+        ],
+        "published_at": "2026-11-25T13:16:21.017Z",
+        "segment_id": "b9ffdd80-3d07-5842-8104-611e0782b9d2",
+        "start_ms": 572000,
+        "summary": "阐述若系数矩阵A可逆，则非齐次线性方程组AX=b存在唯一解，齐次线性方程组AX=0仅有零解。",
+        "teaching_roles": [
+          "概念解释"
+        ],
+        "title": "逆矩阵与线性方程组解的唯一性",
+        "video_id": "104f4304-ee99-4518-8593-6dc068a4d33c"
+      },
+      {
+        "content_version": 1,
+        "duration_ms": 102248,
+        "end_ms": 713248,
+        "knowledge_point_ids": [
+          "2dfd8143-d95e-4990-9576-040062bb4266",
+          "ad7cce35-1bf9-4314-b663-65fa42dd04bc"
+        ],
+        "knowledge_points": [
+          "矩阵可逆性的判定",
+          "逆矩阵的定义与性质"
+        ],
+        "presentation_modes": [
+          "公式与符号演算"
+        ],
+        "published_at": "2026-11-25T13:16:21.017Z",
+        "segment_id": "16f585e0-a09e-53ec-ae7c-aa703e4afe4f",
+        "start_ms": 611000,
+        "summary": "类比代数中的因式分解公式，构造(I-A)与多项式的乘积，利用A^k=O的条件证明I-A可逆并求得其逆矩阵。",
+        "teaching_roles": [
+          "例题演示",
+          "推导证明"
+        ],
+        "title": "例3： nilpotent矩阵的逆",
+        "video_id": "104f4304-ee99-4518-8593-6dc068a4d33c"
+      }
+    ],
+    "understanding_revision": 1,
+    "video_id": "104f4304-ee99-4518-8593-6dc068a4d33c",
+    "video_knowledge_point_ids": [
+      "ad7cce35-1bf9-4314-b663-65fa42dd04bc",
+      "2dfd8143-d95e-4990-9576-040062bb4266"
+    ],
+    "video_knowledge_points": [
+      "逆矩阵的定义与性质",
+      "矩阵可逆性的判定"
+    ],
+    "video_title": "逆矩阵的性质(有声)",
+    "warnings": [
+      "时间留白 0—10680 ms，需人工核对是否为非教学内容"
+    ]
+  },
+  {
+    "content_version": 1,
+    "course_id": null,
+    "duration_ms": 465003,
+    "published_at": "2026-11-03T12:40:10.463Z",
+    "published_by": "demo-teacher",
+    "result_id": "b2bbdf3c-1b53-4956-9774-c62c74024de2",
+    "schema_version": 1,
+    "segments": [
+      {
+        "content_version": 1,
+        "duration_ms": 225760,
+        "end_ms": 234120,
+        "knowledge_points": [
+          "初等行变换求逆矩阵",
+          "初等矩阵及其作用"
+        ],
+        "presentation_modes": [
+          "公式与符号演算",
+          "口头讲解为主"
+        ],
+        "published_at": "2026-11-03T12:40:10.463Z",
+        "segment_id": "d6eb3f9e-c3a2-581d-a9fc-8bf82394cac2",
+        "start_ms": 8360,
+        "summary": "教师从逆矩阵定义出发，结合可逆矩阵与初等矩阵乘积的关系，推导出将 A 化为 I 时右侧 I 同步变为 A⁻¹ 的计算方法。",
+        "teaching_roles": [
+          "方法讲解",
+          "推导证明"
+        ],
+        "title": "用初等行变换求逆矩阵的方法推导",
+        "video_id": "4abba4cd-4da0-417a-8550-35ada396db96"
+      },
+      {
+        "content_version": 1,
+        "duration_ms": 96120,
+        "end_ms": 330280,
+        "knowledge_points": [
+          "初等行变换求逆矩阵",
+          "阶梯形矩阵与行最简形矩阵"
+        ],
+        "presentation_modes": [
+          "公式与符号演算",
+          "文字要点展示"
+        ],
+        "published_at": "2026-11-03T12:40:10.463Z",
+        "segment_id": "a85da077-96df-5f38-8db8-d2d0c873d193",
+        "start_ms": 234160,
+        "summary": "通过构造增广矩阵 (A,I)，对左侧矩阵实施一系列初等行变换将其化为单位矩阵，从而在右侧得到逆矩阵。",
+        "teaching_roles": [
+          "例题演示"
+        ],
+        "title": "例6：用增广矩阵 (A,I) 求逆矩阵",
+        "video_id": "4abba4cd-4da0-417a-8550-35ada396db96"
+      },
+      {
+        "content_version": 1,
+        "duration_ms": 50120,
+        "end_ms": 380440,
+        "knowledge_points": [
+          "矩阵可逆性的判定",
+          "初等行变换求逆矩阵"
+        ],
+        "presentation_modes": [
+          "公式与符号演算",
+          "口头讲解为主"
+        ],
+        "published_at": "2026-11-03T12:40:10.463Z",
+        "segment_id": "4817d382-c6e5-5bb9-8318-2666f9e17810",
+        "start_ms": 330320,
+        "summary": "利用同样的增广矩阵法进行行化简，发现左半部分出现零行而无法化为单位矩阵，据此说明该矩阵不可逆。",
+        "teaching_roles": [
+          "例题演示",
+          "易错辨析"
+        ],
+        "title": "例7：不可逆矩阵的行变换判别",
+        "video_id": "4abba4cd-4da0-417a-8550-35ada396db96"
+      },
+      {
+        "content_version": 1,
+        "duration_ms": 48920,
+        "end_ms": 429400,
+        "knowledge_points": [
+          "逆矩阵的定义与性质",
+          "矩阵乘法及其运算规律"
+        ],
+        "presentation_modes": [
+          "公式与符号演算",
+          "文字要点展示"
+        ],
+        "published_at": "2026-11-03T12:40:10.463Z",
+        "segment_id": "9d9a6fc2-ea99-5e94-a38c-24bcb85efc9f",
+        "start_ms": 380480,
+        "summary": "先把 A²-4I 分解为 (A+2I)(A-2I)，再利用 A 与 I 可交换及逆矩阵性质约去 (A+2I)，最终化为 A-2I 并代入计算。",
+        "teaching_roles": [
+          "例题演示"
+        ],
+        "title": "例8(1)：含 A+2I 的逆矩阵表达式化简",
+        "video_id": "4abba4cd-4da0-417a-8550-35ada396db96"
+      },
+      {
+        "content_version": 1,
+        "duration_ms": 35360,
+        "end_ms": 464800,
+        "knowledge_points": [
+          "矩阵方程的求解",
+          "逆矩阵的定义与性质"
+        ],
+        "presentation_modes": [
+          "公式与符号演算",
+          "口头讲解为主"
+        ],
+        "published_at": "2026-11-03T12:40:10.463Z",
+        "segment_id": "b494c8fb-2fe1-59a2-b430-8a804b7b9dcc",
+        "start_ms": 429440,
+        "summary": "针对 AX=B 和 XA=B 两类矩阵方程，分别说明在 A 可逆条件下左乘或右乘 A⁻¹ 得到 X=A⁻¹B 与 X=BA⁻¹ 的一般解法。",
+        "teaching_roles": [
+          "方法讲解",
+          "应用拓展"
+        ],
+        "title": "矩阵方程 AX=B 与 XA=B 的求解思路",
+        "video_id": "4abba4cd-4da0-417a-8550-35ada396db96"
+      }
+    ],
+    "video_id": "4abba4cd-4da0-417a-8550-35ada396db96",
+    "video_knowledge_point_ids": [
+      "2bd3b0d6-b045-492f-b199-716cc56c6928",
+      "eb763cbf-e7d1-4eef-b2cd-0394a641cbb6",
+      "84332403-858c-4742-b818-589f310fe59a"
+    ],
+    "video_knowledge_points": [
+      "初等行变换求逆矩阵",
+      "矩阵方程的求解",
+      "初等矩阵及其作用"
+    ],
+    "video_title": "用初等变换求逆矩阵01",
+    "warnings": [
+      "时间留白 0—8360 ms，需人工核对是否为非教学内容",
+      "时间留白 234120—234160 ms，需人工核对是否为非教学内容",
+      "时间留白 330280—330320 ms，需人工核对是否为非教学内容",
+      "时间留白 380440—380480 ms，需人工核对是否为非教学内容",
+      "时间留白 429400—429440 ms，需人工核对是否为非教学内容",
+      "末尾留白 464800—465003 ms，需人工核对"
+    ]
+  },
+  {
+    "content_version": 1,
+    "course_id": null,
+    "duration_ms": 631073,
+    "published_at": "2026-11-02T14:46:55.719Z",
+    "published_by": "demo-teacher",
+    "result_id": "a54f5b78-9827-44a8-aac1-9540f00776ba",
+    "schema_version": 1,
+    "segments": [
+      {
+        "content_version": 1,
+        "duration_ms": 122200,
+        "end_ms": 133680,
+        "knowledge_points": [
+          "线性方程组的矩阵表示"
+        ],
+        "presentation_modes": [
+          "口头讲解为主",
+          "公式与符号演算"
+        ],
+        "published_at": "2026-11-02T14:46:55.719Z",
+        "segment_id": "b090a2c8-b529-5d7f-8904-e4f4b0e25be6",
+        "start_ms": 11480,
+        "summary": "回顾第一节矩阵概念及运算，引出本节主题：利用矩阵及其乘法求解线性方程组。详细讲解如何将线性方程组写成AX=b的矩阵形式，区分齐次与非齐次线性方程组，并明确求解方程组的三个核心问题：是否有解、有多少解以及如何求出全部解。",
+        "teaching_roles": [
+          "概念解释",
+          "回顾总结"
+        ],
+        "title": "线性方程组与同解变换概述",
+        "video_id": "5bdd4234-f1f6-494a-8541-21d638ef8da7"
+      },
+      {
+        "content_version": 1,
+        "duration_ms": 328840,
+        "end_ms": 462520,
+        "knowledge_points": [
+          "高斯消元法",
+          "阶梯形矩阵与行最简形矩阵"
+        ],
+        "presentation_modes": [
+          "公式与符号演算",
+          "文字要点展示"
+        ],
+        "published_at": "2026-11-02T14:46:55.719Z",
+        "segment_id": "ac046c2a-f448-51ab-994c-9a1534f13354",
+        "start_ms": 133680,
+        "summary": "通过具体例题演示高斯消元法的步骤。将方程组的增广矩阵进行交换两行、某行的倍数加到另一行等初等行变换，化为行简化阶梯矩阵。随后指出自由未知量，写出方程组的一般解（无穷多组解），并对比中学代数解法与矩阵解法的对应关系。",
+        "teaching_roles": [
+          "例题演示",
+          "方法讲解"
+        ],
+        "title": "例1：初等行变换求解无穷多解方程组",
+        "video_id": "5bdd4234-f1f6-494a-8541-21d638ef8da7"
+      },
+      {
+        "content_version": 1,
+        "duration_ms": 32000,
+        "end_ms": 494520,
+        "knowledge_points": [
+          "阶梯形矩阵与行最简形矩阵"
+        ],
+        "presentation_modes": [
+          "公式与符号演算"
+        ],
+        "published_at": "2026-11-02T14:46:55.719Z",
+        "segment_id": "6972bf49-f3d6-5c91-9476-dd6684085299",
+        "start_ms": 462520,
+        "summary": "给出另一个已经过同解变换化为行阶梯形的方程组实例。通过分析系数矩阵和常数项，说明当不存在全零行且非零行个数等于未知数个数时，方程组存在唯一解，并直接回代求出各未知数的值。",
+        "teaching_roles": [
+          "例题演示"
+        ],
+        "title": "例2：唯一解情形分析",
+        "video_id": "5bdd4234-f1f6-494a-8541-21d638ef8da7"
+      },
+      {
+        "content_version": 1,
+        "duration_ms": 136553,
+        "end_ms": 631073,
+        "knowledge_points": [
+          "矩阵的初等行变换与初等列变换",
+          "高斯消元法"
+        ],
+        "presentation_modes": [
+          "公式与符号演算",
+          "口头讲解为主"
+        ],
+        "published_at": "2026-11-02T14:46:55.719Z",
+        "segment_id": "797cb08d-82e2-5217-97ac-2fc5d290c4df",
+        "start_ms": 494520,
+        "summary": "以第三个例子展示方程组无解的情况，即化简后出现“0=非零常数”的矛盾行。最后系统总结了中学解方程组的三种同解变换（交换顺序、乘以非零数、倍加）分别对应矩阵的哪三种初等行变换，强调这是后续学习的基础。",
+        "teaching_roles": [
+          "例题演示",
+          "回顾总结"
+        ],
+        "title": "例3：无解情形及三种同解变换总结",
+        "video_id": "5bdd4234-f1f6-494a-8541-21d638ef8da7"
+      }
+    ],
+    "video_id": "5bdd4234-f1f6-494a-8541-21d638ef8da7",
+    "video_knowledge_point_ids": [
+      "95e275b4-befd-4203-8a5c-6145ee734797",
+      "23ba3875-0c96-439a-9645-123bf9d86e59",
+      "a73ad986-aa3e-4209-a3b6-47b39f08207c"
+    ],
+    "video_knowledge_points": [
+      "线性方程组的矩阵表示",
+      "高斯消元法",
+      "阶梯形矩阵与行最简形矩阵"
+    ],
+    "video_title": "线性方程组与同解变换",
+    "warnings": [
+      "时间留白 0—11480 ms，需人工核对是否为非教学内容"
+    ]
+  },
+  {
+    "content_version": 1,
+    "course_id": null,
+    "duration_ms": 310010,
+    "published_at": "2026-10-31T14:35:43.130Z",
+    "published_by": "demo-teacher",
+    "result_id": "f5089758-3f27-44c3-9336-2836e3246931",
+    "schema_version": 1,
+    "segments": [
+      {
+        "content_version": 1,
+        "duration_ms": 151160,
+        "end_ms": 156480,
+        "knowledge_points": [
+          "逆矩阵的定义",
+          "初等矩阵与初等行变换的关系",
+          "初等行变换求逆矩阵的原理",
+          "初等行变换求逆矩阵的操作步骤"
+        ],
+        "presentation_modes": [
+          "文字要点展示",
+          "公式与符号演算"
+        ],
+        "published_at": "2026-10-31T14:35:43.130Z",
+        "segment_id": "0595d3e8-03ed-57b0-a779-7e70fbd0dc1e",
+        "start_ms": 5320,
+        "summary": "教师结合PPT公式和板书，由可逆矩阵可表示为有限个初等矩阵乘积出发，推导用一系列初等行变换将(A|I)化为(I|A^{-1})的方法。",
+        "teaching_roles": [
+          "方法讲解",
+          "推导证明"
+        ],
+        "title": "初等行变换求逆矩阵原理推导",
+        "video_id": "634d87fe-139a-4dbf-92c7-da1cdf293470"
+      },
+      {
+        "content_version": 1,
+        "duration_ms": 64280,
+        "end_ms": 220760,
+        "knowledge_points": [
+          "初等行变换求逆矩阵的操作步骤"
+        ],
+        "presentation_modes": [
+          "公式与符号演算"
+        ],
+        "published_at": "2026-10-31T14:35:43.130Z",
+        "segment_id": "6b671628-b5ad-5447-aec4-ce30f58de814",
+        "start_ms": 156480,
+        "summary": "以给定3阶矩阵为例，构造增广矩阵(A,I)，通过连续初等行变换把左侧化为单位矩阵，右侧得到逆矩阵并写出最终结果。",
+        "teaching_roles": [
+          "例题演示"
+        ],
+        "title": "例6：用初等行变换求逆矩阵",
+        "video_id": "634d87fe-139a-4dbf-92c7-da1cdf293470"
+      },
+      {
+        "content_version": 1,
+        "duration_ms": 33360,
+        "end_ms": 254120,
+        "knowledge_points": [
+          "行变换过程中不可逆矩阵的判定"
+        ],
+        "presentation_modes": [
+          "公式与符号演算"
+        ],
+        "published_at": "2026-10-31T14:35:43.130Z",
+        "segment_id": "45e11dd6-1349-5e35-9b0e-7485626d5643",
+        "start_ms": 220760,
+        "summary": "对另一3阶矩阵继续作(A,I)行变换，化简后出现全零行，说明不能化为单位矩阵，因此该矩阵不可逆。",
+        "teaching_roles": [
+          "例题演示",
+          "易错辨析"
+        ],
+        "title": "例7：不可逆矩阵的判定",
+        "video_id": "634d87fe-139a-4dbf-92c7-da1cdf293470"
+      },
+      {
+        "content_version": 1,
+        "duration_ms": 32520,
+        "end_ms": 286640,
+        "knowledge_points": [
+          "矩阵多项式的因式分解与化简",
+          "逆矩阵的运算性质",
+          "矩阵乘法的运算规则"
+        ],
+        "presentation_modes": [
+          "文字要点展示",
+          "公式与符号演算"
+        ],
+        "published_at": "2026-10-31T14:35:43.130Z",
+        "segment_id": "21d8ee13-7044-5db3-99d8-2e7a7894021c",
+        "start_ms": 254120,
+        "summary": "给出具体矩阵A后，先利用平方差形式化简(A+2I)^{-1}(A^2-4I)，再讨论第二问为何不能直接约去而需要另行计算。",
+        "teaching_roles": [
+          "例题演示",
+          "方法讲解"
+        ],
+        "title": "例8：矩阵多项式表达式的化简计算",
+        "video_id": "634d87fe-139a-4dbf-92c7-da1cdf293470"
+      },
+      {
+        "content_version": 1,
+        "duration_ms": 23360,
+        "end_ms": 310000,
+        "knowledge_points": [
+          "利用逆矩阵求解矩阵方程",
+          "矩阵乘法的非交换性"
+        ],
+        "presentation_modes": [
+          "口头讲解为主",
+          "公式与符号演算"
+        ],
+        "published_at": "2026-10-31T14:35:43.130Z",
+        "segment_id": "a794f699-dbb1-5cfc-8e74-6fef4b7609b7",
+        "start_ms": 286640,
+        "summary": "教师在黑板上写出两类矩阵方程的解法，强调AX=B左乘A^{-1}得X=A^{-1}B，XA=B右乘A^{-1}得X=BA^{-1}，并指出乘法顺序不同。",
+        "teaching_roles": [
+          "方法讲解",
+          "应用拓展"
+        ],
+        "title": "矩阵方程AX=B与XA=B的求解思路",
+        "video_id": "634d87fe-139a-4dbf-92c7-da1cdf293470"
+      }
+    ],
+    "video_id": "634d87fe-139a-4dbf-92c7-da1cdf293470",
+    "video_title": "10月25日",
+    "warnings": [
+      "时间留白 0—5320 ms，需人工核对是否为非教学内容",
+      "末尾留白 310000—310010 ms，需人工核对"
+    ]
+  },
+  {
+    "content_version": 1,
+    "course_id": null,
+    "duration_ms": 617443,
+    "published_at": "2026-11-02T14:54:35.888Z",
+    "published_by": "demo-teacher",
+    "result_id": "e88479e8-70a1-427f-8c85-0e9814e6435a",
+    "schema_version": 1,
+    "segments": [
+      {
+        "content_version": 1,
+        "duration_ms": 239040,
+        "end_ms": 249800,
+        "knowledge_points": [
+          "逆矩阵的定义与性质"
+        ],
+        "presentation_modes": [
+          "公式与符号演算",
+          "口头讲解为主"
+        ],
+        "published_at": "2026-11-02T14:54:35.888Z",
+        "segment_id": "632b984d-c94f-54c9-97e3-5cbfc6038b54",
+        "start_ms": 10760,
+        "summary": "讲师列举了逆矩阵的四个性质，并在黑板上详细证明了乘积的逆矩阵等于逆矩阵的反序乘积这一性质。",
+        "teaching_roles": [
+          "概念解释",
+          "推导证明"
+        ],
+        "title": "逆矩阵的性质讲解与证明",
+        "video_id": "cd074d78-8858-4644-b30b-3245020e95ee"
+      },
+      {
+        "content_version": 1,
+        "duration_ms": 207440,
+        "end_ms": 457240,
+        "knowledge_points": [
+          "逆矩阵的定义与性质"
+        ],
+        "presentation_modes": [
+          "公式与符号演算",
+          "文字要点展示"
+        ],
+        "published_at": "2026-11-02T14:54:35.888Z",
+        "segment_id": "b9c81d08-138d-58f3-b4d8-f716ffa6b8e5",
+        "start_ms": 249800,
+        "summary": "通过两个例题，展示了如何根据给定的矩阵多项式等式，构造出单位矩阵的形式来证明矩阵可逆并求出其逆矩阵。",
+        "teaching_roles": [
+          "例题演示",
+          "方法讲解"
+        ],
+        "title": "利用已知等式证明矩阵可逆并求逆矩阵",
+        "video_id": "cd074d78-8858-4644-b30b-3245020e95ee"
+      },
+      {
+        "content_version": 1,
+        "duration_ms": 114280,
+        "end_ms": 571520,
+        "knowledge_points": [
+          "矩阵乘法及其运算规律"
+        ],
+        "presentation_modes": [
+          "口头讲解为主",
+          "公式与符号演算"
+        ],
+        "published_at": "2026-11-02T14:54:35.888Z",
+        "segment_id": "1d2e9d1e-0f5e-52b1-91b7-741b865eed40",
+        "start_ms": 457240,
+        "summary": "讲师指出在矩阵乘法中，由AB=O不能推出A=O或B=O，由AX=AY且A≠O也不能推出X=Y，强调了矩阵乘法不满足消去律。",
+        "teaching_roles": [
+          "易错辨析"
+        ],
+        "title": "矩阵乘法不满足消去律的分析",
+        "video_id": "cd074d78-8858-4644-b30b-3245020e95ee"
+      },
+      {
+        "content_version": 1,
+        "duration_ms": 45880,
+        "end_ms": 617400,
+        "knowledge_points": [
+          "矩阵方程的求解",
+          "逆矩阵的定义与性质"
+        ],
+        "presentation_modes": [
+          "文字要点展示",
+          "口头讲解为主"
+        ],
+        "published_at": "2026-11-02T14:54:35.888Z",
+        "segment_id": "ca55e993-29d3-5119-93e5-cbd9e4107ea9",
+        "start_ms": 571520,
+        "summary": "讲解了若系数矩阵A可逆，则非齐次线性方程组AX=b有唯一解，齐次线性方程组AX=0只有零解。",
+        "teaching_roles": [
+          "概念解释"
+        ],
+        "title": "可逆矩阵与线性方程组解的唯一性",
+        "video_id": "cd074d78-8858-4644-b30b-3245020e95ee"
+      }
+    ],
+    "video_id": "cd074d78-8858-4644-b30b-3245020e95ee",
+    "video_knowledge_point_ids": [
+      "ad7cce35-1bf9-4314-b663-65fa42dd04bc"
+    ],
+    "video_knowledge_points": [
+      "逆矩阵的定义与性质"
+    ],
+    "video_title": "逆矩阵的性质",
+    "warnings": [
+      "时间留白 0—10760 ms，需人工核对是否为非教学内容",
+      "末尾留白 617400—617443 ms，需人工核对"
+    ]
+  },
+  {
+    "category_id": "linear-algebra-test",
+    "content_version": 1,
+    "course_id": null,
+    "duration_ms": 758736,
+    "knowledge_point_source": "category",
+    "published_at": "2026-11-29T05:26:26.306Z",
+    "published_by": "demo-teacher",
+    "result_id": "4dace23f-4ea5-4975-a814-af531a9bff13",
+    "schema_version": 1,
+    "segments": [
+      {
+        "content_version": 1,
+        "duration_ms": 113680,
+        "end_ms": 122160,
+        "knowledge_point_ids": [
+          "91e98d16-c79a-4dee-9ae0-05d1eb95cb79"
+        ],
+        "knowledge_points": [
+          "矩阵的初等行变换与初等列变换"
+        ],
+        "presentation_modes": [
+          "文字要点展示",
+          "口头讲解为主"
+        ],
+        "published_at": "2026-11-29T05:26:26.306Z",
+        "segment_id": "8f4cee44-a735-50c9-8021-65af1f79674c",
+        "start_ms": 8480,
+        "summary": "讲解矩阵的行（列）初等变换的定义，包括交换两行（列）、非零数乘某一行（列）以及将某一行（列）的倍数加到另一行（列）。强调解方程组只能使用行初等变换以保持同解。",
+        "teaching_roles": [
+          "概念解释"
+        ],
+        "title": "矩阵的行（列）初等变换",
+        "video_id": "bfd1230e-dcf5-414e-ac08-c050c2d843ec"
+      },
+      {
+        "content_version": 1,
+        "duration_ms": 47920,
+        "end_ms": 170080,
+        "knowledge_point_ids": [
+          "23ba3875-0c96-439a-9645-123bf9d86e59"
+        ],
+        "knowledge_points": [
+          "高斯消元法"
+        ],
+        "presentation_modes": [
+          "文字要点展示",
+          "口头讲解为主"
+        ],
+        "published_at": "2026-11-29T05:26:26.306Z",
+        "segment_id": "c1a86961-38fa-58ae-a1ff-710b0cf80b12",
+        "start_ms": 122160,
+        "summary": "介绍高斯消元法的概念，即对增广矩阵实施行初等变换化为行（简化）阶梯形，从而求解线性方程组的方法。",
+        "teaching_roles": [
+          "概念解释",
+          "方法讲解"
+        ],
+        "title": "高斯消元法的定义",
+        "video_id": "bfd1230e-dcf5-414e-ac08-c050c2d843ec"
+      },
+      {
+        "content_version": 1,
+        "duration_ms": 443840,
+        "end_ms": 613920,
+        "knowledge_point_ids": [
+          "a73ad986-aa3e-4209-a3b6-47b39f08207c",
+          "91e98d16-c79a-4dee-9ae0-05d1eb95cb79"
+        ],
+        "knowledge_points": [
+          "阶梯形矩阵与行最简形矩阵",
+          "矩阵的初等行变换与初等列变换"
+        ],
+        "presentation_modes": [
+          "公式与符号演算",
+          "图示解释"
+        ],
+        "published_at": "2026-11-29T05:26:26.306Z",
+        "segment_id": "c2508887-84c5-506b-825f-66f23ad64334",
+        "start_ms": 170080,
+        "summary": "通过黑板板书举例说明行阶梯形矩阵和行最简形矩阵的结构特征，并详细演示如何利用行初等变换将一般矩阵逐步化为行阶梯形，再进一步化为行最简形的具体操作步骤。",
+        "teaching_roles": [
+          "概念解释",
+          "方法讲解"
+        ],
+        "title": "阶梯形与行最简形矩阵的特征及化简过程",
+        "video_id": "bfd1230e-dcf5-414e-ac08-c050c2d843ec"
+      },
+      {
+        "content_version": 1,
+        "duration_ms": 144816,
+        "end_ms": 758736,
+        "knowledge_point_ids": [
+          "a73ad986-aa3e-4209-a3b6-47b39f08207c"
+        ],
+        "knowledge_points": [
+          "阶梯形矩阵与行最简形矩阵"
+        ],
+        "presentation_modes": [
+          "公式与符号演算",
+          "文字要点展示"
+        ],
+        "published_at": "2026-11-29T05:26:26.306Z",
+        "segment_id": "0c1503d5-209d-5070-ae20-2cbe11bfd241",
+        "start_ms": 613920,
+        "summary": "结合例4的三个矩阵，逐一分析它们是否满足行阶梯形或行最简形的条件，指出不符合要求的元素位置，并给出将其化为行最简形所需的后续行变换步骤。",
+        "teaching_roles": [
+          "例题演示",
+          "易错辨析"
+        ],
+        "title": "判断矩阵是否为行(简化)阶梯形例题",
+        "video_id": "bfd1230e-dcf5-414e-ac08-c050c2d843ec"
+      }
+    ],
+    "understanding_revision": 2,
+    "video_id": "bfd1230e-dcf5-414e-ac08-c050c2d843ec",
+    "video_knowledge_point_ids": [
+      "a73ad986-aa3e-4209-a3b6-47b39f08207c",
+      "23ba3875-0c96-439a-9645-123bf9d86e59",
+      "91e98d16-c79a-4dee-9ae0-05d1eb95cb79"
+    ],
+    "video_knowledge_points": [
+      "阶梯形矩阵与行最简形矩阵",
+      "高斯消元法",
+      "矩阵的初等行变换与初等列变换"
+    ],
+    "video_title": "矩阵的初等变换与高斯消元法",
+    "warnings": [
+      "时间留白 0—8480 ms，需人工核对是否为非教学内容"
+    ]
+  }
+]

@@ -21,7 +21,7 @@ class Settings:
     knowledge_top_k: int = 1  # 每次查询命中的不同知识点数，同名知识点下全部知识段返回
     knowledge_min_score: float = 0.4
     max_knowledge_candidates: int = 15  # 汇总的不同知识点数，不限制同名知识点下的段落数
-    resource_path: Path = ROOT / "published_video.example.json"
+    resource_path: Path = ROOT.parents[1] / "backend/data/final_demo_20261207/published-videos.json"
     model_id: str = "Qwen/Qwen3-Embedding-0.6B"
     model_revision: str = "main"
     model_dir: Path = ROOT / "models" / "Qwen3-Embedding-0.6B"
