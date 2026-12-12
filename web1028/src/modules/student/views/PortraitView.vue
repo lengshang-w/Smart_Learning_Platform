@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { learningRequest } from '../learning/api.js'
-import { AXES } from '../learning/radar.js'
+import { AXES, supportsPortraitDetails } from '../learning/radar.js'
 import LearningTarget from '../components/LearningTarget.vue'
 import InquiryWorkspace from '../components/InquiryWorkspace.vue'
 import PortraitRadar from '../components/PortraitRadar.vue'
@@ -22,12 +22,12 @@ const inquiryOpen = ref(false)
 const views = [{ key: 'overview', label: '概览' }, ...AXES]
 const view = computed(() => views.some(item => item.key === route.query.view) ? route.query.view : 'overview')
 const snapshotId = computed(() => typeof route.query.snapshotId === 'string' ? route.query.snapshotId : '')
-const legacy = computed(() => portrait.value && !/^learning-portrait-v2\.[0-5]$/.test(portrait.value.ruleVersion))
+const legacy = computed(() => portrait.value && !supportsPortraitDetails(portrait.value.ruleVersion))
 const axes = computed(() => (legacy.value ? portrait.value?.radar || [] : AXES.map(axis =>
   ({ ...axis, ...portrait.value?.radar?.find(item => item.key === axis.key) }))))
 const current = computed(() => axes.value.find(item => item.key === view.value))
-const videoRef = computed(() => current.value?.evidenceRefs?.filter(id => !id.startsWith('quiz:')).at(-1))
-const quizRef = computed(() => current.value?.evidenceRefs?.filter(id => id.startsWith('quiz:')).at(-1))
+const videoRef = computed(() => portrait.value?.latestEvidence?.video ?? current.value?.evidenceRefs?.filter(id => !id.startsWith('quiz:')).at(-1))
+const quizRef = computed(() => portrait.value?.latestEvidence?.quiz ?? current.value?.evidenceRefs?.filter(id => id.startsWith('quiz:')).at(-1))
 const title = computed(() => views.find(item => item.key === view.value)?.label)
 const peak = computed(() => Math.max(1, ...(portrait.value?.trend || []).map(day => day.studyDurationMs)))
 const date = value => value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '暂无记录'

@@ -96,7 +96,7 @@ watch([eventId, retryDetail], async ([id], previous, onCleanup) => {
       </div>
       <nav v-if="list && (list.total > pageSize || page > 1)" class="pagination" aria-label="证据分页">
         <button class="secondary-button" :disabled="page <= 1 || busy" @click="change({ page: String(page - 1), eventId: undefined })">上一页</button>
-        <span>第 {{ page }} 页</span>
+        <span>第 {{ page }} 页 / 共 {{ Math.ceil(list.total / pageSize) }} 页</span>
         <button class="secondary-button" :disabled="page * pageSize >= list.total || busy" @click="change({ page: String(page + 1), eventId: undefined })">下一页</button>
       </nav>
     </section>

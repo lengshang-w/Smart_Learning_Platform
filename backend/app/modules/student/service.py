@@ -384,6 +384,12 @@ class LearningService:
                       'todayDurationMs': trend[-1]['studyDurationMs'], 'last30CompleteDaysDurationMs': union_duration(ranges, int(today.timestamp() * 1000) - 30 * DAY_MS, int(today.timestamp() * 1000))},
             'diagnosis': {'source': 'rule', 'text': f'近30天记录了{round(duration / 60000, 2)}分钟有效学习（视频与测验活动区间去重）。测验与探究数据不足，暂不判断综合能力或风险。'},
             'evidenceRefs': refs[-20:], 'limitations': ['助手学习不计入画像', '完成标记不等于已掌握', '未接入测验与探究评分', '仅统计平台可观测的视频与测验活动，不代表专注度', '7天有效学习日是观察事实，不是规律性评分', '个人画像不是课程画像，不生成五维总分']}
+        # Navigation includes today's activity, independently of completed-day scoring windows.
+        latest_quiz = max(quiz_rows, key=lambda row: (row['end_ms'], row['event_id']), default=None)
+        value['latestEvidence'] = {
+            'video': events[-1]['event_id'] if events else None,  # same order as the video list
+            'quiz': latest_quiz['event_id'] if latest_quiz else None,
+        }
         value['quizTimeEvidence'] = quiz_time_evidence(quiz_rows, now)
         value['stats']['videoDurationMs'] = union_duration(video_ranges, end=now)
         value['stats']['quizDurationMs'] = union_duration([(i['start_ms'], i['end_ms']) for i in quiz_rows], end=now)

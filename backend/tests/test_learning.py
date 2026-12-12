@@ -225,6 +225,22 @@ class LearningTests(unittest.TestCase):
         self.assertEqual(current['stats']['activeDays7'], 1)
         self.assertEqual(current['stats']['studyDurationMs'], 1799999)
 
+    def test_latest_navigation_uses_video_list_order_and_quiz_end_time_even_today(self):
+        session = self.start()
+        for seq, event_id in enumerate(('z-old', 'a-new'), 1):
+            self.clock += 1000
+            self.learning.record('demo-student', self.event(session, event_id, seq, seq * 1000, seq * 1000))
+        rows = [dict(event_id='quiz:' + key, start_ms=end - 500, end_ms=end,
+                     attempt_id='test', quiz_id='test', course_id='course-1')
+                for key, end in [('a:2', self.clock), ('z:2', self.clock - 1000)]]
+        with patch('backend.app.modules.student.service.quiz_intervals', return_value=rows):
+            portrait = self.learning.portrait('demo-student')
+        latest = portrait['latestEvidence']
+        self.assertEqual(latest, {'video': 'a-new', 'quiz': 'quiz:a:2'})
+        self.assertEqual(latest['video'], self.learning.evidence('demo-student')['items'][0]['eventId'])
+        for axis in portrait['radar'][2:4]:
+            self.assertEqual(axis['evidenceRefs'], [])
+
     def test_plan_revision_generates_new_snapshot(self):
         from backend.app.modules.student.portrait_rules import PortraitGateway
         gateway = PortraitGateway()

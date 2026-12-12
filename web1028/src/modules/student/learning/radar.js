@@ -1,3 +1,7 @@
+export function supportsPortraitDetails(ruleVersion) {
+  return /^learning-portrait-v2\.[0-6]$/.test(ruleVersion)
+}
+
 export const AXES = [
   { key: 'knowledge', label: '知识掌握', group: '学习结果' },
   { key: 'quiz', label: '测验表现', group: '学习结果' },

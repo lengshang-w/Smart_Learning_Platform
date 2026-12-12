@@ -1,6 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { AXES, buildRadarSvg, radarData } from '../src/modules/student/learning/radar.js'
+import { AXES, buildRadarSvg, radarData, supportsPortraitDetails } from '../src/modules/student/learning/radar.js'
+test('portrait v2.6 and earlier v2 rules keep dimension details available', () => {
+  for (let minor = 0; minor <= 6; minor++) {
+    assert.equal(supportsPortraitDetails('learning-portrait-v2.' + minor), true)
+  }
+  assert.equal(supportsPortraitDetails('video-evidence-v1.1'), false)
+  assert.equal(supportsPortraitDetails(undefined), false)
+})
 test('missing scores neither become zero nor make a closed area', () => {
   const metrics = AXES.map(axis => ({ ...axis, ready: false, value: null }))
   const svg = buildRadarSvg(metrics)
