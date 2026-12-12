@@ -54,14 +54,20 @@ watch([eventId, retryDetail], async ([id], previous, onCleanup) => {
 <template>
   <div class="page-container">
     <header class="page-heading">
-      <div><h1>学习证据</h1><p>最新视频学习记录<template v-if="route.query.snapshotId"> · 从历史画像进入</template></p></div>
+      <div><h1>学习证据</h1><p>{{ detail?.kind === 'quiz' ? '测验计时详情' : '视频学习记录' }}<template v-if="route.query.snapshotId"> · 从历史画像进入</template></p></div>
       <router-link class="secondary-button" :to="back">返回学习画像</router-link>
     </header>
     <section v-if="eventId" ref="detailPanel" tabindex="-1" class="panel record" aria-labelledby="evidence-detail-title" :aria-busy="detailBusy">
       <header class="record-heading"><h2 id="evidence-detail-title">证据详情</h2><button class="secondary-button" @click="change({ eventId: undefined })">关闭详情</button></header>
       <p v-if="detailBusy" role="status">正在读取记录…</p>
       <p v-if="detailError" role="alert">{{ detailError }} <button class="secondary-button" @click="retryDetail++">重试</button></p>
-      <template v-if="detail">
+      <template v-if="detail?.kind === 'quiz'">
+        <h3>{{ detail.title }}</h3>
+        <p>本段有效作答时长 {{ (detail.observedDurationMs / 1000).toFixed(1) }} 秒</p>
+        <p v-for="range in detail.activeRanges" :key="range.startAt">{{ date(range.startAt) }} – {{ date(range.endAt) }}</p>
+        <p>这里只展示一次计时区间，整份测验的有效用时由多个区间去重汇总。</p>
+      </template>
+      <template v-else-if="detail">
         <h3>{{ detail.title }}</h3>
         <p>{{ labels[detail.kind] || detail.kind }} · {{ date(detail.occurredAt) }} · {{ detail.source === 'course' ? '课程学习' : '独立视频学习' }}</p>
         <p>播放位置 {{ formatTime(detail.positionMs) }} · 本条有效时长 {{ (detail.observedDurationMs / 1000).toFixed(1) }} 秒</p>

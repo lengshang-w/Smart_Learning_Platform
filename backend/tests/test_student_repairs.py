@@ -96,6 +96,14 @@ class QuizRepairTests(unittest.TestCase):
         self.assertEqual(portrait['stats']['studyDurationMs'], 15000)
         self.assertEqual(portrait['stats']['quizDurationMs'], 15000)
         self.assertEqual(portrait['quizTimeEvidence'][0]['intervalCount'], 2)
+        detail = self.learning.evidence('demo-student', event_id='quiz:tab-a:2')['items'][0]
+        self.assertEqual(detail['kind'], 'quiz')
+        self.assertEqual(detail['observedDurationMs'], 15000)
+        self.assertEqual(len(detail['activeRanges']), 1)
+        for student, ref in [('other', 'quiz:tab-a:2'), ('demo-student', 'quiz:tab-a:99')]:
+            with self.assertRaises(HTTPException) as error:
+                self.learning.evidence(student, event_id=ref)
+            self.assertEqual(error.exception.status_code, 404)
         self.assertEqual(self.learning.portrait('demo-student')['snapshotId'], portrait['snapshotId'])
         with self.db.connection() as c:
             self.assertEqual(PathExecution(c, 'demo-student', '2026-11-23').total, 15000)

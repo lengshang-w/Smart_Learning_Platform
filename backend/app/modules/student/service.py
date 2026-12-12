@@ -278,6 +278,21 @@ class LearningService:
         events, intervals, completed = self.rows(student_id)
         if event_id:
             events = [e for e in events if e['event_id'] == event_id]
+            if not events and event_id.startswith('quiz:'):
+                session, _, sequence = event_id[5:].rpartition(':')
+                with self.db.connection() as c:
+                    row = c.execute("""SELECT i.start_ms, i.end_ms,
+                        json_extract(a.paper_snapshot_json, '$.title') AS title
+                        FROM quiz_learning_intervals i JOIN quiz_activity_sessions s USING(session_id)
+                        JOIN quiz_attempts a USING(attempt_id)
+                        WHERE a.student_id=? AND i.session_id=? AND CAST(i.sequence AS TEXT)=?""",
+                        (student_id, session, sequence)).fetchone()
+                if row:
+                    start, end = row['start_ms'], row['end_ms']
+                    item = {'eventId': event_id, 'kind': 'quiz', 'title': row['title'] or '课程测验',
+                            'observedDurationMs': end - start, 'occurredAt': iso(end),
+                            'activeRanges': [{'startAt': iso(start), 'endAt': iso(end)}]}
+                    return {'page': page, 'pageSize': page_size, 'total': 1, 'items': [item] if page == 1 else []}
             if not events:
                 raise HTTPException(404, '证据不存在')
         events.reverse()

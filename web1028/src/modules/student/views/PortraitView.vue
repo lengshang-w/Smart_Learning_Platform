@@ -26,6 +26,8 @@ const legacy = computed(() => portrait.value && !/^learning-portrait-v2\.[0-5]$/
 const axes = computed(() => (legacy.value ? portrait.value?.radar || [] : AXES.map(axis =>
   ({ ...axis, ...portrait.value?.radar?.find(item => item.key === axis.key) }))))
 const current = computed(() => axes.value.find(item => item.key === view.value))
+const videoRef = computed(() => current.value?.evidenceRefs?.filter(id => !id.startsWith('quiz:')).at(-1))
+const quizRef = computed(() => current.value?.evidenceRefs?.filter(id => id.startsWith('quiz:')).at(-1))
 const title = computed(() => views.find(item => item.key === view.value)?.label)
 const peak = computed(() => Math.max(1, ...(portrait.value?.trend || []).map(day => day.studyDurationMs)))
 const date = value => value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '暂无记录'
@@ -169,8 +171,9 @@ watch([snapshotId, refresh], async ([id], previous, onCleanup) => {
                   <router-link v-if="!readOnly" class="secondary-button" :to="{ path: '/student/quiz', query: { attemptId: item.attemptId, from: route.fullPath } }">查看作答</router-link>
                 </li></ul>
               </details>
-              <p v-if="current?.evidenceRefs?.length">
-                <router-link class="secondary-button" :to="evidenceLink(current.evidenceRefs.at(-1))">查看相关学习记录</router-link>
+              <p v-if="videoRef || quizRef" class="header-actions">
+                <router-link v-if="videoRef" class="secondary-button" :to="evidenceLink(videoRef)">查看视频记录</router-link>
+                <router-link v-if="quizRef" class="secondary-button" :to="evidenceLink(quizRef)">查看测验计时</router-link>
               </p>
             </template>
             <p v-if="!readOnly && view === 'inquiry' && !snapshotId"><button class="secondary-button" :aria-expanded="inquiryOpen" @click="inquiryOpen = !inquiryOpen">{{ inquiryOpen ? '收起探究记录' : '填写探究记录' }}</button></p>
