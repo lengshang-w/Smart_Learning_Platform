@@ -2,7 +2,7 @@
 import math
 from datetime import datetime, timedelta, timezone
 
-RULE_VERSION = 'learning-portrait-v2.5'
+RULE_VERSION = 'learning-portrait-v2.6'
 TZ = timezone(timedelta(hours=8))
 DAY_MS = 86400000
 ACTIVE_DAY_MS = 10 * 60000
@@ -10,12 +10,13 @@ ACTIVE_DAY_MS = 10 * 60000
 
 class PortraitGateway:
     def get_plan(self, student_id, as_of_ms):
-        """Return None until a versioned student-wide plan and collection coverage exist.
+        """Return None until a versioned student-wide plan exists.
 
         Contract: {scope:'student', revision:str, startsOn:'YYYY-MM-DD', days:[
           {date:'YYYY-MM-DD', targetMinutes:0..1440, revision:str, coverageKnown:bool}
         ]}. startsOn is the first complete observation day. Include rest days (0).
         Each day's target is its historically effective target, not today's setting.
+        Partial collection affects confidence, not the observation window or targets.
         """
         return None
 
@@ -64,10 +65,12 @@ def behavior_scores(ranges, plan, now):
         if not dates:
             item.update(status='insufficient', reason='尚无已结束的完整观察日')
             continue
-        if any(date not in daily or (not daily[date]['coverageKnown'] and
-               (key == 'engagement' or daily[date]['targetMinutes'] > 0)) for date in dates):
-            item['reason'] = '统计窗口内存在计划或采集覆盖缺口'
+        if any(date not in daily for date in dates):
+            item['reason'] = '统计窗口内缺少每日学习计划'
             continue
+        # Rest-day activity contributes to total time, but not to regularity.
+        incomplete = sum(not daily[date]['coverageKnown'] for date in dates
+                         if key == 'engagement' or daily[date]['targetMinutes'] > 0)
         targets = [daily[date]['targetMinutes'] for date in dates]
         item['targetRevisions'] = sorted({daily[date]['revision'] for date in dates})
         observed = [duration_union(ranges, int((start + timedelta(days=i)).timestamp() * 1000),
@@ -87,5 +90,9 @@ def behavior_scores(ranges, plan, now):
                 item.update(status='insufficient', reason='已结束的计划学习日不足 5 天')
                 continue
             value = active / len(planned) * 100
-        item.update(value=round(value, 1), ready=True, status='ready', reason='按历史有效计划及去重视频、测验活动区间计算')
+        reason = '按历史有效计划及去重视频、测验活动区间计算。'
+        if incomplete:
+            reason += f'统计期内有 {incomplete} 天采集不完整，按已记录的学习活动计算，分数可能偏低。'
+        item.update(value=round(value, 1), ready=True, status='ready',
+                    incompleteCoverageDays=incomplete, reason=reason)
     return results

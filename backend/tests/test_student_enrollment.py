@@ -123,12 +123,17 @@ class EnrollmentTests(unittest.TestCase):
             service=LearningPlanService(self.db)
             start=datetime.fromisoformat(first['effectiveDate']).replace(tzinfo=TZ)
             a=int(start.timestamp()*1000); now=a+7*DAY_MS
-            self.assertFalse(behavior_scores([],service.get_plan('demo-student',now),now)['engagement']['ready'])
+            partial=behavior_scores([],service.get_plan('demo-student',now),now)
+            for axis in partial.values():
+                self.assertTrue(axis['ready'])
+                self.assertEqual(axis['value'],0)
+                self.assertEqual(axis['incompleteCoverageDays'],7)
             with self.db.transaction() as db:
                 db.execute('INSERT INTO learning_collection_intervals VALUES (?,?)',(a,now))
             ranges=[(a+i*DAY_MS,a+i*DAY_MS+30*60000) for i in range(7)]
             values=behavior_scores(ranges,service.get_plan('demo-student',now),now)
             self.assertEqual(values['engagement']['value'],50)
             self.assertEqual(values['stability']['value'],100)
+            self.assertEqual(values['engagement']['incompleteCoverageDays'],0)
             self.login(c,'teacher')
             self.assertEqual(c.post('/api/student/learning-target',json={'minutes':10}).status_code,403)

@@ -26,11 +26,36 @@ class PortraitRuleTests(unittest.TestCase):
         self.assertEqual(concentrated['stability']['value'], 14.3)
         self.assertEqual(regular['stability']['value'], 100)
 
-    def test_zero_is_distinct_from_missing_plan_and_coverage(self):
+    def test_zero_is_distinct_from_missing_plan(self):
         self.assertEqual(behavior_scores([], self.plan, self.now)['engagement']['value'], 0)
         self.assertIsNone(behavior_scores([], None, self.now)['engagement']['value'])
         self.plan['days'][2]['coverageKnown'] = False
-        self.assertIsNone(behavior_scores([], self.plan, self.now)['stability']['value'])
+        values = behavior_scores([], self.plan, self.now)
+        for item in values.values():
+            self.assertEqual(item['value'], 0)
+            self.assertEqual(item['incompleteCoverageDays'], 1)
+            self.assertIn('分数可能偏低', item['reason'])
+
+    def test_partial_coverage_keeps_recorded_activity_and_full_denominators(self):
+        self.plan['days'][0]['coverageKnown'] = False
+        self.plan['days'][1]['coverageKnown'] = False
+        values = behavior_scores(self.ranges([30, 0, 15]), self.plan, self.now)
+        self.assertEqual(values['engagement']['value'], 21.4)
+        self.assertEqual(values['stability']['value'], 28.6)
+        for item in values.values():
+            self.assertTrue(item['ready'])
+            self.assertEqual(item['incompleteCoverageDays'], 2)
+
+    def test_coverage_warning_is_scoped_to_each_window(self):
+        self.start = self.today - timedelta(days=15)
+        self.plan['startsOn'] = self.start.date().isoformat()
+        self.plan['days'] = [
+            dict(date=(self.start + timedelta(days=i)).date().isoformat(), targetMinutes=30,
+                 revision='target-1', coverageKnown=i > 0) for i in range(15)]
+        values = behavior_scores(self.ranges([30] * 15), self.plan, self.now)
+        self.assertEqual(values['engagement']['incompleteCoverageDays'], 1)
+        self.assertEqual(values['stability']['incompleteCoverageDays'], 0)
+        self.assertNotIn('偏低', values['stability']['reason'])
 
     def test_rest_days_and_short_daily_goals(self):
         self.plan['days'][0]['targetMinutes'] = 0
@@ -43,7 +68,9 @@ class PortraitRuleTests(unittest.TestCase):
         self.plan['days'][0]['coverageKnown'] = False
         values = behavior_scores(self.ranges([100, 2, 10, 9.99, 0, 0, 0]), self.plan, self.now)
         self.assertEqual(values['stability']['value'], 33.3)  # rest day is outside regularity's denominator
-        self.assertIsNone(values['engagement']['value'])  # rest-day time still affects total investment
+        self.assertEqual(values['engagement']['value'], scores['engagement']['value'])
+        self.assertEqual(values['engagement']['incompleteCoverageDays'], 1)
+        self.assertEqual(values['stability']['incompleteCoverageDays'], 0)
 
     def test_parallel_ranges_and_today_not_counted(self):
         ranges = self.ranges([30])
@@ -70,3 +97,4 @@ class PortraitRuleTests(unittest.TestCase):
         self.assertEqual(values['engagement']['value'], 87.5)
         self.plan['days'].pop()
         self.assertIsNone(behavior_scores([], self.plan, self.now)['engagement']['value'])
+        self.assertIsNone(behavior_scores([], self.plan, self.now)['stability']['value'])
