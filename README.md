@@ -4,13 +4,22 @@
 
 ## 在新电脑上运行演示
 
-以下步骤以 Windows PowerShell 为例。先安装 Git 和 Conda（如 Miniforge 或 Miniconda），然后在能运行 `conda` 的终端操作。首次安装依赖、构建前端和下载模型需要联网。SQLite 随 Python 使用，启动时无需额外的数据库服务。
+以下步骤以 Windows PowerShell 为例。先安装 Conda（如 Miniforge 或 Miniconda），在能运行 `conda` 的终端中操作。首次安装依赖、构建前端和下载模型需要联网。SQLite 随 Python 提供。
 
-### 1. 克隆演示分支并安装完整环境
+### 1. 获取源码并安装环境
+
+**方式一：从 U 盘解压。** 将压缩包完整解压到本地可写目录，找到同时包含 `main.py`、`environment.yml`、`backend` 和 `web1028` 的文件夹，在该文件夹打开 PowerShell。此方式无需安装 Git。
+
+**方式二：通过 Git 克隆。** 安装 Git 后，在提交分支已推送到远程仓库的情况下执行以下命令。
 
 ```powershell
-git clone --branch feature/complete-demo https://github.com/lengshang-w/Smart_Learning_Platform.git
-cd Smart_Learning_Platform
+git clone --branch feature/final-submission --single-branch https://github.com/lengshang-w/Smart_Learning_Platform.git
+Set-Location Smart_Learning_Platform
+```
+
+**两种方式均从此处继续。** 在源码根目录创建并激活环境。
+
+```powershell
 conda env create -f environment.yml
 conda activate learning
 ```
@@ -19,7 +28,7 @@ conda activate learning
 
 ### 2. 恢复演示数据和知识库
 
-在新克隆的仓库中执行一次。
+在新解压或克隆的源码根目录执行一次。
 
 ```powershell
 $demo = 'backend/data/final_demo_20261207'
@@ -33,7 +42,7 @@ Expand-Archive -LiteralPath "$demo/knowledge_snapshot.zip" -DestinationPath .
 | [知识库快照](backend/data/final_demo_20261207/knowledge_snapshot.zip) | 606 个知识段、64 个正式知识点、教材来源和页码、7 份 PDF 缓存及增量更新状态 |
 | [助手视频资源](backend/data/final_demo_20261207/published-videos.json) | 6 个视频的 29 个正式片段。助手配置模板直接读取此文件 |
 
-两个压缩包都附有文件哈希清单。平台数据库解压至 `.runtime/final_demo_20261207/platform.sqlite3`，试用期间的操作写入这个文件。再次启动时沿用已恢复的数据即可。已有本地演示数据时可使用独立克隆，前两份历史数据库和旧导入包无需参与本次恢复。[知识库快照说明](backend/data/final_demo_20261207/知识库快照说明.md)
+两个压缩包都附有文件哈希清单。平台数据库解压至 `.runtime/final_demo_20261207/platform.sqlite3`，试用期间的操作写入这个文件。再次启动时沿用已恢复的数据即可。两份快照配套使用。已有本地数据时，请在另一份新解压或克隆的源码中恢复，避免覆盖现有记录。
 
 ### 3. 配置自己的百炼 API Key
 
@@ -60,7 +69,7 @@ DASHSCOPE_BASE_URL=
 | 配置 | 用途 |
 | --- | --- |
 | `DATABASE_PATH` | 指向解压后的演示 SQLite 数据库。 |
-| `DOCUMENT_STORAGE=local` | 将新上传的 PDF 保存在本机。如果是oss则保存在OSS |
+| `DOCUMENT_STORAGE=local` | 将新上传的 PDF 保存在本机；设为 `oss` 时使用对象存储。 |
 | `OSS_ACCESS_KEY_ID`、`OSS_ACCESS_KEY_SECRET` | 阿里云 OSS 的访问标识和密钥，用于播放 OSS 视频、上传视频和下载历史 OSS 文档。按本指南验收时留空。 |
 | `DASHSCOPE_API_KEY` | 你自己的百炼 API Key，用于调用助手的聊天模型。助手默认使用 `qwen3.8-flash`。 |
 | `DASHSCOPE_BASE_URL` | 百炼控制台提供的 OpenAI 兼容地址，以 `/compatible-mode/v1` 结尾。使用与 API Key 对应的地域和业务空间地址。 |
@@ -76,7 +85,7 @@ python lxh_code/mycode/main.py --download-only
 python main.py
 ```
 
-下载命令会将 `Qwen/Qwen3-Embedding-0.6B` 保存到 `lxh_code/mycode/models/`，权重约 1.2 GB，CPU 也可运行。跳过预下载时，首次提问会自动下载模型并生成检索向量，完成后才能回答。连接 Hugging Face 失败时，检查网络，或在 `lxh_code/mycode/config.py` 中设置可访问的兼容 `hf_endpoint`。首次解析新增 PDF 时，MinerU 还会准备本地解析模型。[Embedding 模型页](https://huggingface.co/Qwen/Qwen3-Embedding-0.6B) · [教材构建说明](lxh_code/mycode/CONSTRUCT.md)
+下载命令会将 `Qwen/Qwen3-Embedding-0.6B` 保存到 `lxh_code/mycode/models/`，权重约 1.2 GB，CPU 也可运行。跳过预下载时，首次提问会自动下载模型并生成检索向量，完成后才能回答。连接 Hugging Face 失败时，检查网络，或在 `lxh_code/mycode/config.py` 中设置可访问的兼容 `hf_endpoint`。首次解析新增 PDF 时，MinerU 还会准备本地解析模型。[Embedding 模型页](https://huggingface.co/Qwen/Qwen3-Embedding-0.6B)
 
 保持终端运行，浏览器打开 <http://127.0.0.1:8000/>，或双击仓库根目录的 `index.html`。可通过 <http://127.0.0.1:8000/api/health> 检查后端。若端口被占用，可用 `python main.py --port 8001` 并在浏览器直接访问相应端口。按 Ctrl+C 停止。
 
@@ -93,11 +102,13 @@ python main.py
 
 **无 OSS 凭据时的验收范围**。课程和片段信息、既有学习与测验记录、本地 PDF 上传与下载均可验收。配置百炼并下载嵌入模型后，也可验收助手问答。播放视频或推荐片段、上传或重新理解 OSS 视频、下载 4 份历史 OSS PDF，需要对应的 OSS 访问权限。验收包里的 7 份 PDF 缓存可供更新知识库时核对原件。若追加新 PDF，可在教师端上传后点击「更新知识库」，新增内容会用使用者自己的百炼配置生成。
 
-## 开发与项目资料
+## 教材更新与片段检索
 
-- [前端开发](web1028/README.md) · [后端配置与接口](backend/README.md) · [智能助手](lxh_code/mycode/README.md)
-- [智能助手与小节测验接入](docs/智能助手与小节测验接入说明.md) · [知识库更新与正式知识点](docs/lxh/知识库更新与知识点约束1124.md)
-- [章目录、正式知识点与完成率](docs/zrj/A章目录与正式知识点对接_20261110.md) · [课程成员生命周期](docs/zrj/课程成员生命周期_20261110.md) · [FastAPI 框架迁移](docs/FastAPI框架迁移说明_20261101.md)
+教师在对应课程类别上传并确认登记 PDF 后，点击「更新知识库」。平台依据 `documents` 登记清单同步原件并校验哈希，再由 MinerU 解析教材、提炼知识段并关联正式知识点。首次处理请预留模型下载时间。更新成功后，下次问答会重新加载助手。若同步失败，先检查原件是否可访问及哈希是否一致。
+
+视频审核发布会生成单个视频的正式 JSON。助手从配置指定的 `published-videos.json` 汇总文件加载片段。增删或重新发布视频后，应同步该汇总文件并重新加载助手。更新教材不会同步视频片段。
+
+## 本地开发与验证
 
 ### 本地开发与前端热更新
 
@@ -123,7 +134,12 @@ pnpm --dir web1028 dev
 ### 测试与构建
 
 ```powershell
+New-Item -ItemType Directory -Force .runtime | Out-Null
 python -m unittest discover -s backend/tests -v
+Push-Location lxh_code
+python -m unittest discover -s mycode/tests -v
+Pop-Location
+pnpm --dir web1028 install --frozen-lockfile
 pnpm --dir web1028 test
 pnpm --dir web1028 build
 ```

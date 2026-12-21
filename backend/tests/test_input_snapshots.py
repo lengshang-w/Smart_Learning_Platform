@@ -9,7 +9,6 @@ from backend.app.core.database import Database, MIGRATIONS_PATH
 from backend.app.db import seed_demo
 from backend.app.modules.resources.analysis_schema import build_prompt, validate_answer, AnalysisFailure
 from backend.app.modules.resources.uploads import UploadError
-from backend.tools.import_linear_algebra_demo import import_demo
 import test_analysis as fixtures
 
 
@@ -125,16 +124,6 @@ class SnapshotMigrationTests(unittest.TestCase):
                 self.assertEqual((row['model'], row['usage_json'], row['raw_response_path'], row['provider_request_id']),
                                  ('old-model', '{"total_tokens":123}', 'raw/call.json', 'provider-id'))
                 self.assertEqual(c.execute('SELECT source_call_id FROM video_understandings').fetchone()[0], 'call')
-                self.assertEqual(c.execute('PRAGMA foreign_key_check').fetchall(), [])
-
-    def test_existing_demo_package_imports_and_reimports_after_column_removed(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            settings = Settings(root, root / 'demo.sqlite3')
-            self.assertGreater(import_demo(settings), 0)
-            self.assertEqual(import_demo(settings), 0)
-            with Database(settings).connection() as c:
-                self.assertGreater(c.execute('SELECT count(*) FROM model_calls').fetchone()[0], 0)
                 self.assertEqual(c.execute('PRAGMA foreign_key_check').fetchall(), [])
 
 

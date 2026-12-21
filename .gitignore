@@ -18,3 +18,23 @@ Thumbs.db
 *.sqlite3
 *.db
 /learning-browser-*/
+
+# 本地开发资料及交付文档
+.idea/
+.wpp_backup/
+/docs/
+/1028汇报资料/
+/关于修改意见的文档/
+/output/
+/启动命令.txt
+/新建 文本文档.txt
+/web/
+/web1028/docs/
+/web1028/package-lock.json
+/web1028/README.md
+/backend/README.md
+/backend/data/final_demo_20261202/
+/backend/data/final_demo_20261204/
+/backend/data/final_demo_20261207/知识库快照说明.md
+/lxh_code/mycode/*.md
+/lxh_code/mycode/pdf备份/
